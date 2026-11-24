@@ -799,3 +799,24 @@ code {
   .bar-row { grid-template-columns: 1fr; gap: 4px; }
   .bar-metric { text-align: left; }
 }
+
+.pill-threads {
+  background: var(--purple-bg);
+  color: var(--purple);
+  font-weight: 700;
+}
+
+.scale-up {
+  color: var(--green);
+  font-weight: 600;
+}
+
+.scale-flat {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.scale-down {
+  color: var(--amber);
+  font-weight: 600;
+}

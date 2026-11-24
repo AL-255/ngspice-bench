@@ -12,9 +12,16 @@ from typing import Any, Dict, List, Optional
 REPO_ROOT = Path(__file__).resolve().parent.parent
 RESULTS_DIR = REPO_ROOT / "results"
 OUT_PATH = REPO_ROOT / "docs" / "data" / "leaderboard.json"
+OUT_MT_PATH = REPO_ROOT / "docs" / "data" / "leaderboard_mt.json"
 
 PROBE_DECKS = [
     "opa1k_pvt16",
+    "sdm16_120cyc",
+    "pll_ring_150m_4us",
+    "ti12_full_300ns",
+    "sar12_probe_2cyc",
+]
+TRAN_PROBE_DECKS = [
     "sdm16_120cyc",
     "pll_ring_150m_4us",
     "ti12_full_300ns",
@@ -174,20 +181,156 @@ def geomean(vals: List[float]) -> Optional[float]:
     return math.exp(sum(math.log(v) for v in vals) / len(vals))
 
 
+def _build_entry(
+    sub: Dict[str, Any],
+    commit_info: Dict[str, Optional[str]],
+    solver: str,
+    num_threads: int,
+    deck_map: Dict[str, Dict[str, Any]],
+    baseline_1t: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    probe_times = [deck_map[d]["wall_s"] for d in PROBE_DECKS if d in deck_map]
+    probe_speedups = [
+        REFERENCE_BASELINE_WALL_S[d] / deck_map[d]["wall_s"]
+        for d in PROBE_DECKS
+        if d in deck_map and deck_map[d]["wall_s"] > 0
+    ]
+    has_all_probes = len(probe_times) == len(PROBE_DECKS)
+    probe_total_s = round(sum(probe_times), 4) if has_all_probes else None
+    probe_geomean_s = round(geomean(probe_times), 4) if has_all_probes else None
+    probe_geomean_speedup = round(geomean(probe_speedups), 3) if has_all_probes else None
+
+    tran_probe_times = [deck_map[d]["wall_s"] for d in TRAN_PROBE_DECKS if d in deck_map]
+    tran_probe_speedups = [
+        REFERENCE_BASELINE_WALL_S[d] / deck_map[d]["wall_s"]
+        for d in TRAN_PROBE_DECKS
+        if d in deck_map and deck_map[d]["wall_s"] > 0
+    ]
+    has_all_tran_probes = len(tran_probe_times) == len(TRAN_PROBE_DECKS)
+    tran_probe_geomean_s = round(geomean(tran_probe_times), 4) if has_all_tran_probes else None
+    tran_probe_geomean_speedup = round(geomean(tran_probe_speedups), 3) if has_all_tran_probes else None
+
+    hero_run = deck_map.get(HERO_DECK)
+    hero_wall_s = hero_run["wall_s"] if hero_run else None
+    hero_speedup = (
+        round(REFERENCE_BASELINE_WALL_S[HERO_DECK] / hero_wall_s, 3)
+        if hero_wall_s and hero_wall_s > 0
+        else None
+    )
+
+    all_pass = all(
+        (r.get("rc") == 0 and bool(r.get("accuracy", {}).get("pass", False)))
+        for r in deck_map.values()
+    )
+    worst_rel_rms = max(
+        (
+            r.get("accuracy", {}).get("worst_rel_rms", 0.0)
+            for r in deck_map.values()
+        ),
+        default=0.0,
+    )
+
+    base_decks = (baseline_1t.get("decks") or {}) if baseline_1t else {}
+
+    decks_summary: Dict[str, Any] = {}
+    for dname, r in deck_map.items():
+        ru = r.get("rusage", {})
+        ac = r.get("accuracy", {})
+        ref_s = REFERENCE_BASELINE_WALL_S.get(dname)
+        b1_wall = base_decks.get(dname, {}).get("wall_s")
+        scale_1t = (
+            round(b1_wall / r["wall_s"], 3)
+            if (b1_wall and b1_wall > 0 and r["wall_s"] > 0)
+            else None
+        )
+        decks_summary[dname] = {
+            "wall_s": r["wall_s"],
+            "speedup_vs_ref": round(ref_s / r["wall_s"], 3) if (ref_s and r["wall_s"] > 0) else None,
+            **({"baseline_1t_wall_s": b1_wall, "scaling_vs_1t": scale_1t} if num_threads > 1 else {}),
+            "tran_s": ru.get("tran_analysis_s"),
+            "load_s": ru.get("tran_load_s"),
+            "factor_s": ru.get("tran_factor_s"),
+            "solve_s": ru.get("tran_solve_s"),
+            "trunc_s": ru.get("tran_trunc_s"),
+            "tot_iter": ru.get("tot_iter"),
+            "eqns": ru.get("eqns"),
+            "pass": (r.get("rc") == 0 and bool(ac.get("pass", False))),
+            "rel_rms": ac.get("worst_rel_rms"),
+            "exact_grid": ac.get("exact_grid"),
+            "sar_codes_match": ac.get("sar_codes_match"),
+            "sar_codes_count": len(ac.get("sar_codes_cand", [])),
+            "eoc_max_dt_ps": ac.get("eoc_max_dt_ps"),
+            "sdm_bits_match": ac.get("sdm_bits_match"),
+            "sdm_bits_count": ac.get("sdm_bits_count", 0),
+            "sdm_pdm_max_dt_ps": ac.get("sdm_pdm_max_dt_ps"),
+            "sdm_dac_corr": ac.get("sdm_dac_corr"),
+            "pll_code": ac.get("pll_code_cand"),
+            "pll_code_match": ac.get("pll_code_match"),
+            "pll_fout_mhz": ac.get("pll_fout_mhz"),
+            "pll_vc_final_v": ac.get("pll_vc_final_v"),
+            "opa_tasks_count": ac.get("opa_tasks_count", 0),
+            "riscv_cycles_match": ac.get("riscv_cycles_match"),
+            "riscv_cycles_count": ac.get("riscv_cycles_count", 0),
+        }
+
+    entry: Dict[str, Any] = {
+        "entry_id": f"{sub['submission_id']}__{solver}" if num_threads == 1 else f"{sub['submission_id']}__{solver}__{num_threads}t",
+        "submission_id": sub["submission_id"],
+        "timestamp_utc": sub.get("timestamp_utc"),
+        "solver": solver,
+        "num_threads": num_threads,
+        "all_pass": all_pass,
+        "worst_rel_rms": worst_rel_rms,
+        "host": sub["host"],
+        "core_class": sub["core_class"],
+        "build": sub["build"],
+        "commit": commit_info["commit"],
+        "short_commit": commit_info["short_commit"],
+        "commit_url": commit_info["commit_url"],
+        "git_branch": commit_info["git_branch"],
+        "probe_total_s": probe_total_s,
+        "probe_geomean_s": probe_geomean_s,
+        "probe_geomean_speedup": probe_geomean_speedup,
+        "hero_wall_s": hero_wall_s,
+        "hero_speedup": hero_speedup,
+        "decks": decks_summary,
+    }
+    if num_threads > 1:
+        b1_probe_gm = baseline_1t.get("probe_geomean_s") if baseline_1t else None
+        b1_hero = baseline_1t.get("hero_wall_s") if baseline_1t else None
+        b1_tran_times = [base_decks[d]["wall_s"] for d in TRAN_PROBE_DECKS if d in base_decks]
+        b1_tran_gm = geomean(b1_tran_times) if len(b1_tran_times) == len(TRAN_PROBE_DECKS) else None
+        entry.update({
+            "tran_probe_geomean_s": tran_probe_geomean_s,
+            "tran_probe_geomean_speedup": tran_probe_geomean_speedup,
+            "baseline_1t_entry_id": baseline_1t.get("entry_id") if baseline_1t else None,
+            "probe_geomean_scaling_vs_1t": round(b1_probe_gm / probe_geomean_s, 3) if (b1_probe_gm and probe_geomean_s) else None,
+            "tran_probe_geomean_scaling_vs_1t": round(b1_tran_gm / tran_probe_geomean_s, 3) if (b1_tran_gm and tran_probe_geomean_s) else None,
+            "hero_scaling_vs_1t": round(b1_hero / hero_wall_s, 3) if (b1_hero and hero_wall_s) else None,
+        })
+    return entry
+
+
 def build() -> None:
-    submissions: List[Dict[str, Any]] = []
-    entries: List[Dict[str, Any]] = []
+    submissions_1c: List[Dict[str, Any]] = []
+    entries_1c: List[Dict[str, Any]] = []
+    mt_raw_subs: List[Dict[str, Any]] = []
 
     for path in sorted(RESULTS_DIR.glob("*.json")):
         sub = json.loads(path.read_text())
-        if sub.get("mode", "single_core") != "single_core":
-            continue
         if sub.get("build", {}).get("pdk_mode") == "precompiled_uselib":
             continue
-        submissions.append(sub)
+        mode = sub.get("mode", "single_core")
+        if mode == "multi_thread":
+            mt_raw_subs.append(sub)
+            continue
+        if mode != "single_core":
+            continue
+
+        submissions_1c.append(sub)
         commit_info = extract_commit_info(sub)
 
-        # Group runs within a submission by solver (klu vs sparse) -> one leaderboard row per (submission, solver)
+        # Group single-core runs within a submission by solver (klu vs sparse)
         by_solver: Dict[str, Dict[str, Dict[str, Any]]] = {}
         for r in sub.get("runs", []):
             if r.get("num_threads", 1) != 1:
@@ -195,97 +338,10 @@ def build() -> None:
             by_solver.setdefault(r["solver"], {})[r["deck"]] = r
 
         for solver, deck_map in sorted(by_solver.items()):
-            probe_times = [deck_map[d]["wall_s"] for d in PROBE_DECKS if d in deck_map]
-            probe_speedups = [
-                REFERENCE_BASELINE_WALL_S[d] / deck_map[d]["wall_s"]
-                for d in PROBE_DECKS
-                if d in deck_map and deck_map[d]["wall_s"] > 0
-            ]
-            has_all_probes = len(probe_times) == len(PROBE_DECKS)
-            probe_total_s = round(sum(probe_times), 4) if has_all_probes else None
-            probe_geomean_s = round(geomean(probe_times), 4) if has_all_probes else None
-            probe_geomean_speedup = round(geomean(probe_speedups), 3) if has_all_probes else None
+            entries_1c.append(_build_entry(sub, commit_info, solver, 1, deck_map))
 
-            hero_run = deck_map.get(HERO_DECK)
-            hero_wall_s = hero_run["wall_s"] if hero_run else None
-            hero_speedup = (
-                round(REFERENCE_BASELINE_WALL_S[HERO_DECK] / hero_wall_s, 3)
-                if hero_wall_s and hero_wall_s > 0
-                else None
-            )
-
-            all_pass = all(
-                (r.get("rc") == 0 and bool(r.get("accuracy", {}).get("pass", False)))
-                for r in deck_map.values()
-            )
-            worst_rel_rms = max(
-                (
-                    r.get("accuracy", {}).get("worst_rel_rms", 0.0)
-                    for r in deck_map.values()
-                ),
-                default=0.0,
-            )
-
-            # Compact per-deck summary for the UI
-            decks_summary: Dict[str, Any] = {}
-            for dname, r in deck_map.items():
-                ru = r.get("rusage", {})
-                ac = r.get("accuracy", {})
-                ref_s = REFERENCE_BASELINE_WALL_S.get(dname)
-                decks_summary[dname] = {
-                    "wall_s": r["wall_s"],
-                    "speedup_vs_ref": round(ref_s / r["wall_s"], 3) if (ref_s and r["wall_s"] > 0) else None,
-                    "tran_s": ru.get("tran_analysis_s"),
-                    "load_s": ru.get("tran_load_s"),
-                    "factor_s": ru.get("tran_factor_s"),
-                    "solve_s": ru.get("tran_solve_s"),
-                    "trunc_s": ru.get("tran_trunc_s"),
-                    "tot_iter": ru.get("tot_iter"),
-                    "eqns": ru.get("eqns"),
-                    "pass": (r.get("rc") == 0 and bool(ac.get("pass", False))),
-                    "rel_rms": ac.get("worst_rel_rms"),
-                    "exact_grid": ac.get("exact_grid"),
-                    "sar_codes_match": ac.get("sar_codes_match"),
-                    "sar_codes_count": len(ac.get("sar_codes_cand", [])),
-                    "eoc_max_dt_ps": ac.get("eoc_max_dt_ps"),
-                    "sdm_bits_match": ac.get("sdm_bits_match"),
-                    "sdm_bits_count": ac.get("sdm_bits_count", 0),
-                    "sdm_pdm_max_dt_ps": ac.get("sdm_pdm_max_dt_ps"),
-                    "sdm_dac_corr": ac.get("sdm_dac_corr"),
-                    "pll_code": ac.get("pll_code_cand"),
-                    "pll_code_match": ac.get("pll_code_match"),
-                    "pll_fout_mhz": ac.get("pll_fout_mhz"),
-                    "pll_vc_final_v": ac.get("pll_vc_final_v"),
-                    "opa_tasks_count": ac.get("opa_tasks_count", 0),
-                    "riscv_cycles_match": ac.get("riscv_cycles_match"),
-                    "riscv_cycles_count": ac.get("riscv_cycles_count", 0),
-                }
-
-            entries.append({
-                "entry_id": f"{sub['submission_id']}__{solver}",
-                "submission_id": sub["submission_id"],
-                "timestamp_utc": sub.get("timestamp_utc"),
-                "solver": solver,
-                "num_threads": 1,
-                "all_pass": all_pass,
-                "worst_rel_rms": worst_rel_rms,
-                "host": sub["host"],
-                "core_class": sub["core_class"],
-                "build": sub["build"],
-                "commit": commit_info["commit"],
-                "short_commit": commit_info["short_commit"],
-                "commit_url": commit_info["commit_url"],
-                "git_branch": commit_info["git_branch"],
-                "probe_total_s": probe_total_s,
-                "probe_geomean_s": probe_geomean_s,
-                "probe_geomean_speedup": probe_geomean_speedup,
-                "hero_wall_s": hero_wall_s,
-                "hero_speedup": hero_speedup,
-                "decks": decks_summary,
-            })
-
-    # Default sort: fastest probe_geomean_s (or hero_wall_s) first
-    entries.sort(
+    # Default sort (single-core): fastest probe_geomean_s (or hero_wall_s) first
+    entries_1c.sort(
         key=lambda e: (
             0 if e["all_pass"] else 1,
             e["probe_geomean_s"] if e["probe_geomean_s"] is not None else 1e9,
@@ -293,28 +349,80 @@ def build() -> None:
         )
     )
 
+    # Index 1-core baselines by (cpu_model, build.name, solver) for MT scaling comparison
+    baseline_1t_map: Dict[tuple, Dict[str, Any]] = {}
+    for e in entries_1c:
+        key = (e["host"].get("cpu_model"), e["build"].get("name"), e["solver"])
+        if key not in baseline_1t_map:
+            baseline_1t_map[key] = e
+
+    # Build multi-thread entries separately (never mixed into leaderboard.json)
+    entries_mt: List[Dict[str, Any]] = []
+    for sub in mt_raw_subs:
+        commit_info = extract_commit_info(sub)
+        by_key: Dict[tuple, Dict[str, Dict[str, Any]]] = {}
+        for r in sub.get("runs", []):
+            nt = int(r.get("num_threads") or sub.get("num_threads") or 1)
+            if nt <= 1:
+                continue
+            by_key.setdefault((r["solver"], nt), {})[r["deck"]] = r
+        for (solver, nt), deck_map in sorted(by_key.items()):
+            b1 = baseline_1t_map.get((sub["host"].get("cpu_model"), sub["build"].get("name"), solver))
+            entries_mt.append(_build_entry(sub, commit_info, solver, nt, deck_map, baseline_1t=b1))
+
+    entries_mt.sort(
+        key=lambda e: (
+            0 if e["all_pass"] else 1,
+            e["hero_wall_s"] if e["hero_wall_s"] is not None else 1e9,
+            e["tran_probe_geomean_s"] if e.get("tran_probe_geomean_s") is not None else 1e9,
+        )
+    )
+
+    now_utc = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    ref_block = {
+        "description": "Stock ngspice-47 (Sparse 1-core) on AMD Ryzen 9 7940HX (Zen 4)",
+        "wall_s": REFERENCE_BASELINE_WALL_S,
+    }
+
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     OUT_PATH.write_text(
         json.dumps(
             {
-                "generated_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                "generated_utc": now_utc,
                 "mode": "single_core",
-                "reference_baseline": {
-                    "description": "Stock ngspice-47 (Sparse 1-core) on AMD Ryzen 9 7940HX (Zen 4)",
-                    "wall_s": REFERENCE_BASELINE_WALL_S,
-                },
+                "reference_baseline": ref_block,
                 "probe_decks": PROBE_DECKS,
                 "hero_deck": HERO_DECK,
                 "scaling_decks": SCALING_DECKS,
                 "deck_meta": DECK_META,
-                "entry_count": len(entries),
-                "entries": entries,
+                "entry_count": len(entries_1c),
+                "entries": entries_1c,
             },
             indent=2,
         )
         + "\n"
     )
-    print(f"Built leaderboard: {OUT_PATH} ({len(entries)} single-core entries from {len(submissions)} submissions)")
+    print(f"Built leaderboard: {OUT_PATH} ({len(entries_1c)} single-core entries from {len(submissions_1c)} submissions)")
+
+    OUT_MT_PATH.write_text(
+        json.dumps(
+            {
+                "generated_utc": now_utc,
+                "mode": "multi_thread",
+                "reference_baseline": ref_block,
+                "probe_decks": PROBE_DECKS,
+                "tran_probe_decks": TRAN_PROBE_DECKS,
+                "hero_deck": HERO_DECK,
+                "scaling_decks": SCALING_DECKS,
+                "deck_meta": DECK_META,
+                "entry_count": len(entries_mt),
+                "entries": entries_mt,
+            },
+            indent=2,
+        )
+        + "\n"
+    )
+    print(f"Built multi-thread leaderboard: {OUT_MT_PATH} ({len(entries_mt)} multi-thread entries from {len(mt_raw_subs)} submissions)")
 
 
 if __name__ == "__main__":

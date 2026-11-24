@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multi-Thread Leaderboard — ngspice-bench OpenMP Scaling</title>
+  <meta name="theme-color" content="#d9423a" />
+  <link rel="stylesheet" href="style.css?v=14" />
+  <script>try{var t=localStorage.getItem('ngspice-bench-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="header-main">
+        <div class="eyebrow">GF180MCU Post-PEX Transient Suite &middot; OpenMP Multi-Thread Scaling</div>
+        <h1><span class="brand-mark">ngspice</span>-bench <span class="badge-mode">Multi-Thread (OpenMP)</span></h1>
+        <p class="subtitle">
+          Separate multi-threaded OpenMP performance &amp; scaling leaderboard across real GlobalFoundries 180nm post-PEX circuits.
+          The <a class="inline-link" href="index.html">main Single-Core page</a> remains strictly 1c / 1t only.
+        </p>
+        <nav class="header-links" aria-label="Primary navigation">
+          <a class="btn-link btn-secondary" href="index.html">Single-Core</a>
+          <a class="btn-link" href="multithread.html" aria-current="page">Multi-Thread</a>
+          <a class="btn-link btn-secondary" href="workloads.html">Workloads</a>
+          <a class="btn-link btn-secondary" href="settings.html">Settings</a>
+          <a class="btn-link btn-secondary" href="https://github.com/AL-255/ngspice-bench" target="_blank" rel="noopener">GitHub Repo</a>
+          <a class="btn-link btn-secondary" href="https://github.com/AL-255/ngspice-bench#quick-start--run-guide" target="_blank" rel="noopener">Run &amp; Submit</a>
+          <button class="iconbtn" id="theme" title="Toggle light / dark theme" aria-label="Toggle theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg></button>
+        </nav>
+      </div>
+      <a class="brand-logo-link" href="https://analogmiko.com/" target="_blank" rel="noopener" title="AnalogMiko" aria-label="AnalogMiko"><img class="brand-logo" src="https://analogmiko.com/static/AMK1.png" alt="AnalogMiko" width="149" height="144" /></a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid" id="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Fastest Hero 16-Cyc SAR ADC (MT)</div>
+        <div class="kpi-value" id="kpi-hero-val">—</div>
+        <div class="kpi-sub" id="kpi-hero-sub">Loading...</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Fastest Transient Probe Geomean (MT)</div>
+        <div class="kpi-value" id="kpi-tran-val">—</div>
+        <div class="kpi-sub" id="kpi-tran-sub">Loading...</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Best Multi-Thread Scaling vs Same-CPU 1t</div>
+        <div class="kpi-value" id="kpi-scale-val">—</div>
+        <div class="kpi-sub" id="kpi-scale-sub">OpenMP speedup over 1t on identical host/build</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Verified Multi-Thread Entries</div>
+        <div class="kpi-value" id="kpi-count-val">—</div>
+        <div class="kpi-sub" id="kpi-count-sub">All waveforms checked vs stock 1c golden</div>
+      </div>
+    </section>
+
+    <section class="controls-bar">
+      <div class="control-group">
+        <label for="workload-select">Workload</label>
+        <select id="workload-select">
+          <option value="sar12_hero_16cyc">Hero: 12-bit SAR ADC (16 Cycles, 1,559 eqns)</option>
+          <option value="tran_probe_geomean">Transient Probe Geomean (4 Transient Decks)</option>
+          <option value="probe_geomean">Full Probe Suite Geomean (5 Decks incl. opa1k)</option>
+          <option value="sar12_probe_2cyc">Probe: 12-bit SAR ADC (2 Cycles, 1,559 eqns)</option>
+          <option value="pll_ring_150m_4us">Probe: 150 MHz Wide-Tuning Ring PLL Startup (4 µs, 1,015 eqns)</option>
+          <option value="sdm16_120cyc">Probe: 16-bit Switched-Cap SDM (120 Cycles, 5,345 eqns)</option>
+          <option value="ti12_full_300ns">Probe: 3-ch TI 12b SAR + PLL (300 ns, 7,221 eqns)</option>
+          <option value="opa1k_pvt16">Probe: 16,000 Scattered Op-Amp PVT Tasks (1k × 16 PVT)</option>
+          <option value="riscv_picorv32_120ns">Scaling (KLU): Post-APR GF180 32-bit RISC-V PicoRV32 (120 ns, 51,670 eqns)</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label for="threads-select">Threads</label>
+        <select id="threads-select">
+          <option value="all">All Thread Counts</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label for="solver-select">Solver</label>
+        <select id="solver-select">
+          <option value="all">All Solvers</option>
+          <option value="klu">KLU</option>
+          <option value="sparse">Sparse</option>
+        </select>
+      </div>
+      <div class="control-group control-search">
+        <label for="search-input">Search</label>
+        <input id="search-input" type="search" placeholder="CPU, threads, build, commit, CFLAGS..." />
+      </div>
+    </section>
+
+    <section class="card workload-banner" id="workload-banner"></section>
+
+    <section class="card chart-card">
+      <div class="card-header">
+        <h2 id="chart-title">Multi-Thread Wall Time Comparison (Lower is Faster)</h2>
+        <span class="hint">Click any table row below to expand full compile flags, CPU pinning, and per-deck scaling breakdowns</span>
+      </div>
+      <div id="bar-chart" class="bar-chart"></div>
+    </section>
+
+    <section class="card table-card">
+      <div class="table-wrap">
+        <table id="leaderboard-table">
+          <thead>
+            <tr>
+              <th class="col-rank">#</th>
+              <th class="sortable" data-sort="cpu">Processor &amp; Threading</th>
+              <th class="sortable" data-sort="build">ngspice Build &amp; Flags</th>
+              <th class="sortable col-commit" data-sort="commit">Commit</th>
+              <th class="sortable" data-sort="solver">Solver</th>
+              <th class="sortable num" data-sort="metric">Wall Time</th>
+              <th class="sortable num" data-sort="speedup">vs Stock 1c</th>
+              <th class="sortable num" data-sort="scaling">vs Same-CPU 1t</th>
+              <th class="col-acc">Verification</th>
+            </tr>
+          </thead>
+          <tbody id="leaderboard-body">
+            <tr><td colspan="9" class="empty">Loading multi-thread leaderboard data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card info-card">
+      <h2>About Multi-Thread SPICE Scaling</h2>
+      <div class="info-grid">
+        <div>
+          <h3>Separate from Single-Core Rankings</h3>
+          <p>
+            Single-core runs (<code>num_threads=1</code>) stay exclusively on the <a class="inline-link" href="index.html">Single-Core leaderboard</a>.
+            This page tracks OpenMP multi-threaded runs (<code>scripts/run_bench.py --threads N --pin-cpus ...</code>), reporting both absolute speedup against stock <code>ngspice-47</code> Sparse 1c and true parallel scaling against 1-thread execution on the same processor.
+          </p>
+        </div>
+        <div>
+          <h3>L3 Cache / CCD Locality</h3>
+          <p>
+            Device evaluation (<code>BSIM4</code>, <code>CAP</code>, <code>RES</code>) parallelizes cleanly inside a shared L3 cache domain (e.g., 1 Zen 5 CCD = 8 cores / 32 MiB L3), while sparse LU factorization (<code>klu_refactor</code>) remains serial.
+            Crossing a CCD or NUMA boundary (e.g., 16 threads across 2 CCDs) introduces cross-CCD barrier and TLS reduction traffic that can regress wall time on medium-sized circuits.
+          </p>
+        </div>
+        <div>
+          <h3>Multirate vs. OpenMP Interaction</h3>
+          <p>
+            On Stage 12 <code>opt/zen4-transient</code>, active-submatrix multirate (<code>COMPFAST</code>, auto-gated at <code>N &ge; 2,500</code>) is single-thread only.
+            On heavily latent circuits such as <code>ti12_full_300ns</code>, 1-thread multirate can outperform multi-threaded full-matrix KLU — visible directly in the <strong>vs Same-CPU 1t</strong> column.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span id="footer-meta">ngspice-bench &middot; Multi-Thread Leaderboard</span>
+      <span><a href="data/leaderboard_mt.json">Raw MT JSON</a> &middot; <a href="index.html">Single-Core Leaderboard</a></span>
+    </div>
+  </footer>
+
+  <script src="multithread.js?v=1"></script>
+</body>
+</html>

@@ -484,6 +484,8 @@ def run_one(
     macos_qos: Optional[str],
     nglib_path: Optional[Path],
     higher_tier_cores: int = 0,
+    num_threads: int = 1,
+    pin_cpus: Optional[str] = None,
 ) -> Dict[str, Any]:
     src_cir = DECKS_DIR / f"{deck_name}.cir"
     text = src_cir.read_text()
@@ -528,29 +530,36 @@ def run_one(
                 new_lines.append(line)
         text = "\n".join(new_lines) + "\n"
 
-    inject = ["set num_threads=1"]
+    inject = [f"set num_threads={num_threads}"]
     if solver == "klu":
         inject.append("option klu")
 
-    raw_out = work_dir / f"{deck_name}_{solver}_1t.raw"
-    log_out = work_dir / f"{deck_name}_{solver}_1t.log"
-    cir_out = work_dir / f"{deck_name}_{solver}_1t.cir"
+    raw_out = work_dir / f"{deck_name}_{solver}_{num_threads}t.raw"
+    log_out = work_dir / f"{deck_name}_{solver}_{num_threads}t.log"
+    cir_out = work_dir / f"{deck_name}_{solver}_{num_threads}t.cir"
     if not is_opa_bundle:
         text = re.sub(r"^tran ", "\n".join(inject) + "\ntran ", text, count=1, flags=re.M)
     text = re.sub(r"^write \S+", f"write {raw_out}", text, count=1, flags=re.M)
     cir_out.write_text(text)
 
     (work_dir / ".spiceinit").write_text(
-        "set ngbehavior=hsa\nset filetype=binary\nset num_threads=1\n"
+        f"set ngbehavior=hsa\nset filetype=binary\nset num_threads={num_threads}\n"
     )
 
     env = os.environ.copy()
-    env["OMP_NUM_THREADS"] = "1"
-    env["OMP_PROC_BIND"] = "true"
+    env["OMP_NUM_THREADS"] = str(num_threads)
+    if num_threads > 1:
+        env["OMP_PROC_BIND"] = "close"
+        env["OMP_PLACES"] = "cores"
+    else:
+        env["OMP_PROC_BIND"] = "true"
 
     cmd = [str(ngspice_bin), "-b", str(cir_out), "-o", str(log_out)]
     spinners: List[subprocess.Popen] = []
-    if pin_cpu is not None and platform.system() == "Linux" and shutil.which("taskset"):
+    if num_threads > 1:
+        if pin_cpus and platform.system() == "Linux" and shutil.which("taskset"):
+            cmd = ["taskset", "-c", str(pin_cpus)] + cmd
+    elif pin_cpu is not None and platform.system() == "Linux" and shutil.which("taskset"):
         cmd = ["taskset", "-c", str(pin_cpu)] + cmd
     elif macos_qos == "background" and platform.system() == "Darwin" and shutil.which("taskpolicy"):
         cmd = ["taskpolicy", "-c", "background"] + cmd
@@ -592,7 +601,7 @@ def run_one(
     return {
         "deck": deck_name,
         "solver": solver,
-        "num_threads": 1,
+        "num_threads": num_threads,
         "rc": proc.returncode,
         "wall_s": round(wall_s, 4),
         "rusage": rusage,
@@ -601,19 +610,21 @@ def run_one(
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="ngspice-bench single-core benchmark runner")
+    ap = argparse.ArgumentParser(description="ngspice-bench single-core & multi-thread benchmark runner")
     ap.add_argument("--bin", required=True, help="Path to ngspice executable")
     ap.add_argument("--submission-id", required=True, help="Unique submission slug (saved to results/<id>.json)")
     ap.add_argument("--build-name", required=True, help="Human-readable ngspice build label")
     ap.add_argument("--suite", choices=["probe", "hero", "scaling", "all", "full"], default="all")
     ap.add_argument("--decks", nargs="+", help="Explicit deck list (overrides --suite)")
     ap.add_argument("--solvers", nargs="+", default=["klu", "sparse"], choices=["klu", "sparse"])
+    ap.add_argument("--threads", type=int, default=1, help="OpenMP/ngspice thread count (1 = single_core leaderboard, >1 = multi_thread leaderboard)")
     ap.add_argument("--uselib", action="store_true", help="Precompile GF180 PDK once via --precompile and run with .uselib")
     ap.add_argument("--core-class", help="Explicit core class label (e.g. 'P-core', 'E-core', 'Zen 4', 'Homogeneous')")
     ap.add_argument("--platform", default="", help="Host platform / chassis model (e.g. 'MacBook Pro (Mac18,1, MHWV4LL/A)')")
     ap.add_argument("--memory", default="", help="Host memory details (e.g. '32 GB LPDDR5 (Samsung)')")
     ap.add_argument("--storage", default="", help="Host SSD / storage details (e.g. 'APPLE SSD AP1024Z (1 TB NVMe)')")
     ap.add_argument("--pin-cpu", type=int, help="Pin single-core run to specific Linux logical CPU ID")
+    ap.add_argument("--pin-cpus", default="", help="Pin multi-thread run to Linux CPU list (e.g. '0-7')")
     ap.add_argument("--all-core-classes", action="store_true", help="Run separately on every detected core class (for big.LITTLE / hybrid CPUs)")
     ap.add_argument("--compiler", default="", help="Compiler name/version (e.g. 'GCC 13.3.0')")
     ap.add_argument("--ngspice-repo", default="", help="Source repository URL")
@@ -692,14 +703,19 @@ def main() -> None:
     out_results_dir.mkdir(parents=True, exist_ok=True)
     overall_ok = True
 
+    num_threads = max(1, int(args.threads))
+    pin_cpus_spec = args.pin_cpus.strip() or None
+    mode_str = "multi_thread" if num_threads > 1 else "single_core"
+
     for cls in target_classes:
         sub_id = args.submission_id if len(target_classes) == 1 else f"{args.submission_id}_{cls['class_id']}"
-        pin_cpu = cls.get("pin_cpu")
+        pin_cpu = None if num_threads > 1 else cls.get("pin_cpu")
         macos_qos = cls.get("macos_qos")
         higher_tier_cores = int(cls.get("higher_tier_cores") or 0)
+        pin_desc = f"pin_cpus={pin_cpus_spec or 'inherit'}" if num_threads > 1 else f"pin_cpu={pin_cpu}"
         print(
-            f"\n=== ngspice-bench (1-core) | id={sub_id} | cpu={host_info['cpu_model']} "
-            f"| core_class={cls['label']} (pin_cpu={pin_cpu}) | uselib={args.uselib} ==="
+            f"\n=== ngspice-bench ({num_threads}t/{mode_str}) | id={sub_id} | cpu={host_info['cpu_model']} "
+            f"| core_class={cls['label']} ({pin_desc}) | uselib={args.uselib} ==="
         )
         with tempfile.TemporaryDirectory(prefix="ngspice_bench_") as tmp:
             work_dir = Path(tmp)
@@ -715,9 +731,12 @@ def main() -> None:
             for d in decks:
                 for s in args.solvers:
                     if d in KLU_ONLY_DECKS and s != "klu":
-                        print(f"  [SKIP] {d:22s} {s:6s} 1c | KLU-only VLSI scaling deck (Sparse stalls at N>=50k)")
+                        print(f"  [SKIP] {d:22s} {s:6s} {num_threads}t | KLU-only VLSI scaling deck (Sparse stalls at N>=50k)")
                         continue
-                    r = run_one(ng_bin, d, s, work_dir, args.tol_rms, pin_cpu, macos_qos, nglib_path, higher_tier_cores)
+                    r = run_one(
+                        ng_bin, d, s, work_dir, args.tol_rms, pin_cpu, macos_qos,
+                        nglib_path, higher_tier_cores, num_threads=num_threads, pin_cpus=pin_cpus_spec,
+                    )
                     runs.append(r)
                     ru = r["rusage"]
                     ac = r["accuracy"]
@@ -726,7 +745,7 @@ def main() -> None:
                         all_ok = False
                         overall_ok = False
                     print(
-                        f"  [{'PASS' if ok else 'FAIL'}] {d:22s} {s:6s} 1c | wall={r['wall_s']:7.2f}s "
+                        f"  [{'PASS' if ok else 'FAIL'}] {d:22s} {s:6s} {num_threads}t | wall={r['wall_s']:7.2f}s "
                         f"tran={ru.get('tran_analysis_s', 0):6.2f}s load={ru.get('tran_load_s', 0):6.2f}s "
                         f"fac={ru.get('tran_factor_s', 0):5.2f}s slv={ru.get('tran_solve_s', 0):5.2f}s "
                         f"trn={ru.get('tran_trunc_s', 0):5.2f}s iter={ru.get('tot_iter', 0)} | "
@@ -738,7 +757,8 @@ def main() -> None:
             "schema_version": 1,
             "submission_id": sub_id,
             "timestamp_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "mode": "single_core",
+            "mode": mode_str,
+            "num_threads": num_threads,
             "all_ok": all_ok,
             "host": host_info,
             "core_class": {
@@ -746,6 +766,7 @@ def main() -> None:
                 "label": cls["label"],
                 "hybrid": cls.get("hybrid", False),
                 "pin_cpu": pin_cpu,
+                **({"pin_cpus": pin_cpus_spec} if pin_cpus_spec else {}),
                 "max_freq_mhz": cls.get("max_freq_mhz"),
                 "l1d_cache": cls.get("l1d_cache") or host_info.get("l1d_cache"),
                 "l2_cache": cls.get("l2_cache") or host_info.get("l2_cache"),
