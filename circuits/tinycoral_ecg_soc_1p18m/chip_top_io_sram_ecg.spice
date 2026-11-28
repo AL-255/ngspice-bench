@@ -1,0 +1,1375 @@
+* Auto-generated Full-Chip Transistor-Level SPICE Netlist from chip_top.pnl.v
+* collapse_fillcaps=True, inject_test_ecg=False
+
+.subckt chip_top clk_pad rst_n_pad vss vdd analog_pad_7 analog_pad_6 analog_pad_5 analog_pad_4
++ analog_pad_3 analog_pad_2 analog_pad_1 analog_pad_0 bidir_pad_30 bidir_pad_29 bidir_pad_28
++ bidir_pad_27 bidir_pad_26 bidir_pad_25 bidir_pad_24 bidir_pad_23 bidir_pad_22 bidir_pad_21
++ bidir_pad_20 bidir_pad_19 bidir_pad_18 bidir_pad_17 bidir_pad_16 bidir_pad_15 bidir_pad_14
++ bidir_pad_13 bidir_pad_12 bidir_pad_11 bidir_pad_10 bidir_pad_9 bidir_pad_8 bidir_pad_7
++ bidir_pad_6 bidir_pad_5 bidir_pad_4 bidir_pad_3 bidir_pad_2 bidir_pad_1 bidir_pad_0 input_pad_3
++ input_pad_2 input_pad_1 input_pad_0
+x_io_corner_north_east_inst vdd vss vdd vss gf180mcu_fd_io__cor
+x_io_corner_north_west_inst vdd vss vdd vss gf180mcu_fd_io__cor
+x_io_corner_south_east_inst vdd vss vdd vss gf180mcu_fd_io__cor
+x_io_corner_south_west_inst vdd vss vdd vss gf180mcu_fd_io__cor
+x_io_fill_io_east_0_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_0_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_0_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_0_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_0_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_0_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_0_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_0_700 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_0_800 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_0_900 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_east_0_901 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_east_0_902 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_east_0_903 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_east_0_904 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_east_10_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_10_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_10_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_10_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_10_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_10_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_10_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_10_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_10_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_10_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_11_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_11_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_11_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_11_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_11_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_11_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_11_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_11_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_11_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_11_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_12_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_12_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_12_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_12_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_12_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_12_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_12_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_12_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_12_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_12_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_13_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_13_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_13_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_13_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_13_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_13_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_13_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_13_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_13_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_13_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_14_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_14_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_14_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_14_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_14_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_14_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_14_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_14_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_14_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_14_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_15_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_15_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_15_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_15_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_15_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_15_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_15_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_15_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_15_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_15_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_16_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_16_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_16_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_16_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_16_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_16_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_16_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_16_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_16_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_16_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_17_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_17_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_17_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_17_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_17_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_17_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_17_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_17_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_17_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_17_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_18_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_18_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_18_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_18_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_18_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_18_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_18_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_18_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_18_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_18_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_19_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_19_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_19_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_19_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_19_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_19_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_19_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_19_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_19_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_19_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_1_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_1_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_1_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_1_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_1_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_1_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_1_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_1_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_1_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_1_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_20_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_20_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_20_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_20_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_20_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_20_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_20_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_20_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_20_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_20_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_21_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_21_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_21_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_21_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_21_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_21_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_21_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_21_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_21_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_21_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_22_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_22_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_22_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_22_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_22_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_22_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_22_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_22_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_22_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_22_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_23_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_23_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_23_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_23_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_23_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_23_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_23_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_23_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_23_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_23_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_24_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_24_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_24_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_24_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_24_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_24_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_24_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_24_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_24_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_24_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_25_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_25_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_25_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_25_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_25_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_25_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_25_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_25_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_25_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_25_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_26_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_26_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_26_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_26_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_26_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_26_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_26_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_26_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_26_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_26_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_27_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_27_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_27_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_27_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_27_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_27_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_27_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_27_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_27_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_27_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_28_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_28_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_28_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_28_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_28_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_28_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_28_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_28_700 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_28_800 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_28_900 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_east_28_901 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_east_28_902 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_east_28_903 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_east_28_904 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_east_2_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_2_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_2_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_2_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_2_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_2_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_2_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_2_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_2_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_2_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_3_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_3_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_3_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_3_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_3_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_3_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_3_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_3_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_3_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_3_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_4_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_4_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_4_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_4_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_4_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_4_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_4_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_4_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_4_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_4_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_5_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_5_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_5_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_5_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_5_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_5_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_5_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_5_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_5_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_5_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_6_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_6_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_6_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_6_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_6_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_6_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_6_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_6_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_6_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_6_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_7_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_7_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_7_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_7_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_7_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_7_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_7_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_7_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_7_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_7_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_8_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_8_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_8_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_8_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_8_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_8_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_8_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_8_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_8_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_8_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_9_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_9_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_9_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_9_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_9_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_9_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_9_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_east_9_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_east_9_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_east_9_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_0_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_0_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_0_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_0_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_0_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_0_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_0_600 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_north_0_650 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_0_660 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_north_0_661 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_north_0_662 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_north_0_663 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_north_0_664 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_north_1_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_1_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_1_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_1_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_1_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_1_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_1_600 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_1_610 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_1_620 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_2_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_2_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_2_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_2_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_2_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_2_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_2_600 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_2_610 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_2_620 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_3_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_3_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_3_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_3_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_3_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_3_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_3_600 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_3_610 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_3_620 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_4_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_4_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_4_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_4_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_4_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_4_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_4_600 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_4_610 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_4_620 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_5_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_5_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_5_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_5_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_5_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_5_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_5_600 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_5_610 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_5_620 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_6_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_6_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_6_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_6_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_6_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_6_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_6_600 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_6_610 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_6_620 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_7_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_7_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_7_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_7_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_7_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_7_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_7_600 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_7_610 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_7_620 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_8_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_8_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_8_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_8_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_8_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_8_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_north_8_600 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_north_8_650 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_north_8_660 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_north_8_661 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_north_8_662 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_north_8_663 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_north_8_664 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_south_0_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_0_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_0_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_0_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_0_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_0_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_0_600 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_south_0_650 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_south_0_660 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_south_0_661 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_south_0_662 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_south_0_663 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_south_0_664 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_south_1_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_1_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_1_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_1_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_1_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_1_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_1_600 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_south_1_610 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_south_1_620 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_south_2_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_2_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_2_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_2_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_2_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_2_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_2_600 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_south_2_610 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_south_2_620 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_south_3_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_3_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_3_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_3_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_3_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_3_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_3_600 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_south_3_610 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_south_3_620 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_south_4_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_4_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_4_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_4_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_4_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_4_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_4_600 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_south_4_610 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_south_4_620 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_south_5_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_5_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_5_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_5_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_5_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_5_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_5_600 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_south_5_610 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_south_5_620 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_south_6_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_6_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_6_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_6_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_6_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_6_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_6_600 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_south_6_610 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_south_6_620 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_south_7_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_7_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_7_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_7_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_7_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_7_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_7_600 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_south_7_610 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_south_7_620 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_south_8_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_8_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_8_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_8_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_8_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_8_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_south_8_600 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_south_8_650 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_south_8_660 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_south_8_661 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_south_8_662 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_south_8_663 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_south_8_664 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_west_0_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_0_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_0_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_0_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_0_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_0_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_0_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_0_700 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_0_800 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_0_900 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_west_0_901 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_west_0_902 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_west_0_903 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_west_0_904 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_west_10_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_10_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_10_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_10_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_10_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_10_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_10_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_10_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_10_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_10_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_11_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_11_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_11_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_11_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_11_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_11_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_11_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_11_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_11_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_11_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_12_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_12_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_12_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_12_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_12_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_12_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_12_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_12_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_12_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_12_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_13_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_13_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_13_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_13_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_13_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_13_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_13_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_13_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_13_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_13_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_14_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_14_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_14_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_14_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_14_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_14_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_14_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_14_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_14_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_14_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_15_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_15_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_15_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_15_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_15_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_15_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_15_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_15_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_15_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_15_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_16_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_16_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_16_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_16_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_16_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_16_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_16_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_16_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_16_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_16_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_17_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_17_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_17_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_17_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_17_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_17_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_17_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_17_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_17_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_17_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_18_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_18_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_18_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_18_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_18_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_18_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_18_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_18_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_18_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_18_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_19_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_19_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_19_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_19_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_19_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_19_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_19_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_19_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_19_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_19_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_1_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_1_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_1_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_1_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_1_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_1_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_1_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_1_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_1_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_1_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_20_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_20_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_20_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_20_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_20_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_20_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_20_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_20_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_20_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_20_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_21_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_21_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_21_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_21_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_21_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_21_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_21_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_21_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_21_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_21_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_22_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_22_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_22_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_22_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_22_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_22_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_22_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_22_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_22_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_22_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_23_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_23_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_23_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_23_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_23_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_23_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_23_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_23_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_23_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_23_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_24_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_24_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_24_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_24_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_24_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_24_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_24_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_24_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_24_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_24_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_25_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_25_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_25_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_25_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_25_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_25_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_25_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_25_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_25_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_25_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_26_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_26_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_26_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_26_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_26_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_26_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_26_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_26_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_26_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_26_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_27_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_27_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_27_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_27_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_27_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_27_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_27_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_27_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_27_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_27_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_28_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_28_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_28_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_28_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_28_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_28_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_28_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_28_700 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_28_800 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_28_900 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_west_28_901 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_west_28_902 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_west_28_903 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_west_28_904 vdd vss vdd vss gf180mcu_fd_io__fillnc
+x_io_fill_io_west_2_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_2_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_2_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_2_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_2_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_2_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_2_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_2_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_2_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_2_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_3_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_3_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_3_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_3_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_3_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_3_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_3_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_3_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_3_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_3_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_4_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_4_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_4_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_4_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_4_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_4_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_4_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_4_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_4_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_4_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_5_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_5_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_5_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_5_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_5_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_5_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_5_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_5_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_5_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_5_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_6_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_6_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_6_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_6_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_6_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_6_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_6_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_6_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_6_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_6_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_7_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_7_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_7_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_7_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_7_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_7_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_7_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_7_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_7_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_7_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_8_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_8_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_8_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_8_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_8_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_8_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_8_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_8_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_8_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_8_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_9_0 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_9_100 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_9_200 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_9_300 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_9_400 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_9_500 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_9_600 vdd vss vdd vss gf180mcu_fd_io__fill10
+x_io_fill_io_west_9_700 vdd vss vdd vss gf180mcu_fd_io__fill5
+x_io_fill_io_west_9_750 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_io_fill_io_west_9_760 vdd vss vdd vss gf180mcu_fd_io__fill1
+x_analog_0__pad analog_pad_0 vdd vss vdd vss gf180mcu_fd_io__asig_5p0
+x_analog_1__pad analog_pad_1 vdd vss vdd vss gf180mcu_fd_io__asig_5p0
+x_analog_2__pad analog_pad_2 vdd vss vdd vss gf180mcu_fd_io__asig_5p0
+x_analog_3__pad analog_pad_3 vdd vss vdd vss gf180mcu_fd_io__asig_5p0
+x_analog_4__pad analog_pad_4 vdd vss vdd vss gf180mcu_fd_io__asig_5p0
+x_analog_5__pad analog_pad_5 vdd vss vdd vss gf180mcu_fd_io__asig_5p0
+x_analog_6__pad analog_pad_6 vdd vss vdd vss gf180mcu_fd_io__asig_5p0
+x_analog_7__pad analog_pad_7 vdd vss vdd vss gf180mcu_fd_io__asig_5p0
+x_bidir_0__pad net5870 net vdd vss net9535 net9665 bidir_pad_0 net9536 net9537 net9538 vdd vss
++ bidir_pad2core_0 gf180mcu_fd_io__bi_24t
+x_bidir_10__pad net9539 net9666 vdd vss net9667 net9540 bidir_pad_10 net9668 net9541 net9542 vdd vss
++ bidir_pad2core_10 gf180mcu_fd_io__bi_24t
+x_bidir_11__pad net9543 net9669 vdd vss net9670 net9544 bidir_pad_11 net9671 net9545 net9546 vdd vss
++ bidir_pad2core_11 gf180mcu_fd_io__bi_24t
+x_bidir_12__pad net9547 net9672 vdd vss net9673 net9548 bidir_pad_12 net9674 net9549 net9550 vdd vss
++ bidir_pad2core_12 gf180mcu_fd_io__bi_24t
+x_bidir_13__pad net6279 net9551 vdd vss net9552 net9675 bidir_pad_13 net9553 net9554 net9555 vdd vss
++ bidir_pad2core_13 gf180mcu_fd_io__bi_24t
+x_bidir_14__pad net9556 net9676 vdd vss net9677 net9557 bidir_pad_14 net9678 net9558 net9559 vdd vss
++ bidir_pad2core_14 gf180mcu_fd_io__bi_24t
+x_bidir_15__pad clknet_1_0_leaf_bidir_core2pad_15 net9560 vdd vss net9561 net9679 bidir_pad_15 net9562 net9563
++ net9564 vdd vss bidir_pad2core_15 gf180mcu_fd_io__bi_24t
+x_bidir_16__pad net3357 net9565 vdd vss net9566 net9680 bidir_pad_16 net9567 net9568 net9569 vdd vss
++ bidir_pad2core_16 gf180mcu_fd_io__bi_24t
+x_bidir_17__pad net3359 net9570 vdd vss net9571 net9681 bidir_pad_17 net9572 net9573 net9574 vdd vss
++ bidir_pad2core_17 gf180mcu_fd_io__bi_24t
+x_bidir_18__pad net9575 net9682 vdd vss net9683 net9576 bidir_pad_18 net9684 net9577 net9578 vdd vss
++ bidir_pad2core_18 gf180mcu_fd_io__bi_24t
+x_bidir_19__pad net9579 net9685 vdd vss net9686 net9580 bidir_pad_19 net9687 net9581 net9582 vdd vss
++ bidir_pad2core_19 gf180mcu_fd_io__bi_24t
+x_bidir_1__pad net6047 net9583 vdd vss net9584 net9688 bidir_pad_1 net9585 net9586 net9587 vdd vss
++ bidir_pad2core_1 gf180mcu_fd_io__bi_24t
+x_bidir_20__pad net9588 net9689 vdd vss net9690 net9589 bidir_pad_20 net9691 net9590 net9591 vdd vss
++ bidir_pad2core_20 gf180mcu_fd_io__bi_24t
+x_bidir_21__pad net6122 net9692 vdd vss net9693 net5842 bidir_pad_21 net9694 net9592 net9593 vdd vss
++ bidir_pad2core_21 gf180mcu_fd_io__bi_24t
+x_bidir_22__pad net6120 net9695 vdd vss net9696 net5839 bidir_pad_22 net9697 net9594 net9595 vdd vss
++ bidir_pad2core_22 gf180mcu_fd_io__bi_24t
+x_bidir_23__pad net9596 net9698 vdd vss net9699 net9597 bidir_pad_23 net9700 net9598 net9599 vdd vss
++ bidir_pad2core_23 gf180mcu_fd_io__bi_24t
+x_bidir_24__pad net9600 net9701 vdd vss net9702 net9601 bidir_pad_24 net9703 net9602 net9603 vdd vss
++ bidir_pad2core_24 gf180mcu_fd_io__bi_24t
+x_bidir_25__pad net9604 net9704 vdd vss net9705 net9605 bidir_pad_25 net9706 net9606 net9607 vdd vss
++ bidir_pad2core_25 gf180mcu_fd_io__bi_24t
+x_bidir_26__pad net9608 net9707 vdd vss net9708 net9609 bidir_pad_26 net9709 net9610 net9611 vdd vss
++ bidir_pad2core_26 gf180mcu_fd_io__bi_24t
+x_bidir_27__pad net9612 net9710 vdd vss net9711 net9613 bidir_pad_27 net9712 net9614 net9615 vdd vss
++ bidir_pad2core_27 gf180mcu_fd_io__bi_24t
+x_bidir_28__pad net9616 net9713 vdd vss net9714 net9617 bidir_pad_28 net9715 net9618 net9619 vdd vss
++ bidir_pad2core_28 gf180mcu_fd_io__bi_24t
+x_bidir_29__pad net9620 net9716 vdd vss net9717 net9621 bidir_pad_29 net9718 net9622 net9623 vdd vss
++ bidir_pad2core_29 gf180mcu_fd_io__bi_24t
+x_bidir_2__pad net6049 net9624 vdd vss net9625 net9719 bidir_pad_2 net9626 net9627 net9628 vdd vss
++ bidir_pad2core_2 gf180mcu_fd_io__bi_24t
+x_bidir_30__pad net9629 net9720 vdd vss net9721 net9630 bidir_pad_30 net9722 net9631 net9632 vdd vss
++ bidir_pad2core_30 gf180mcu_fd_io__bi_24t
+x_bidir_3__pad net6130 net9723 vdd vss net9724 net5852 bidir_pad_3 net9725 net9633 net9634 vdd vss
++ bidir_pad2core_3 gf180mcu_fd_io__bi_24t
+x_bidir_4__pad net6128 net9726 vdd vss net9727 net5849 bidir_pad_4 net9728 net9635 net9636 vdd vss
++ bidir_pad2core_4 gf180mcu_fd_io__bi_24t
+x_bidir_5__pad net6126 net9729 vdd vss net9730 net5847 bidir_pad_5 net9731 net9637 net9638 vdd vss
++ bidir_pad2core_5 gf180mcu_fd_io__bi_24t
+x_bidir_6__pad net6124 net9732 vdd vss net9733 net5845 bidir_pad_6 net9734 net9639 net9640 vdd vss
++ bidir_pad2core_6 gf180mcu_fd_io__bi_24t
+x_bidir_7__pad net5868 net9641 vdd vss net9642 net9735 bidir_pad_7 net9643 net9644 net9645 vdd vss
++ bidir_pad2core_7 gf180mcu_fd_io__bi_24t
+x_bidir_8__pad net5837 net9646 vdd vss net9647 net9736 bidir_pad_8 net9648 net9649 net9650 vdd vss
++ bidir_pad2core_8 gf180mcu_fd_io__bi_24t
+x_bidir_9__pad net9651 net9737 vdd vss net9738 net9652 bidir_pad_9 net9739 net9653 net9654 vdd vss
++ bidir_pad2core_9 gf180mcu_fd_io__bi_24t
+x_clk_pad vdd vss clk_pad net9655 net9656 vdd vss clk_pad2core gf180mcu_fd_io__in_s
+x_clk_rep_0 clk_pad2core clk_hop vdd vdd vss vss gf180mcu_fd_sc_mcu7t5v0__clkbuf_16
+x_clk_root_buf clk_hop clk_root vdd vdd vss vss gf180mcu_fd_sc_mcu7t5v0__clkbuf_16
+x_dvdd_pads_0__pad vdd vss vss gf180mcu_fd_io__dvdd
+x_dvdd_pads_1__pad vdd vss vss gf180mcu_fd_io__dvdd
+x_dvdd_pads_2__pad vdd vss vss gf180mcu_fd_io__dvdd
+x_dvdd_pads_3__pad vdd vss vss gf180mcu_fd_io__dvdd
+x_dvdd_pads_4__pad vdd vss vss gf180mcu_fd_io__dvdd
+x_dvdd_pads_5__pad vdd vss vss gf180mcu_fd_io__dvdd
+x_dvdd_pads_6__pad vdd vss vss gf180mcu_fd_io__dvdd
+x_dvss_pads_0__pad vdd vss vdd gf180mcu_fd_io__dvss
+x_dvss_pads_10__pad vdd vss vdd gf180mcu_fd_io__dvss
+x_dvss_pads_11__pad vdd vss vdd gf180mcu_fd_io__dvss
+x_dvss_pads_12__pad vdd vss vdd gf180mcu_fd_io__dvss
+x_dvss_pads_13__pad vdd vss vdd gf180mcu_fd_io__dvss
+x_dvss_pads_14__pad vdd vss vdd gf180mcu_fd_io__dvss
+x_dvss_pads_15__pad vdd vss vdd gf180mcu_fd_io__dvss
+x_dvss_pads_16__pad vdd vss vdd gf180mcu_fd_io__dvss
+x_dvss_pads_17__pad vdd vss vdd gf180mcu_fd_io__dvss
+x_dvss_pads_1__pad vdd vss vdd gf180mcu_fd_io__dvss
+x_dvss_pads_2__pad vdd vss vdd gf180mcu_fd_io__dvss
+x_dvss_pads_3__pad vdd vss vdd gf180mcu_fd_io__dvss
+x_dvss_pads_4__pad vdd vss vdd gf180mcu_fd_io__dvss
+x_dvss_pads_5__pad vdd vss vdd gf180mcu_fd_io__dvss
+x_dvss_pads_6__pad vdd vss vdd gf180mcu_fd_io__dvss
+x_dvss_pads_7__pad vdd vss vdd gf180mcu_fd_io__dvss
+x_dvss_pads_8__pad vdd vss vdd gf180mcu_fd_io__dvss
+x_dvss_pads_9__pad vdd vss vdd gf180mcu_fd_io__dvss
+x_i_chip_core_u_core_u_mem_gen_bank_0__gen_byte_0__u_sram vss vdd net976 net922 net971 net917 net966 net912
++ net960 net941 net936 net946 clknet_1_1_leaf_clk_root net887 i_chip_core_u_core_u_mem_bank0_word_7
++ i_chip_core_u_core_u_mem_bank0_word_6 i_chip_core_u_core_u_mem_bank0_word_5
++ i_chip_core_u_core_u_mem_bank0_word_4 i_chip_core_u_core_u_mem_bank0_word_3
++ i_chip_core_u_core_u_mem_bank0_word_2 i_chip_core_u_core_u_mem_bank0_word_1
++ i_chip_core_u_core_u_mem_bank0_word_0 net931 net931 net931 net931 net931 net931 net931 net931 net344 net343
++ net340 net341 net342 net585 net584 net842 net835 gf180mcu_ocd_ip_sram__sram1024x8m8wm1
+x_i_chip_core_u_core_u_mem_gen_bank_0__gen_byte_1__u_sram vss vdd net976 net922 net971 net917 net966 net912
++ net960 net941 net936 net946 clknet_1_1_leaf_clk_root net889 i_chip_core_u_core_u_mem_bank0_word_15
++ i_chip_core_u_core_u_mem_bank0_word_14 i_chip_core_u_core_u_mem_bank0_word_13
++ i_chip_core_u_core_u_mem_bank0_word_12 i_chip_core_u_core_u_mem_bank0_word_11
++ i_chip_core_u_core_u_mem_bank0_word_10 i_chip_core_u_core_u_mem_bank0_word_9
++ i_chip_core_u_core_u_mem_bank0_word_8 net869 net869 net869 net869 net869 net869 net869 net869 net325 net306
++ net291 net288 net322 net289 net323 net324 net835 gf180mcu_ocd_ip_sram__sram1024x8m8wm1
+x_i_chip_core_u_core_u_mem_gen_bank_0__gen_byte_2__u_sram vss vdd net977 net923 net972 net918 net967 net913
++ net961 net942 net937 net947 clknet_1_1_leaf_clk_root net888 i_chip_core_u_core_u_mem_bank0_word_23
++ i_chip_core_u_core_u_mem_bank0_word_22 i_chip_core_u_core_u_mem_bank0_word_21
++ i_chip_core_u_core_u_mem_bank0_word_20 i_chip_core_u_core_u_mem_bank0_word_19
++ i_chip_core_u_core_u_mem_bank0_word_18 i_chip_core_u_core_u_mem_bank0_word_17
++ i_chip_core_u_core_u_mem_bank0_word_16 net876 net876 net876 net876 net876 net876 net874 net874 net327 net290
++ net266 net270 net268 net293 net294 net269 net835 gf180mcu_ocd_ip_sram__sram1024x8m8wm1
+x_i_chip_core_u_core_u_mem_gen_bank_0__gen_byte_3__u_sram vss vdd net975 net921 net970 net916 net965 net911
++ net959 net940 net935 net945 clknet_1_0_leaf_clk_root net891 i_chip_core_u_core_u_mem_bank0_word_31
++ i_chip_core_u_core_u_mem_bank0_word_30 i_chip_core_u_core_u_mem_bank0_word_29
++ i_chip_core_u_core_u_mem_bank0_word_28 i_chip_core_u_core_u_mem_bank0_word_27
++ i_chip_core_u_core_u_mem_bank0_word_26 i_chip_core_u_core_u_mem_bank0_word_25
++ i_chip_core_u_core_u_mem_bank0_word_24 net880 net880 net880 net880 net880 net880 net880 net880 net263 net276
++ net271 net257 net295 net258 net277 net267 net836 gf180mcu_ocd_ip_sram__sram1024x8m8wm1
+x_i_chip_core_u_core_u_mem_gen_bank_1__gen_byte_0__u_sram vss vdd net975 net921 net970 net916 net965 net911
++ net959 net940 net935 net945 clknet_1_0_leaf_clk_root net892 i_chip_core_u_core_u_mem_bank1_word_7
++ i_chip_core_u_core_u_mem_bank1_word_6 i_chip_core_u_core_u_mem_bank1_word_5
++ i_chip_core_u_core_u_mem_bank1_word_4 i_chip_core_u_core_u_mem_bank1_word_3
++ i_chip_core_u_core_u_mem_bank1_word_2 i_chip_core_u_core_u_mem_bank1_word_1
++ i_chip_core_u_core_u_mem_bank1_word_0 net932 net932 net932 net932 net932 net932 net930 net930
++ i_chip_core_u_core_u_mem_acc_wdata_7 i_chip_core_u_core_u_mem_acc_wdata_6
++ i_chip_core_u_core_u_mem_acc_wdata_5 i_chip_core_u_core_u_mem_acc_wdata_4
++ i_chip_core_u_core_u_mem_acc_wdata_3 i_chip_core_u_core_u_mem_acc_wdata_2
++ i_chip_core_u_core_u_mem_acc_wdata_1 i_chip_core_u_core_u_mem_acc_wdata_0 net872
++ gf180mcu_ocd_ip_sram__sram1024x8m8wm1
+x_i_chip_core_u_core_u_mem_gen_bank_1__gen_byte_1__u_sram vss vdd net978 net924 net973 net919 net968 net914
++ net962 net943 net938 net948 clknet_1_1_leaf_clk_root net890 i_chip_core_u_core_u_mem_bank1_word_15
++ i_chip_core_u_core_u_mem_bank1_word_14 i_chip_core_u_core_u_mem_bank1_word_13
++ i_chip_core_u_core_u_mem_bank1_word_12 i_chip_core_u_core_u_mem_bank1_word_11
++ i_chip_core_u_core_u_mem_bank1_word_10 i_chip_core_u_core_u_mem_bank1_word_9
++ i_chip_core_u_core_u_mem_bank1_word_8 net870 net870 net870 net870 net870 net870 net868 net868 net326
++ i_chip_core_u_core_u_mem_acc_wdata_14 net292 i_chip_core_u_core_u_mem_acc_wdata_12
++ i_chip_core_u_core_u_mem_acc_wdata_11 i_chip_core_u_core_u_mem_acc_wdata_10
++ i_chip_core_u_core_u_mem_acc_wdata_9 i_chip_core_u_core_u_mem_acc_wdata_8 net872
++ gf180mcu_ocd_ip_sram__sram1024x8m8wm1
+x_i_chip_core_u_core_u_mem_gen_bank_1__gen_byte_2__u_sram vss vdd net974 net920 net969 net915 net964 net910
++ net958 net939 net934 net944 clknet_1_0_leaf_clk_root net886 i_chip_core_u_core_u_mem_bank1_word_23
++ i_chip_core_u_core_u_mem_bank1_word_22 i_chip_core_u_core_u_mem_bank1_word_21
++ i_chip_core_u_core_u_mem_bank1_word_20 i_chip_core_u_core_u_mem_bank1_word_19
++ i_chip_core_u_core_u_mem_bank1_word_18 i_chip_core_u_core_u_mem_bank1_word_17
++ i_chip_core_u_core_u_mem_bank1_word_16 net875 net875 net875 net875 net875 net875 net875 net875
++ i_chip_core_u_core_u_mem_acc_wdata_23 i_chip_core_u_core_u_mem_acc_wdata_22
++ i_chip_core_u_core_u_mem_acc_wdata_21 i_chip_core_u_core_u_mem_acc_wdata_20
++ i_chip_core_u_core_u_mem_acc_wdata_19 i_chip_core_u_core_u_mem_acc_wdata_18
++ i_chip_core_u_core_u_mem_acc_wdata_17 i_chip_core_u_core_u_mem_acc_wdata_16
++ i_chip_core_u_core_u_mem_sram_cen_1 gf180mcu_ocd_ip_sram__sram1024x8m8wm1
+x_i_chip_core_u_core_u_mem_gen_bank_1__gen_byte_3__u_sram vss vdd net974 net920 net969 net915 net964 net910
++ net958 net939 net934 net944 clknet_1_0_leaf_clk_root i_chip_core_u_core_u_mem_sram_gwen
++ i_chip_core_u_core_u_mem_bank1_word_31 i_chip_core_u_core_u_mem_bank1_word_30
++ i_chip_core_u_core_u_mem_bank1_word_29 i_chip_core_u_core_u_mem_bank1_word_28
++ i_chip_core_u_core_u_mem_bank1_word_27 i_chip_core_u_core_u_mem_bank1_word_26
++ i_chip_core_u_core_u_mem_bank1_word_25 i_chip_core_u_core_u_mem_bank1_word_24 net881 net881 net881 net881
++ net881 net881 net879 net879 i_chip_core_u_core_u_mem_acc_wdata_31 i_chip_core_u_core_u_mem_acc_wdata_30
++ i_chip_core_u_core_u_mem_acc_wdata_29 i_chip_core_u_core_u_mem_acc_wdata_28
++ i_chip_core_u_core_u_mem_acc_wdata_27 i_chip_core_u_core_u_mem_acc_wdata_26
++ i_chip_core_u_core_u_mem_acc_wdata_25 i_chip_core_u_core_u_mem_acc_wdata_24
++ i_chip_core_u_core_u_mem_sram_cen_1 gf180mcu_ocd_ip_sram__sram1024x8m8wm1
+x_i_chip_core_u_ecg_macro analog_pad_0 analog_pad_1 analog_pad_2 analog_pad_4 analog_pad_6 analog_pad_5 clknet_1_1_leaf_bidir_core2pad_15 net3352 net3355 net4917 net5310 net5312 net5314 net5316 net5318 net4937 net5321 net5270 net5272 net5274 net5276 net5278 net5280 net5286 net5288 net5290 net5292 net5294 net5296 net5298 net5300 net5302 net5304 net4909 net4915 net4919 net4921 net4923 net4925 net4927 net4929 net4931 net5056 net4906 net5058 net4911 net5060 net4913 net5064 i_chip_core_afe_status_31 i_chip_core_afe_status_30 i_chip_core_adc_done i_chip_core_adc_data_0 i_chip_core_adc_data_1 i_chip_core_adc_data_2 i_chip_core_adc_data_3 i_chip_core_adc_data_4 i_chip_core_adc_data_5 i_chip_core_adc_data_6 i_chip_core_adc_data_7 i_chip_core_adc_data_8 i_chip_core_adc_data_9 i_chip_core_macro_readback_0 i_chip_core_macro_readback_1 i_chip_core_macro_readback_2 i_chip_core_macro_readback_3 i_chip_core_macro_readback_4 i_chip_core_macro_readback_5 i_chip_core_macro_readback_6 i_chip_core_macro_readback_7 i_chip_core_macro_readback_8 i_chip_core_macro_readback_9 i_chip_core_macro_readback_10 i_chip_core_macro_readback_11 i_chip_core_macro_readback_12 i_chip_core_macro_readback_13 i_chip_core_macro_readback_14 i_chip_core_macro_readback_15 i_chip_core_macro_readback_16 i_chip_core_macro_readback_17 i_chip_core_macro_readback_18 i_chip_core_macro_readback_19 i_chip_core_macro_readback_20 i_chip_core_macro_readback_21 i_chip_core_macro_readback_22 i_chip_core_macro_readback_23 i_chip_core_macro_readback_24 i_chip_core_macro_readback_25 i_chip_core_macro_readback_26 i_chip_core_macro_readback_27 i_chip_core_macro_readback_28 i_chip_core_macro_readback_29 i_chip_core_macro_readback_30 i_chip_core_macro_readback_31 i_chip_core_macro_readback_32 i_chip_core_macro_readback_33 i_chip_core_macro_readback_34 i_chip_core_macro_readback_35 i_chip_core_macro_readback_36 i_chip_core_macro_readback_37 i_chip_core_macro_readback_38 analog_pad_3 analog_pad_7 vss ccia_flip_3v3_holter_10b_mim
+x_inputs_0__pad vdd vss input_pad_0 net9740 net9657 vdd vss i_chip_core_input_in_0 gf180mcu_fd_io__in_c
+x_inputs_1__pad vdd vss input_pad_1 net9658 net9741 vdd vss i_chip_core_input_in_1 gf180mcu_fd_io__in_c
+x_inputs_2__pad vdd vss input_pad_2 net9742 net9659 vdd vss i_chip_core_input_in_2 gf180mcu_fd_io__in_c
+x_inputs_3__pad vdd vss input_pad_3 net9743 net9660 vdd vss i_chip_core_input_in_3 gf180mcu_fd_io__in_c
+x_rst_n_pad vdd vss rst_n_pad net9661 net9662 vdd vss i_chip_core_rst_n gf180mcu_fd_io__in_c
+x_vdd_pads_0__pad vdd vss vss gf180mcu_fd_io__dvdd
+x_vss_pads_0__pad vdd vss vdd gf180mcu_fd_io__dvss
+* Clean core-side pull-ups/pull-downs for stdcell-stripped slice
+R_slice_hi_1 i_chip_core_u_core_u_mem_sram_cen_1 vdd 10k
+R_slice_hi_2 i_chip_core_u_core_u_mem_sram_gwen vdd 10k
+R_slice_hi_3 net3352 vdd 10k
+R_slice_hi_4 net835 vdd 10k
+R_slice_hi_5 net836 vdd 10k
+R_slice_hi_6 net868 vdd 10k
+R_slice_hi_7 net869 vdd 10k
+R_slice_hi_8 net870 vdd 10k
+R_slice_hi_9 net872 vdd 10k
+R_slice_hi_10 net874 vdd 10k
+R_slice_hi_11 net875 vdd 10k
+R_slice_hi_12 net876 vdd 10k
+R_slice_hi_13 net879 vdd 10k
+R_slice_hi_14 net880 vdd 10k
+R_slice_hi_15 net881 vdd 10k
+R_slice_hi_16 net886 vdd 10k
+R_slice_hi_17 net887 vdd 10k
+R_slice_hi_18 net888 vdd 10k
+R_slice_hi_19 net889 vdd 10k
+R_slice_hi_20 net890 vdd 10k
+R_slice_hi_21 net891 vdd 10k
+R_slice_hi_22 net892 vdd 10k
+R_slice_hi_23 net930 vdd 10k
+R_slice_hi_24 net931 vdd 10k
+R_slice_hi_25 net932 vdd 10k
+R_slice_hi_26 net9667 vdd 10k
+R_slice_hi_27 net9670 vdd 10k
+R_slice_hi_28 net9673 vdd 10k
+R_slice_hi_29 net9677 vdd 10k
+R_slice_hi_30 net9738 vdd 10k
+R_slice_lo_31 clknet_1_0_leaf_bidir_core2pad_15 0 10k
+R_slice_lo_32 clknet_1_0_leaf_clk_root 0 10k
+R_slice_lo_33 clknet_1_1_leaf_bidir_core2pad_15 0 10k
+R_slice_lo_34 clknet_1_1_leaf_clk_root 0 10k
+R_slice_lo_35 i_chip_core_u_core_u_mem_acc_wdata_0 0 10k
+R_slice_lo_36 i_chip_core_u_core_u_mem_acc_wdata_1 0 10k
+R_slice_lo_37 i_chip_core_u_core_u_mem_acc_wdata_10 0 10k
+R_slice_lo_38 i_chip_core_u_core_u_mem_acc_wdata_11 0 10k
+R_slice_lo_39 i_chip_core_u_core_u_mem_acc_wdata_12 0 10k
+R_slice_lo_40 i_chip_core_u_core_u_mem_acc_wdata_14 0 10k
+R_slice_lo_41 i_chip_core_u_core_u_mem_acc_wdata_16 0 10k
+R_slice_lo_42 i_chip_core_u_core_u_mem_acc_wdata_17 0 10k
+R_slice_lo_43 i_chip_core_u_core_u_mem_acc_wdata_18 0 10k
+R_slice_lo_44 i_chip_core_u_core_u_mem_acc_wdata_19 0 10k
+R_slice_lo_45 i_chip_core_u_core_u_mem_acc_wdata_2 0 10k
+R_slice_lo_46 i_chip_core_u_core_u_mem_acc_wdata_20 0 10k
+R_slice_lo_47 i_chip_core_u_core_u_mem_acc_wdata_21 0 10k
+R_slice_lo_48 i_chip_core_u_core_u_mem_acc_wdata_22 0 10k
+R_slice_lo_49 i_chip_core_u_core_u_mem_acc_wdata_23 0 10k
+R_slice_lo_50 i_chip_core_u_core_u_mem_acc_wdata_24 0 10k
+R_slice_lo_51 i_chip_core_u_core_u_mem_acc_wdata_25 0 10k
+R_slice_lo_52 i_chip_core_u_core_u_mem_acc_wdata_26 0 10k
+R_slice_lo_53 i_chip_core_u_core_u_mem_acc_wdata_27 0 10k
+R_slice_lo_54 i_chip_core_u_core_u_mem_acc_wdata_28 0 10k
+R_slice_lo_55 i_chip_core_u_core_u_mem_acc_wdata_29 0 10k
+R_slice_lo_56 i_chip_core_u_core_u_mem_acc_wdata_3 0 10k
+R_slice_lo_57 i_chip_core_u_core_u_mem_acc_wdata_30 0 10k
+R_slice_lo_58 i_chip_core_u_core_u_mem_acc_wdata_31 0 10k
+R_slice_lo_59 i_chip_core_u_core_u_mem_acc_wdata_4 0 10k
+R_slice_lo_60 i_chip_core_u_core_u_mem_acc_wdata_5 0 10k
+R_slice_lo_61 i_chip_core_u_core_u_mem_acc_wdata_6 0 10k
+R_slice_lo_62 i_chip_core_u_core_u_mem_acc_wdata_7 0 10k
+R_slice_lo_63 i_chip_core_u_core_u_mem_acc_wdata_8 0 10k
+R_slice_lo_64 i_chip_core_u_core_u_mem_acc_wdata_9 0 10k
+R_slice_lo_65 net 0 10k
+R_slice_lo_66 net257 0 10k
+R_slice_lo_67 net258 0 10k
+R_slice_lo_68 net263 0 10k
+R_slice_lo_69 net266 0 10k
+R_slice_lo_70 net267 0 10k
+R_slice_lo_71 net268 0 10k
+R_slice_lo_72 net269 0 10k
+R_slice_lo_73 net270 0 10k
+R_slice_lo_74 net271 0 10k
+R_slice_lo_75 net276 0 10k
+R_slice_lo_76 net277 0 10k
+R_slice_lo_77 net288 0 10k
+R_slice_lo_78 net289 0 10k
+R_slice_lo_79 net290 0 10k
+R_slice_lo_80 net291 0 10k
+R_slice_lo_81 net292 0 10k
+R_slice_lo_82 net293 0 10k
+R_slice_lo_83 net294 0 10k
+R_slice_lo_84 net295 0 10k
+R_slice_lo_85 net306 0 10k
+R_slice_lo_86 net322 0 10k
+R_slice_lo_87 net323 0 10k
+R_slice_lo_88 net324 0 10k
+R_slice_lo_89 net325 0 10k
+R_slice_lo_90 net326 0 10k
+R_slice_lo_91 net327 0 10k
+R_slice_lo_92 net3355 0 10k
+R_slice_lo_93 net3357 0 10k
+R_slice_lo_94 net3359 0 10k
+R_slice_lo_95 net340 0 10k
+R_slice_lo_96 net341 0 10k
+R_slice_lo_97 net342 0 10k
+R_slice_lo_98 net343 0 10k
+R_slice_lo_99 net344 0 10k
+R_slice_lo_100 net4906 0 10k
+R_slice_lo_101 net4909 0 10k
+R_slice_lo_102 net4911 0 10k
+R_slice_lo_103 net4913 0 10k
+R_slice_lo_104 net4915 0 10k
+R_slice_lo_105 net4917 0 10k
+R_slice_lo_106 net4919 0 10k
+R_slice_lo_107 net4921 0 10k
+R_slice_lo_108 net4923 0 10k
+R_slice_lo_109 net4925 0 10k
+R_slice_lo_110 net4927 0 10k
+R_slice_lo_111 net4929 0 10k
+R_slice_lo_112 net4931 0 10k
+R_slice_lo_113 net4937 0 10k
+R_slice_lo_114 net5056 0 10k
+R_slice_lo_115 net5058 0 10k
+R_slice_lo_116 net5060 0 10k
+R_slice_lo_117 net5064 0 10k
+R_slice_lo_118 net5270 0 10k
+R_slice_lo_119 net5272 0 10k
+R_slice_lo_120 net5274 0 10k
+R_slice_lo_121 net5276 0 10k
+R_slice_lo_122 net5278 0 10k
+R_slice_lo_123 net5280 0 10k
+R_slice_lo_124 net5286 0 10k
+R_slice_lo_125 net5288 0 10k
+R_slice_lo_126 net5290 0 10k
+R_slice_lo_127 net5292 0 10k
+R_slice_lo_128 net5294 0 10k
+R_slice_lo_129 net5296 0 10k
+R_slice_lo_130 net5298 0 10k
+R_slice_lo_131 net5300 0 10k
+R_slice_lo_132 net5302 0 10k
+R_slice_lo_133 net5304 0 10k
+R_slice_lo_134 net5310 0 10k
+R_slice_lo_135 net5312 0 10k
+R_slice_lo_136 net5314 0 10k
+R_slice_lo_137 net5316 0 10k
+R_slice_lo_138 net5318 0 10k
+R_slice_lo_139 net5321 0 10k
+R_slice_lo_140 net5837 0 10k
+R_slice_lo_141 net5839 0 10k
+R_slice_lo_142 net584 0 10k
+R_slice_lo_143 net5842 0 10k
+R_slice_lo_144 net5845 0 10k
+R_slice_lo_145 net5847 0 10k
+R_slice_lo_146 net5849 0 10k
+R_slice_lo_147 net585 0 10k
+R_slice_lo_148 net5852 0 10k
+R_slice_lo_149 net5868 0 10k
+R_slice_lo_150 net5870 0 10k
+R_slice_lo_151 net6047 0 10k
+R_slice_lo_152 net6049 0 10k
+R_slice_lo_153 net6120 0 10k
+R_slice_lo_154 net6122 0 10k
+R_slice_lo_155 net6124 0 10k
+R_slice_lo_156 net6126 0 10k
+R_slice_lo_157 net6128 0 10k
+R_slice_lo_158 net6130 0 10k
+R_slice_lo_159 net6279 0 10k
+R_slice_lo_160 net842 0 10k
+R_slice_lo_161 net910 0 10k
+R_slice_lo_162 net911 0 10k
+R_slice_lo_163 net912 0 10k
+R_slice_lo_164 net913 0 10k
+R_slice_lo_165 net914 0 10k
+R_slice_lo_166 net915 0 10k
+R_slice_lo_167 net916 0 10k
+R_slice_lo_168 net917 0 10k
+R_slice_lo_169 net918 0 10k
+R_slice_lo_170 net919 0 10k
+R_slice_lo_171 net920 0 10k
+R_slice_lo_172 net921 0 10k
+R_slice_lo_173 net922 0 10k
+R_slice_lo_174 net923 0 10k
+R_slice_lo_175 net924 0 10k
+R_slice_lo_176 net934 0 10k
+R_slice_lo_177 net935 0 10k
+R_slice_lo_178 net936 0 10k
+R_slice_lo_179 net937 0 10k
+R_slice_lo_180 net938 0 10k
+R_slice_lo_181 net939 0 10k
+R_slice_lo_182 net940 0 10k
+R_slice_lo_183 net941 0 10k
+R_slice_lo_184 net942 0 10k
+R_slice_lo_185 net943 0 10k
+R_slice_lo_186 net944 0 10k
+R_slice_lo_187 net945 0 10k
+R_slice_lo_188 net946 0 10k
+R_slice_lo_189 net947 0 10k
+R_slice_lo_190 net948 0 10k
+R_slice_lo_191 net9535 0 10k
+R_slice_lo_192 net9536 0 10k
+R_slice_lo_193 net9537 0 10k
+R_slice_lo_194 net9538 0 10k
+R_slice_lo_195 net9539 0 10k
+R_slice_lo_196 net9540 0 10k
+R_slice_lo_197 net9541 0 10k
+R_slice_lo_198 net9542 0 10k
+R_slice_lo_199 net9543 0 10k
+R_slice_lo_200 net9544 0 10k
+R_slice_lo_201 net9545 0 10k
+R_slice_lo_202 net9546 0 10k
+R_slice_lo_203 net9547 0 10k
+R_slice_lo_204 net9548 0 10k
+R_slice_lo_205 net9549 0 10k
+R_slice_lo_206 net9550 0 10k
+R_slice_lo_207 net9551 0 10k
+R_slice_lo_208 net9552 0 10k
+R_slice_lo_209 net9553 0 10k
+R_slice_lo_210 net9554 0 10k
+R_slice_lo_211 net9555 0 10k
+R_slice_lo_212 net9556 0 10k
+R_slice_lo_213 net9557 0 10k
+R_slice_lo_214 net9558 0 10k
+R_slice_lo_215 net9559 0 10k
+R_slice_lo_216 net9560 0 10k
+R_slice_lo_217 net9561 0 10k
+R_slice_lo_218 net9562 0 10k
+R_slice_lo_219 net9563 0 10k
+R_slice_lo_220 net9564 0 10k
+R_slice_lo_221 net9565 0 10k
+R_slice_lo_222 net9566 0 10k
+R_slice_lo_223 net9567 0 10k
+R_slice_lo_224 net9568 0 10k
+R_slice_lo_225 net9569 0 10k
+R_slice_lo_226 net9570 0 10k
+R_slice_lo_227 net9571 0 10k
+R_slice_lo_228 net9572 0 10k
+R_slice_lo_229 net9573 0 10k
+R_slice_lo_230 net9574 0 10k
+R_slice_lo_231 net9575 0 10k
+R_slice_lo_232 net9576 0 10k
+R_slice_lo_233 net9577 0 10k
+R_slice_lo_234 net9578 0 10k
+R_slice_lo_235 net9579 0 10k
+R_slice_lo_236 net958 0 10k
+R_slice_lo_237 net9580 0 10k
+R_slice_lo_238 net9581 0 10k
+R_slice_lo_239 net9582 0 10k
+R_slice_lo_240 net9583 0 10k
+R_slice_lo_241 net9584 0 10k
+R_slice_lo_242 net9585 0 10k
+R_slice_lo_243 net9586 0 10k
+R_slice_lo_244 net9587 0 10k
+R_slice_lo_245 net9588 0 10k
+R_slice_lo_246 net9589 0 10k
+R_slice_lo_247 net959 0 10k
+R_slice_lo_248 net9590 0 10k
+R_slice_lo_249 net9591 0 10k
+R_slice_lo_250 net9592 0 10k
+R_slice_lo_251 net9593 0 10k
+R_slice_lo_252 net9594 0 10k
+R_slice_lo_253 net9595 0 10k
+R_slice_lo_254 net9596 0 10k
+R_slice_lo_255 net9597 0 10k
+R_slice_lo_256 net9598 0 10k
+R_slice_lo_257 net9599 0 10k
+R_slice_lo_258 net960 0 10k
+R_slice_lo_259 net9600 0 10k
+R_slice_lo_260 net9601 0 10k
+R_slice_lo_261 net9602 0 10k
+R_slice_lo_262 net9603 0 10k
+R_slice_lo_263 net9604 0 10k
+R_slice_lo_264 net9605 0 10k
+R_slice_lo_265 net9606 0 10k
+R_slice_lo_266 net9607 0 10k
+R_slice_lo_267 net9608 0 10k
+R_slice_lo_268 net9609 0 10k
+R_slice_lo_269 net961 0 10k
+R_slice_lo_270 net9610 0 10k
+R_slice_lo_271 net9611 0 10k
+R_slice_lo_272 net9612 0 10k
+R_slice_lo_273 net9613 0 10k
+R_slice_lo_274 net9614 0 10k
+R_slice_lo_275 net9615 0 10k
+R_slice_lo_276 net9616 0 10k
+R_slice_lo_277 net9617 0 10k
+R_slice_lo_278 net9618 0 10k
+R_slice_lo_279 net9619 0 10k
+R_slice_lo_280 net962 0 10k
+R_slice_lo_281 net9620 0 10k
+R_slice_lo_282 net9621 0 10k
+R_slice_lo_283 net9622 0 10k
+R_slice_lo_284 net9623 0 10k
+R_slice_lo_285 net9624 0 10k
+R_slice_lo_286 net9625 0 10k
+R_slice_lo_287 net9626 0 10k
+R_slice_lo_288 net9627 0 10k
+R_slice_lo_289 net9628 0 10k
+R_slice_lo_290 net9629 0 10k
+R_slice_lo_291 net9630 0 10k
+R_slice_lo_292 net9631 0 10k
+R_slice_lo_293 net9632 0 10k
+R_slice_lo_294 net9633 0 10k
+R_slice_lo_295 net9634 0 10k
+R_slice_lo_296 net9635 0 10k
+R_slice_lo_297 net9636 0 10k
+R_slice_lo_298 net9637 0 10k
+R_slice_lo_299 net9638 0 10k
+R_slice_lo_300 net9639 0 10k
+R_slice_lo_301 net964 0 10k
+R_slice_lo_302 net9640 0 10k
+R_slice_lo_303 net9641 0 10k
+R_slice_lo_304 net9642 0 10k
+R_slice_lo_305 net9643 0 10k
+R_slice_lo_306 net9644 0 10k
+R_slice_lo_307 net9645 0 10k
+R_slice_lo_308 net9646 0 10k
+R_slice_lo_309 net9647 0 10k
+R_slice_lo_310 net9648 0 10k
+R_slice_lo_311 net9649 0 10k
+R_slice_lo_312 net965 0 10k
+R_slice_lo_313 net9650 0 10k
+R_slice_lo_314 net9651 0 10k
+R_slice_lo_315 net9652 0 10k
+R_slice_lo_316 net9653 0 10k
+R_slice_lo_317 net9654 0 10k
+R_slice_lo_318 net9657 0 10k
+R_slice_lo_319 net9658 0 10k
+R_slice_lo_320 net9659 0 10k
+R_slice_lo_321 net966 0 10k
+R_slice_lo_322 net9660 0 10k
+R_slice_lo_323 net9665 0 10k
+R_slice_lo_324 net9666 0 10k
+R_slice_lo_325 net9668 0 10k
+R_slice_lo_326 net9669 0 10k
+R_slice_lo_327 net967 0 10k
+R_slice_lo_328 net9671 0 10k
+R_slice_lo_329 net9672 0 10k
+R_slice_lo_330 net9674 0 10k
+R_slice_lo_331 net9675 0 10k
+R_slice_lo_332 net9676 0 10k
+R_slice_lo_333 net9678 0 10k
+R_slice_lo_334 net9679 0 10k
+R_slice_lo_335 net968 0 10k
+R_slice_lo_336 net9680 0 10k
+R_slice_lo_337 net9681 0 10k
+R_slice_lo_338 net9682 0 10k
+R_slice_lo_339 net9683 0 10k
+R_slice_lo_340 net9684 0 10k
+R_slice_lo_341 net9685 0 10k
+R_slice_lo_342 net9686 0 10k
+R_slice_lo_343 net9687 0 10k
+R_slice_lo_344 net9688 0 10k
+R_slice_lo_345 net9689 0 10k
+R_slice_lo_346 net969 0 10k
+R_slice_lo_347 net9690 0 10k
+R_slice_lo_348 net9691 0 10k
+R_slice_lo_349 net9692 0 10k
+R_slice_lo_350 net9693 0 10k
+R_slice_lo_351 net9694 0 10k
+R_slice_lo_352 net9695 0 10k
+R_slice_lo_353 net9696 0 10k
+R_slice_lo_354 net9697 0 10k
+R_slice_lo_355 net9698 0 10k
+R_slice_lo_356 net9699 0 10k
+R_slice_lo_357 net970 0 10k
+R_slice_lo_358 net9700 0 10k
+R_slice_lo_359 net9701 0 10k
+R_slice_lo_360 net9702 0 10k
+R_slice_lo_361 net9703 0 10k
+R_slice_lo_362 net9704 0 10k
+R_slice_lo_363 net9705 0 10k
+R_slice_lo_364 net9706 0 10k
+R_slice_lo_365 net9707 0 10k
+R_slice_lo_366 net9708 0 10k
+R_slice_lo_367 net9709 0 10k
+R_slice_lo_368 net971 0 10k
+R_slice_lo_369 net9710 0 10k
+R_slice_lo_370 net9711 0 10k
+R_slice_lo_371 net9712 0 10k
+R_slice_lo_372 net9713 0 10k
+R_slice_lo_373 net9714 0 10k
+R_slice_lo_374 net9715 0 10k
+R_slice_lo_375 net9716 0 10k
+R_slice_lo_376 net9717 0 10k
+R_slice_lo_377 net9718 0 10k
+R_slice_lo_378 net9719 0 10k
+R_slice_lo_379 net972 0 10k
+R_slice_lo_380 net9720 0 10k
+R_slice_lo_381 net9721 0 10k
+R_slice_lo_382 net9722 0 10k
+R_slice_lo_383 net9723 0 10k
+R_slice_lo_384 net9724 0 10k
+R_slice_lo_385 net9725 0 10k
+R_slice_lo_386 net9726 0 10k
+R_slice_lo_387 net9727 0 10k
+R_slice_lo_388 net9728 0 10k
+R_slice_lo_389 net9729 0 10k
+R_slice_lo_390 net973 0 10k
+R_slice_lo_391 net9730 0 10k
+R_slice_lo_392 net9731 0 10k
+R_slice_lo_393 net9732 0 10k
+R_slice_lo_394 net9733 0 10k
+R_slice_lo_395 net9734 0 10k
+R_slice_lo_396 net9735 0 10k
+R_slice_lo_397 net9736 0 10k
+R_slice_lo_398 net9737 0 10k
+R_slice_lo_399 net9739 0 10k
+R_slice_lo_400 net974 0 10k
+R_slice_lo_401 net9740 0 10k
+R_slice_lo_402 net9741 0 10k
+R_slice_lo_403 net9742 0 10k
+R_slice_lo_404 net9743 0 10k
+R_slice_lo_405 net975 0 10k
+R_slice_lo_406 net976 0 10k
+R_slice_lo_407 net977 0 10k
+R_slice_lo_408 net978 0 10k
+.ends chip_top

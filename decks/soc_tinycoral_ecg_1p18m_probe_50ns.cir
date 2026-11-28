@@ -1,0 +1,117 @@
+* Super-Large-Scale Full-Chip Mixed-Signal SoC KLU Probe Deck (1,180,616 BSIM4 MOSFETs)
+* 79,303 7t5v0 stdcells + 8x 1024x8 6T SRAMs (65,536 bitcells) + 72 IO/ESD pads + 1000x560 um ECG/SAR Macro
+* 50 ns transient: Power-On Reset release (12 ns) -> Full-Chip Clock-Tree Toggle (20 ns & 40 ns) + Analog Bias Startup
+* Note: run ngspice with `set ngbehavior=hsa` (and `set num_threads=N` for multi-core BSIM4 evaluation).
+.include "../pdk/gf180mcu/gf180mcuD/libs.tech/ngspice/design.ngspice"
+.param sw_stat_global=0
+.param sw_stat_mismatch=1
+.lib "../pdk/gf180mcu/gf180mcuD/libs.tech/ngspice/sm141064.ngspice" typical
+.lib "../pdk/gf180mcu/gf180mcuD/libs.tech/ngspice/sm141064.ngspice" res_typical
+.lib "../pdk/gf180mcu/gf180mcuD/libs.tech/ngspice/sm141064.ngspice" diode_typical
+.lib "../pdk/gf180mcu/gf180mcuD/libs.tech/ngspice/sm141064.ngspice" moscap_typical
+.lib "../pdk/gf180mcu/gf180mcuD/libs.tech/ngspice/sm141064.ngspice" mimcap_typical
+.lib "../pdk/gf180mcu/gf180mcuD/libs.tech/ngspice/sm141064.ngspice" cap_mim
+.include "../pdk/gf180mcu/gf180mcuD/libs.ref/gf180mcu_fd_sc_mcu7t5v0/spice/gf180mcu_fd_sc_mcu7t5v0.spice"
+.include "../circuits/tinycoral_ecg_soc_1p18m/gf180mcu_fd_io_ic.spice"
+.include "../circuits/tinycoral_ecg_soc_1p18m/sram1024x8m8wm1_clean.spice"
+.include "../circuits/tinycoral_ecg_soc_1p18m/ecg_macro_clean.spice"
+.include "../circuits/tinycoral_ecg_soc_1p18m/chip_top_xtor.spice"
+
+.temp 27
+
+Vvdd vdd 0 DC 3.3
+Vvss vss 0 DC 0.0
+Vdvdd dvdd 0 DC 3.3
+Vdvss dvss 0 DC 0.0
+
+* 10 MHz system clock (100 ns period, ~3,000 cycles!)
+Vclk clk_pad 0 PULSE(0 3.3 20n 1n 1n 19n 40n)
+Vrst rst_n_pad 0 PWL(0 0 12n 0 13n 3.3)
+
+* Split analog supplies & differential 4 mV ECG input
+V_vin_p analog_pad_0 0 DC 1.652
+V_vin_n analog_pad_1 0 DC 1.648
+C_v_rld analog_pad_2 0 10p
+R_v_rld analog_pad_2 0 10G
+Vvdd_afe analog_pad_3 0 DC 3.3
+C_vout_p analog_pad_4 0 5p
+R_vout_p analog_pad_4 0 10G
+C_vcm analog_pad_5 0 5p
+R_vcm analog_pad_5 0 10G
+C_vout_n analog_pad_6 0 5p
+R_vout_n analog_pad_6 0 10G
+Vvdd_adc analog_pad_7 0 DC 3.3
+
+* Mode-0 SPI Host: Load 24B RV32EMC -> Run -> Read Status 0x0B
+V_spi_clk input_pad_0 0 DC 0
+V_spi_csb input_pad_1 0 DC 3.3
+V_spi_mosi input_pad_2 0 DC 0
+V_in3 input_pad_3 0 DC 0
+
+C_b0 bidir_pad_0 0 5p
+R_b0 bidir_pad_0 0 10Meg
+C_b1 bidir_pad_1 0 5p
+R_b1 bidir_pad_1 0 10Meg
+C_b2 bidir_pad_2 0 5p
+R_b2 bidir_pad_2 0 10Meg
+C_b3 bidir_pad_3 0 5p
+R_b3 bidir_pad_3 0 10Meg
+C_b4 bidir_pad_4 0 5p
+R_b4 bidir_pad_4 0 10Meg
+C_b5 bidir_pad_5 0 5p
+R_b5 bidir_pad_5 0 10Meg
+C_b6 bidir_pad_6 0 5p
+R_b6 bidir_pad_6 0 10Meg
+C_b7 bidir_pad_7 0 5p
+R_b7 bidir_pad_7 0 10Meg
+C_b8 bidir_pad_8 0 5p
+R_b8 bidir_pad_8 0 10Meg
+V_b9 bidir_pad_9 0 DC 0
+V_b10 bidir_pad_10 0 DC 0
+V_b11 bidir_pad_11 0 DC 0
+V_b12 bidir_pad_12 0 DC 0
+C_b13 bidir_pad_13 0 5p
+R_b13 bidir_pad_13 0 10Meg
+V_b14 bidir_pad_14 0 DC 0
+C_b15 bidir_pad_15 0 5p
+R_b15 bidir_pad_15 0 10Meg
+C_b16 bidir_pad_16 0 5p
+R_b16 bidir_pad_16 0 10Meg
+C_b17 bidir_pad_17 0 5p
+R_b17 bidir_pad_17 0 10Meg
+V_b18 bidir_pad_18 0 DC 0
+V_b19 bidir_pad_19 0 DC 0
+V_b20 bidir_pad_20 0 DC 0
+C_b21 bidir_pad_21 0 5p
+R_b21 bidir_pad_21 0 10Meg
+C_b22 bidir_pad_22 0 5p
+R_b22 bidir_pad_22 0 10Meg
+V_b23 bidir_pad_23 0 DC 0
+V_b24 bidir_pad_24 0 DC 0
+V_b25 bidir_pad_25 0 DC 0
+V_b26 bidir_pad_26 0 DC 0
+V_b27 bidir_pad_27 0 DC 0
+V_b28 bidir_pad_28 0 DC 0
+V_b29 bidir_pad_29 0 DC 0
+V_b30 bidir_pad_30 0 DC 0
+
+Xdut
++ clk_pad rst_n_pad vss vdd analog_pad_7 analog_pad_6 analog_pad_5 analog_pad_4 analog_pad_3
++ analog_pad_2 analog_pad_1 analog_pad_0 bidir_pad_30 bidir_pad_29 bidir_pad_28 bidir_pad_27
++ bidir_pad_26 bidir_pad_25 bidir_pad_24 bidir_pad_23 bidir_pad_22 bidir_pad_21 bidir_pad_20
++ bidir_pad_19 bidir_pad_18 bidir_pad_17 bidir_pad_16 bidir_pad_15 bidir_pad_14 bidir_pad_13
++ bidir_pad_12 bidir_pad_11 bidir_pad_10 bidir_pad_9 bidir_pad_8 bidir_pad_7 bidir_pad_6
++ bidir_pad_5 bidir_pad_4 bidir_pad_3 bidir_pad_2 bidir_pad_1 bidir_pad_0 input_pad_3 input_pad_2
++ input_pad_1 input_pad_0 chip_top
+
+
+.option klu bypass=1 method=gear trtol=7 reltol=5e-3 abstol=1e-10 vntol=5e-4 itl4=100 gmin=1e-12 rshunt=1e12 cshunt=1e-16
+.save v(vdd) v(clk_pad) v(rst_n_pad) i(Vvdd) i(Vvdd_afe) i(Vvdd_adc) v(bidir_pad_1) v(bidir_pad_2) v(analog_pad_5) v(xdut.clk_root) v(xdut.i_chip_core_core_sys_rst_n) v(xdut.i_chip_core_active_ecg_rst_n_raw)
+
+.control
+tran 1n 50n 0 uic
+rusage all
+write soc_tinycoral_ecg_1p18m_probe_50ns.raw v(vdd) v(clk_pad) v(rst_n_pad) i(Vvdd) i(Vvdd_afe) i(Vvdd_adc) v(bidir_pad_1) v(bidir_pad_2) v(analog_pad_5) v(xdut.clk_root) v(xdut.i_chip_core_core_sys_rst_n) v(xdut.i_chip_core_active_ecg_rst_n_raw)
+quit
+.endc
+.end

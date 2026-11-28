@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Workloads — ngspice-bench Single-Core Leaderboard</title>
   <meta name="theme-color" content="#d9423a" />
-  <link rel="stylesheet" href="style.css?v=14" />
+  <link rel="stylesheet" href="style.css?v=15" />
   <script>try{var t=localStorage.getItem('ngspice-bench-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
 <body>
@@ -15,7 +15,7 @@
         <div class="eyebrow">GF180MCU Post-PEX Transient Suite &middot; Benchmark Specifications</div>
         <h1><span class="brand-mark">ngspice</span>-bench <span class="badge-mode">Workloads</span></h1>
         <p class="subtitle">
-          Detailed specifications of all 7 post-layout-extraction (post-PEX) mixed-signal &amp; VLSI digital circuits, solver &amp; matrix dimensions,
+          Detailed specifications of all 10 post-layout / post-APR mixed-signal, VLSI digital &amp; super-large-scale full-chip SoC benchmark decks, solver &amp; matrix dimensions,
           integration tolerances, saved waveforms, and golden numerical verification rules.
         </p>
         <nav class="header-links" aria-label="Primary navigation">
@@ -46,11 +46,12 @@
         <div>
           <h3>Balanced Stress Across SPICE Subsystems</h3>
           <p>
-            The 5 probe decks and 1 hero deck span distinct execution bottlenecks: BSIM4 device evaluation (<code>sar12</code>, <code>pll_ring_150m_4us</code>),
+            The 5 probe decks, 1 hero deck, and KLU VLSI / Super-Large-Scale SoC decks span distinct execution bottlenecks: BSIM4 device evaluation (<code>sar12</code>, <code>pll_ring_150m_4us</code>),
             large-matrix factorization &amp; netlist/PDK loading (<code>ti12_full</code> at 7,221 equations),
             switched-capacitor sparse LU solve density (<code>sdm16</code> at 5,345 equations / 44k NNZ),
             high-count small scattered <code>OP + AC + Tran</code> frontend/teardown throughput (<code>opa1k_pvt16</code> at 16,000 tasks),
-            and long-horizon &gt;150k–200k-iteration mixed-signal switching stability (<code>pll_ring_150m_4us</code>, <code>sar12_hero_16cyc</code>).
+            long-horizon &gt;150k–200k-iteration mixed-signal switching stability (<code>pll_ring_150m_4us</code>, <code>sar12_hero_16cyc</code>),
+            and <strong>million-transistor full-chip SoC KLU sparse factorization + multi-thread OpenMP BSIM4 evaluation</strong> (<code>tinycoral_ecg_soc_1p18m</code> at 1,180,616 MOSFETs / 1.35M equations / 9.90M NNZ).
           </p>
         </div>
         <div>
@@ -176,6 +177,45 @@
               <td class="num">4,141</td>
               <td>Large-Matrix KLU Factor + BSIM4 Load</td>
               <td class="num">936.62 s (KLU)</td>
+            </tr>
+            <tr class="main-row" onclick="location.hash='soc_tinycoral_ecg_1p18m_boot_136us'">
+              <td><a class="inline-link" href="#soc_tinycoral_ecg_1p18m_boot_136us"><code>soc_tinycoral_ecg_1p18m_boot_136us</code></a></td>
+              <td><span class="pill pill-pcore">Super-Scale Hero</span></td>
+              <td class="num">1,022,397</td>
+              <td class="num">1,353,327</td>
+              <td class="num">9,899,524</td>
+              <td class="num">KLU-only</td>
+              <td><code>gear</code> · <code>136.4 µs</code></td>
+              <td class="num">&mdash;</td>
+              <td class="num">&mdash;</td>
+              <td>1.18M-MOS SoC KLU Factor + OpenMP BSIM4</td>
+              <td class="num">KLU-only</td>
+            </tr>
+            <tr class="main-row" onclick="location.hash='soc_tinycoral_ecg_1p18m_probe_50ns'">
+              <td><a class="inline-link" href="#soc_tinycoral_ecg_1p18m_probe_50ns"><code>soc_tinycoral_ecg_1p18m_probe_50ns</code></a></td>
+              <td><span class="pill pill-opt">Super-Scale (KLU)</span></td>
+              <td class="num">1,022,397</td>
+              <td class="num">1,353,327</td>
+              <td class="num">9,899,524</td>
+              <td class="num">KLU-only</td>
+              <td><code>gear</code> · <code>50 ns</code></td>
+              <td class="num">&mdash;</td>
+              <td class="num">&mdash;</td>
+              <td>1.18M-MOS SoC KLU Factor + OpenMP BSIM4</td>
+              <td class="num">KLU-only</td>
+            </tr>
+            <tr class="main-row" onclick="location.hash='soc_tinycoral_io_sram_ecg_300ns'">
+              <td><a class="inline-link" href="#soc_tinycoral_io_sram_ecg_300ns"><code>soc_tinycoral_io_sram_ecg_300ns</code></a></td>
+              <td><span class="pill pill-opt">Super-Scale (KLU)</span></td>
+              <td class="num">491,143</td>
+              <td class="num">1,101,907</td>
+              <td class="num">6,064,355</td>
+              <td class="num">KLU-only</td>
+              <td><code>gear</code> · <code>300 ns</code></td>
+              <td class="num">&mdash;</td>
+              <td class="num">&mdash;</td>
+              <td>735K-MOS 8&times; SRAM + IO + ECG KLU Scaling</td>
+              <td class="num">KLU-only</td>
             </tr>
           </tbody>
         </table>
@@ -619,13 +659,139 @@
       </div>
     </section>
 
+    <section class="workload-card card" id="tinycoral_ecg_soc_1p18m">
+      <span id="soc_tinycoral_ecg_1p18m_boot_136us" style="scroll-margin-top:20px;"></span>
+      <span id="soc_tinycoral_ecg_1p18m_probe_50ns" style="scroll-margin-top:20px;"></span>
+      <span id="soc_tinycoral_io_sram_ecg_300ns" style="scroll-margin-top:20px;"></span>
+      <div class="workload-head">
+        <div>
+          <span class="pill pill-pcore">Super-Large-Scale Test Case (KLU)</span>
+          <span class="pill pill-opt">1,180,616 BSIM4 MOSFETs (1.02M Primitives)</span>
+          <span class="pill pill-opt">1,353,327 Equations</span>
+          <span class="pill pill-solver">9.90M Orig NNZ</span>
+          <h2><code>tinycoral_ecg_soc_1p18m</code> — Full-Chip Mixed-Signal RISC-V + NPU + 8 KB SRAM + 10-bit ECG/SAR SoC</h2>
+        </div>
+        <a class="btn-link btn-secondary" href="multithread.html">Multi-Thread Scaling &rarr;</a>
+      </div>
+      <p class="workload-desc">
+        Super-large-scale post-APR GlobalFoundries 180nm MCU (<code>gf180mcuD</code>, <code>0.5&times;1</code> die slot: <code>2,955 &times; 5,066 &mu;m</code>) full-chip mixed-signal System-on-Chip
+        containing <strong>1,180,616 physical BSIM4 MOSFETs</strong> (<code>1,022,397</code> flattened SPICE primitives, zero blackboxes, zero XSPICE).
+        Integrates <code>79,303</code> routed <code>gf180mcu_fd_sc_mcu7t5v0</code> digital standard cells (<code>PicoRV32</code> RV32EMC CPU, Vector/Matrix NPU coprocessor,
+        4-port SRAM arbiter, Mode-0 SPI slave, sensor/AFE controller, 52-bit <code>T/2</code>-hold scan wrapper, glitch-free clock mux, and CTS clock tree),
+        <code>8 &times; 1 KB</code> (<code>1024&times;8</code>) transistor-level 6T SRAM macros (<code>65,536</code> bitcells + sense amplifiers + column muxes + decoders),
+        <code>72</code> foundry <code>gf180mcu_fd_io</code> padring/ESD cells, and a <code>1,000 &times; 560 &mu;m</code> biomedical analog front-end &amp; ADC hard macro
+        (<code>ccia_flip_3v3_holter_10b_mim</code>: chopper-stabilized folded-cascode CCIA, programmable-gain instrumentation stage, right-leg drive amplifier,
+        <code>&gt;1 T&Omega;</code> pseudo-resistors, 10-bit redundant-radix SAR ADC, and <code>15&times; TOP1_DCVS</code> split-supply 1.8 V/3.3 V level shifters).
+        At <strong>1,353,327 MNA equations</strong> and <strong>9,899,524 unfactored nonzeros</strong> (&gt;26&times; larger than <code>riscv_picorv32_120ns</code>),
+        it stresses extreme-scale KLU symbolic/numeric factorization, multi-socket/multi-core OpenMP BSIM4 evaluation, and memory bandwidth across 3 benchmark decks.
+      </p>
+      <div class="workload-media">
+        <div class="soc-overview-panel">
+          <div class="soc-overview-body">
+            <div class="soc-overview-head">
+              <h4>Full-Chip SoC Subsystem &amp; Deck Breakdown (<code>2,955 &times; 5,066 &mu;m</code> Die)</h4>
+              <span class="hint">Zero blackboxes &middot; 3.3 V IO/Core/SRAM + 1.8 V/3.3 V AFE/SAR</span>
+            </div>
+            <div class="soc-domain-grid">
+              <div class="soc-domain-item">
+                <div class="soc-domain-title">Digital Compute &amp; CTS (<code>79,303</code> stdcells)</div>
+                <div class="soc-domain-meta"><code>PicoRV32</code> RV32EMC + Vector/Matrix NPU + 4-port SRAM arbiter + Mode-0 SPI slave + 52-bit <code>T/2</code> scan wrapper + routed <code>7t5v0</code> clock tree.</div>
+              </div>
+              <div class="soc-domain-item">
+                <div class="soc-domain-title">8 KB 6T SRAM Array (<code>8 &times; 1024&times;8</code>)</div>
+                <div class="soc-domain-meta"><code>gf180mcu_ocd_ip_sram__sram1024x8m8wm1</code> macros: <strong>65,536</strong> 6T bitcells with deterministic <code>.ic</code> (<code>0</code>), sense amps, col muxes &amp; decoders.</div>
+              </div>
+              <div class="soc-domain-item">
+                <div class="soc-domain-title">Analog ECG AFE + 10b SAR (<code>1,000 &times; 560 &mu;m</code>)</div>
+                <div class="soc-domain-meta"><code>ccia_flip_3v3_holter_10b_mim</code>: chopper CCIA, PGA, RLD, <code>&gt;1 T&Omega;</code> pseudo-resistors, 10-bit redundant SAR ADC, <code>15&times; TOP1_DCVS</code> shifters.</div>
+              </div>
+              <div class="soc-domain-item">
+                <div class="soc-domain-title">Foundry Padring &amp; ESD (<code>72</code> IO + <code>4</code> corners)</div>
+                <div class="soc-domain-meta"><code>gf180mcu_fd_io</code>: clock/reset/SPI inputs, 31 bidirectional GPIO pads, 8 split-rail analog pads, and RC-triggered <code>DVDD</code>/<code>DVSS</code> ESD clamps.</div>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="subtable">
+                <thead>
+                  <tr>
+                    <th>Deck</th>
+                    <th class="num">MOSFETs</th>
+                    <th class="num">MNA Eqns</th>
+                    <th class="num">Orig NNZ</th>
+                    <th>Window &amp; Stimulus</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><code>soc_tinycoral_ecg_1p18m_boot_136us</code></td>
+                    <td class="num">1,180,616</td>
+                    <td class="num">1,353,327</td>
+                    <td class="num">9,899,524</td>
+                    <td><code>136.4 &mu;s</code> &middot; Mode-0 SPI 24B RV32EMC load &rarr; 8 KB SRAM &rarr; boot &rarr; 1.25 MHz ECG/SAR &rarr; SPI <code>0x0B</code> readback</td>
+                  </tr>
+                  <tr>
+                    <td><code>soc_tinycoral_ecg_1p18m_probe_50ns</code></td>
+                    <td class="num">1,180,616</td>
+                    <td class="num">1,353,327</td>
+                    <td class="num">9,899,524</td>
+                    <td><code>50 ns</code> &middot; POR release @ 12 ns + full-chip 10 MHz CTS clock toggle (20/40 ns) + split-rail analog startup</td>
+                  </tr>
+                  <tr>
+                    <td><code>soc_tinycoral_io_sram_ecg_300ns</code></td>
+                    <td class="num">~735,000</td>
+                    <td class="num">1,101,907</td>
+                    <td class="num">6,064,355</td>
+                    <td><code>300 ns</code> &middot; 8&times; 1 KB SRAM + 72 IO pads + ECG/SAR slice (2.51&times; KLU speedup across 1&rarr;32 Zen 5 threads)</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="soc-overview-foot">
+            <span>Transient waveform SVG pending &mdash; super-large-scale 1,180,616-MOSFET full-chip run.</span>
+            <a class="inline-link" href="img/soc_tinycoral_io_sram_ecg_300ns_mna.svg?v=1" target="_blank" rel="noopener">Companion 735K-MOS Slice MNA SVG</a>
+          </div>
+        </div>
+        <figure class="waveform-figure mna-figure">
+          <a href="img/soc_tinycoral_ecg_1p18m_mna.svg?v=1" target="_blank" rel="noopener">
+            <img src="img/soc_tinycoral_ecg_1p18m_mna.svg?v=1" alt="tinycoral_ecg_soc_1p18m 1,353,326 x 1,353,326 unfactored MNA matrix sparsity pattern with 9,899,524 nonzeros" loading="lazy" />
+          </a>
+          <figcaption>
+            <span>Unfactored full-SoC MNA sparsity (<code>1,353,326&times;1,353,326</code>, <code>9,899,524</code> orig NNZ, <code>0.0005%</code> dense, <code>1,022,397</code> primitives).</span>
+            <a class="inline-link" href="img/soc_tinycoral_ecg_1p18m_mna.svg?v=1" target="_blank" rel="noopener">Open SVG</a>
+          </figcaption>
+        </figure>
+      </div>
+      <div class="detail-grid">
+        <div class="detail-box">
+          <h4>Simulation Parameters</h4>
+          <div class="kv-list">
+            <div class="kv-k">Top Netlists</div><div class="kv-v"><code>chip_top_xtor.spice</code> (6.3 MB full SoC) &middot; <code>chip_top_io_sram_ecg.spice</code> + <code>sram1024x8m8wm1_clean.spice</code> + <code>ecg_macro_clean.spice</code> + <code>gf180mcu_fd_io_ic.spice</code></div>
+            <div class="kv-k">Full-SoC Devices</div><div class="kv-v">1,022,397 flattened primitives (1,007,017 M instances = <strong>1,180,616 physical BSIM4 MOS</strong> &middot; 3,912 R &middot; 3,184 C &middot; 3,891 D &middot; 2,907 B &middot; 758 V &middot; 728 G; +1,352,568 cshunt)</div>
+            <div class="kv-k">Transient Decks</div><div class="kv-v"><code>tran 1n 50n 0 uic</code> (probe) &middot; <code>tran 2n 136375n 0 uic</code> (1,364 clk @ 10 MHz boot hero) &middot; <code>tran 1n 300n 0 uic</code> (735K slice)</div>
+            <div class="kv-k">.options</div><div class="kv-v"><code>klu bypass=1 method=gear trtol=7 reltol=5e-3 abstol=1e-10 vntol=5e-4 itl4=100 gmin=1e-12 rshunt=1e12 cshunt=1e-16</code> (with <code>ngbehavior=hsa</code>)</div>
+            <div class="kv-k">Matrix Size</div><div class="kv-v">1,353,327 eqns &middot; 9,899,524 orig NNZ (Full SoC) | 1,101,907 eqns &middot; 6,064,355 orig NNZ (735K Slice)</div>
+            <div class="kv-k">Supplies &amp; Stimulus</div><div class="kv-v"><code>VDD = DVDD = VDD_AFE = VDD_ADC = 3.3 V</code>, <code>V_in = 1.650 V &plusmn; 2 mV</code> (4 mV diff ECG), 10 MHz <code>clk_pad</code>, Mode-0 SPI firmware host</div>
+          </div>
+        </div>
+        <div class="detail-box">
+          <h4>Saved Signals &amp; RTL Golden Verification</h4>
+          <div class="kv-list">
+            <div class="kv-k">Probe Vectors (12)</div><div class="kv-v"><code>v(vdd)</code>, <code>v(clk_pad)</code>, <code>v(rst_n_pad)</code>, <code>i(Vvdd)</code>, <code>i(Vvdd_afe)</code>, <code>i(Vvdd_adc)</code>, <code>v(bidir_pad_1..2)</code>, <code>v(analog_pad_5)</code>, <code>v(xdut.clk_root)</code>, <code>v(xdut.i_chip_core_core_sys_rst_n)</code>, <code>v(xdut.i_chip_core_active_ecg_rst_n_raw)</code></div>
+            <div class="kv-k">Boot Vectors (22)</div><div class="kv-v">Supplies/currents + SPI <code>v(input_pad_0..2)</code> + status/GPIO/monitor pads <code>v(bidir_pad_0..3,7,8,15..17,22)</code> + differential AFE/VCM <code>v(analog_pad_4..6)</code></div>
+            <div class="kv-k">RTL Golden (<code>136.4 &mu;s</code>)</div><div class="kv-v"><code>halted=1</code>, <code>fault=0</code>, <code>event=1</code>, <code>gpio0=1</code>, <code>gpio5=1</code>, <code>clk_mon_edges=60</code>, <code>adc_mon_edges=2</code>, <code>chop_mon_edges=1</code>, SPI status readback <code>rx_status=0x0b</code></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="card info-card">
       <h2>PDK Submodule &amp; Precompiled Library Mode (<code>.uselib</code>)</h2>
       <div class="info-grid">
         <div>
           <h3>GF180MCU D PDK Submodule</h3>
           <p>
-            All 7 decks include the exact GlobalFoundries 180nm MCU PDK models via the <code>pdk/gf180mcu</code> git submodule
+            All 10 decks include the exact GlobalFoundries 180nm MCU PDK models via the <code>pdk/gf180mcu</code> git submodule
             (<code>design.ngspice</code>, <code>sm141064.ngspice</code> corners <code>typical</code>, <code>res_typical</code>, <code>diode_typical</code>, <code>moscap_typical</code>,
             <code>mimcap_typical</code>, <code>cap_mim</code>, plus <code>gf180mcu_fd_sc_mcu7t5v0.spice</code>).
           </p>
