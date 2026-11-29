@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "submission_id": "epyc9b45_opt_zen4_mc_v2_64t",
+  "timestamp_utc": "2026-11-29T11:49:40Z",
+  "mode": "multi_thread",
+  "num_threads": 64,
+  "all_ok": true,
+  "host": {
+    "os": "Linux 6.12.117+deb13-cloud-amd64",
+    "arch": "x86_64",
+    "platform": "Google Compute Engine (2x AMD EPYC 9B45, 192c)",
+    "machine_model": "Google Compute Engine",
+    "cpu_model": "AMD EPYC 9B45",
+    "logical_cpus": 192,
+    "physical_cores": 192,
+    "l1d_cache": "48K",
+    "l2_cache": "1024K",
+    "l3_cache": "32768K",
+    "ram_gb": 708.6,
+    "memory": "708 GiB DDR5",
+    "storage": "1 TB NVMe (nvme_card-pd)",
+    "isa_features": [
+      "avx512f",
+      "avx512dq",
+      "avx512vl",
+      "avx512bw",
+      "avx2",
+      "fma",
+      "sse4_2"
+    ],
+    "is_hybrid": false,
+    "detected_core_classes": [
+      "Homogeneous"
+    ]
+  },
+  "core_class": {
+    "class_id": "homogeneous",
+    "label": "Homogeneous",
+    "hybrid": false,
+    "pin_cpu": null,
+    "pin_cpus": "8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,1,2,3,5,6,7,69,73",
+    "max_freq_mhz": null,
+    "l1d_cache": "48K",
+    "l2_cache": "1024K",
+    "capacity": null,
+    "arm_part": null
+  },
+  "build": {
+    "name": "ngspice-47 opt/zen4-transient",
+    "ngspice_version": "ngspice-47 : Circuit level simulation program",
+    "repo": "https://github.com/AL-255/ngspice-sf-mirror",
+    "git_ref": "opt/zen4-transient@ca8271f90",
+    "compiler": "GCC 14.2.0",
+    "configure_flags": "--without-x --with-readline=no --disable-debug --enable-xspice --enable-cider --enable-openmp --enable-klu --enable-osdi --enable-opt-general --enable-opt-zen4",
+    "cflags": "-O3 -march=znver5 -mtune=znver5 -fno-math-errno -fno-trapping-math -fno-semantic-interposition -flto=16 -g1",
+    "ldflags": "-flto=16 -O3 -march=znver5 -mtune=znver5 -lmvec",
+    "feature_flags": {
+      "NGSPICE_OPT_GENERAL": 1,
+      "NGSPICE_OPT_ZEN4": 1
+    },
+    "pdk_mode": "standard",
+    "pdk_precompile_s": null,
+    "notes": "Zen 5 multi-core scaling overhaul: 3-tier bit-exact OpenMP KLU_refactor, conflict-free BSIM4 CSR gather + CCD team clamping, 3.2-3.5x frontend setup (64t on AMD EPYC 9B45)",
+    "git_commit": "ca8271f901ad6c0682e4085ec61ca2bb3b037b89"
+  },
+  "runs": [
+    {
+      "deck": "riscv_picorv32_120ns",
+      "solver": "klu",
+      "num_threads": 64,
+      "rc": 0,
+      "wall_s": 59.5255,
+      "rusage": {
+        "total_elapsed_s": 59.304,
+        "total_analysis_s": 57.5931,
+        "tran_analysis_s": 56.9182,
+        "tran_load_s": 13.6808,
+        "tran_factor_s": 18.166,
+        "tran_solve_s": 21.0283,
+        "tran_trunc_s": 0.283189,
+        "reorder_s": 0.313058,
+        "tot_iter": 5370,
+        "tran_iter": 5370,
+        "tran_pts": 923,
+        "accepted_pts": 807,
+        "rejected_pts": 116,
+        "eqns": 51670
+      },
+      "accuracy": {
+        "pass": true,
+        "exact_grid": false,
+        "npts_ref": 806,
+        "npts_cand": 806,
+        "t_end_rel_diff": 0.0,
+        "worst_rel_rms": 0.0015318113064192213,
+        "worst_vec": "v(mem_valid)",
+        "sar_codes_ref": [],
+        "sar_codes_cand": [],
+        "sar_codes_match": true,
+        "eoc_max_dt_ps": 0.0,
+        "sdm_bits_count": 0,
+        "sdm_bits_match": true,
+        "sdm_pdm_max_dt_ps": 0.0,
+        "sdm_dac_corr": null,
+        "pll_code_ref": null,
+        "pll_code_cand": null,
+        "pll_code_match": true,
+        "pll_fout_mhz": null,
+        "pll_vc_final_v": null,
+        "pll_vc_err_mv": null,
+        "riscv_cycles_count": 3,
+        "riscv_cycles_match": true
+      }
+    }
+  ]
+}
