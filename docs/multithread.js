@@ -457,11 +457,335 @@
       try {
         localStorage.setItem("ngspice-bench-theme", root.dataset.theme);
       } catch (_) {}
+      if (SCALING_DATA) renderScalingChart();
     });
+  }
+
+  let SCALING_DATA = null;
+  let scalingBaseline = "stock";
+  let scalingMetric = "wall";
+
+  function renderScalingChart() {
+    const container = $("scaling-chart-container");
+    if (!container) return;
+    if (!SCALING_DATA || !SCALING_DATA.builds) {
+      container.innerHTML = `<div class="empty">Loading scaling data...</div>`;
+      return;
+    }
+
+    const builds = SCALING_DATA.builds;
+    const stockBuild = builds.find((b) => b.id === "stock");
+    const stock1c = stockBuild ? stockBuild.runs.find((r) => r.cores === 1) : null;
+    const stock1cVal = stock1c ? (scalingMetric === "wall" ? stock1c.wall_s : stock1c.tran_wall_s) : 831.91;
+
+    const seriesDefs = [
+      {
+        id: "stock",
+        name: "Stock ngspice-47",
+        commit: "a80f6e3e9",
+        commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/a80f6e3e9",
+        color: "#64748b",
+        strokeWidth: 2.5,
+        markerType: "circle",
+        markerRadius: 4.5,
+      },
+      {
+        id: "787bf6739",
+        name: "opt/zen4-transient (787bf6739)",
+        commit: "787bf6739",
+        commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/787bf6739",
+        color: "#f59e0b",
+        strokeWidth: 2.5,
+        markerType: "diamond",
+        markerRadius: 5,
+      },
+      {
+        id: "ca8271f90",
+        name: "opt/zen4-transient (ca8271f90 · Parallel KLU)",
+        commit: "ca8271f90",
+        commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/ca8271f901ad6c0682e4085ec61ca2bb3b037b89",
+        color: "#d9423a",
+        strokeWidth: 3.5,
+        markerType: "circle",
+        markerRadius: 6,
+      },
+    ];
+
+    const coreSteps = [1, 2, 4, 8, 16, 32, 48, 64];
+
+    const processedSeries = seriesDefs.map((def) => {
+      const bData = builds.find((b) => b.id === def.id);
+      if (!bData) return { ...def, points: [] };
+      const own1c = bData.runs.find((r) => r.cores === 1);
+      const own1cVal = own1c ? (scalingMetric === "wall" ? own1c.wall_s : own1c.tran_wall_s) : null;
+
+      const points = bData.runs.map((r) => {
+        const val = scalingMetric === "wall" ? r.wall_s : r.tran_wall_s;
+        let yNorm = 0;
+        if (scalingBaseline === "stock") {
+          yNorm = stock1cVal && val ? stock1cVal / val : 0;
+        } else {
+          yNorm = own1cVal && val ? own1cVal / val : 0;
+        }
+        return {
+          cores: r.cores,
+          wall_s: r.wall_s,
+          tran_wall_s: r.tran_wall_s,
+          setup_wall_s: r.setup_wall_s,
+          yNorm: yNorm,
+          speedupVsStock1c: stock1c ? (scalingMetric === "wall" ? stock1c.wall_s / r.wall_s : stock1c.tran_wall_s / r.tran_wall_s) : null,
+          scalingVsOwn1c: own1cVal && val ? own1cVal / val : null,
+        };
+      });
+      return { ...def, points };
+    });
+
+    const width = 960;
+    const height = 450;
+    const margin = { top: 40, right: 180, bottom: 60, left: 70 };
+    const plotW = width - margin.left - margin.right;
+    const plotH = height - margin.top - margin.bottom;
+
+    const minLog = 0; // log2(1)
+    const maxLog = 6; // log2(64)
+    const getX = (cores) => {
+      const logVal = Math.log2(cores);
+      return margin.left + ((logVal - minLog) / (maxLog - minLog)) * plotW;
+    };
+
+    let maxY = 1.0;
+    processedSeries.forEach((s) => {
+      s.points.forEach((p) => {
+        if (p.yNorm > maxY) maxY = p.yNorm;
+      });
+    });
+    const yTop = Math.max(2, Math.ceil((maxY * 1.12) / 2) * 2);
+    const getY = (val) => margin.top + plotH - (val / yTop) * plotH;
+
+    const yTickCount = 6;
+    const yStep = yTop / yTickCount;
+    const yTicks = [];
+    for (let i = 0; i <= yTickCount; i++) {
+      yTicks.push(Number((i * yStep).toFixed(1)));
+    }
+
+    let svgHtml = `<svg class="scaling-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet">`;
+
+    // Horizontal grid lines
+    yTicks.forEach((tick) => {
+      const yPos = getY(tick);
+      const isBase = Math.abs(tick - 1.0) < 0.05 && scalingBaseline === "stock";
+      const strokeCol = isBase ? "var(--brand)" : "var(--border)";
+      const strokeDash = isBase ? "none" : "3,3";
+      const strokeW = isBase ? 1.5 : 1;
+      const opacity = isBase ? 0.6 : 0.7;
+      svgHtml += `<line x1="${margin.left}" y1="${yPos}" x2="${margin.left + plotW}" y2="${yPos}" stroke="${strokeCol}" stroke-dasharray="${strokeDash}" stroke-width="${strokeW}" opacity="${opacity}" />`;
+      svgHtml += `<text x="${margin.left - 12}" y="${yPos + 4}" text-anchor="end" font-size="11" font-family="var(--mono)" fill="var(--muted)">${tick.toFixed(1)}×</text>`;
+    });
+
+    // 1 CCD vertical marker (8 cores)
+    const x8 = getX(8);
+    svgHtml += `
+      <line x1="${x8}" y1="${margin.top}" x2="${x8}" y2="${margin.top + plotH}" stroke="var(--muted)" stroke-dasharray="4,4" stroke-width="1.2" opacity="0.6" />
+      <text x="${x8}" y="${margin.top - 12}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--muted)">1 CCD (8 cores · 32 MiB L3)</text>
+    `;
+
+    // X axis ticks and labels
+    coreSteps.forEach((c) => {
+      const xPos = getX(c);
+      svgHtml += `
+        <line x1="${xPos}" y1="${margin.top + plotH}" x2="${xPos}" y2="${margin.top + plotH + 6}" stroke="var(--border)" stroke-width="1.5" />
+        <text x="${xPos}" y="${margin.top + plotH + 22}" text-anchor="middle" font-size="11.5" font-family="var(--mono)" font-weight="600" fill="var(--text)">${c}c</text>
+      `;
+    });
+
+    // Axis titles
+    const yAxisLabel = scalingBaseline === "stock"
+      ? "1 / (Normalized Run Time vs Stock 1c) — Higher is Faster"
+      : "Parallel Self-Scaling Speedup (vs Own 1c) — Higher is Faster";
+    const metricLabel = scalingMetric === "wall" ? "Total Wall Time" : "Transient Phase Only";
+    svgHtml += `
+      <text x="${margin.left + plotW / 2}" y="${height - 12}" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--text)">Number of CPU Cores (AMD EPYC 9B45 Zen 5 · log2 scale)</text>
+      <text x="${-margin.top - plotH / 2}" y="18" transform="rotate(-90)" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--text)">${yAxisLabel} [${metricLabel}]</text>
+    `;
+
+    // Render curves and markers
+    const endLabels = [];
+    processedSeries.forEach((s) => {
+      if (!s.points.length) return;
+      const sorted = [...s.points].sort((a, b) => a.cores - b.cores);
+      const pathD = sorted
+        .map((p, idx) => {
+          const x = getX(p.cores);
+          const y = getY(p.yNorm);
+          return `${idx === 0 ? "M" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`;
+        })
+        .join(" ");
+
+      svgHtml += `<path d="${pathD}" fill="none" stroke="${s.color}" stroke-width="${s.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" />`;
+
+      // Collect end-of-line label for anti-collision layout
+      const lastPt = sorted[sorted.length - 1];
+      const lx = getX(lastPt.cores) + 12;
+      const rawY = getY(lastPt.yNorm) + 4;
+      endLabels.push({
+        series: s,
+        lx,
+        ly: rawY,
+        val: lastPt.yNorm,
+        commit: s.commit,
+        color: s.color,
+      });
+
+      // Markers
+      sorted.forEach((p) => {
+        const x = getX(p.cores);
+        const y = getY(p.yNorm);
+        if (s.markerType === "diamond") {
+          svgHtml += `<rect x="${(x - s.markerRadius).toFixed(2)}" y="${(y - s.markerRadius).toFixed(2)}" width="${(s.markerRadius * 2).toFixed(2)}" height="${(s.markerRadius * 2).toFixed(2)}" transform="rotate(45 ${x.toFixed(2)} ${y.toFixed(2)})" fill="${s.color}" stroke="var(--surface)" stroke-width="1.8" />`;
+        } else {
+          svgHtml += `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${s.markerRadius}" fill="${s.color}" stroke="var(--surface)" stroke-width="2" />`;
+        }
+      });
+    });
+
+    // Sort end-of-line labels top-to-bottom and enforce >= 15px vertical separation
+    endLabels.sort((a, b) => a.ly - b.ly);
+    for (let i = 1; i < endLabels.length; i++) {
+      if (endLabels[i].ly < endLabels[i - 1].ly + 15) {
+        endLabels[i].ly = endLabels[i - 1].ly + 15;
+      }
+    }
+    // Also guard against exceeding bottom plot area
+    const maxLabelY = margin.top + plotH + 5;
+    if (endLabels.length > 0 && endLabels[endLabels.length - 1].ly > maxLabelY) {
+      endLabels[endLabels.length - 1].ly = maxLabelY;
+      for (let i = endLabels.length - 2; i >= 0; i--) {
+        if (endLabels[i].ly > endLabels[i + 1].ly - 15) {
+          endLabels[i].ly = endLabels[i + 1].ly - 15;
+        }
+      }
+    }
+
+    endLabels.forEach((lbl) => {
+      svgHtml += `<text x="${lbl.lx}" y="${lbl.ly.toFixed(1)}" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× <tspan font-weight="400" fill="var(--muted)">(${lbl.commit})</tspan></text>`;
+    });
+
+    // Hover columns for tooltip
+    coreSteps.forEach((c) => {
+      const x = getX(c);
+      const w = plotW / 7;
+      svgHtml += `<rect class="hover-col" data-cores="${c}" x="${(x - w / 2).toFixed(2)}" y="${margin.top}" width="${w.toFixed(2)}" height="${plotH}" fill="transparent" style="cursor:crosshair;" />`;
+    });
+
+    svgHtml += `</svg>`;
+    container.innerHTML = svgHtml;
+
+    const tooltip = $("scaling-tooltip");
+    const hoverCols = container.querySelectorAll(".hover-col");
+    hoverCols.forEach((col) => {
+      const handleHover = () => {
+        const cores = parseInt(col.getAttribute("data-cores"), 10);
+        showTooltip(cores, col);
+      };
+      col.addEventListener("mouseenter", handleHover);
+      col.addEventListener("mousemove", handleHover);
+      col.addEventListener("mouseleave", () => {
+        if (tooltip) tooltip.style.display = "none";
+      });
+    });
+
+    function showTooltip(cores, colElem) {
+      if (!tooltip) return;
+      const ccdInfo = cores === 8 ? "1 CCD · 32 MiB L3" : cores < 8 ? `${cores} Cores` : `${Math.ceil(cores / 8)} CCDs`;
+      let content = `<div class="tooltip-title"><span>${cores} Physical Cores</span><span style="font-weight:400;color:var(--muted);">${ccdInfo}</span></div>`;
+
+      processedSeries.forEach((s) => {
+        const pt = s.points.find((p) => p.cores === cores);
+        if (!pt) return;
+        const wallVal = fmtSec(pt.wall_s);
+        const tranVal = fmtSec(pt.tran_wall_s);
+        const setupVal = fmtSec(pt.setup_wall_s);
+        const ownVal = pt.scalingVsOwn1c ? pt.scalingVsOwn1c.toFixed(2) + "×" : "1.00×";
+        const stockVal = pt.speedupVsStock1c ? pt.speedupVsStock1c.toFixed(2) + "×" : "1.00×";
+
+        content += `
+          <div class="tooltip-series">
+            <div class="tooltip-header" style="color:${s.color};">
+              <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${s.color};"></span>
+              <strong>${esc(s.name)}</strong>
+            </div>
+            <div class="tooltip-row"><span class="label">Wall Time:</span><strong>${wallVal}</strong> (${stockVal} vs Stock 1c)</div>
+            <div class="tooltip-row"><span class="label">Transient:</span><span>${tranVal} (setup ${setupVal})</span></div>
+            <div class="tooltip-row"><span class="label">Self-Scaling:</span><span style="color:var(--brand);">${ownVal} vs own 1c</span></div>
+          </div>`;
+      });
+
+      tooltip.innerHTML = content;
+      tooltip.style.display = "block";
+
+      const containerRect = container.getBoundingClientRect();
+      const colRect = colElem.getBoundingClientRect();
+      const colCenterX = colRect.left - containerRect.left + colRect.width / 2;
+      const top = margin.top + 10;
+
+      // Clamp / flip tooltip horizontally if near right or left border
+      const ttWidth = tooltip.offsetWidth || 260;
+      const cardWidth = containerRect.width;
+
+      if (cores >= 48 || colCenterX + ttWidth / 2 > cardWidth - 20) {
+        tooltip.style.transform = "translate(-92%, -100%)";
+      } else if (colCenterX - ttWidth / 2 < 20) {
+        tooltip.style.transform = "translate(-8%, -100%)";
+      } else {
+        tooltip.style.transform = "translate(-50%, -100%)";
+      }
+
+      tooltip.style.left = `${colCenterX}px`;
+      tooltip.style.top = `${top}px`;
+    }
+  }
+
+  async function initScalingChart() {
+    try {
+      const resp = await fetch("data/tinycoral_scaling.json", { cache: "no-cache" });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      SCALING_DATA = await resp.json();
+      renderScalingChart();
+
+      const baselineBtns = document.querySelectorAll("#scaling-baseline-toggles .toggle-btn");
+      baselineBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          baselineBtns.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          scalingBaseline = btn.getAttribute("data-baseline");
+          renderScalingChart();
+        });
+      });
+
+      const metricBtns = document.querySelectorAll("#scaling-metric-toggles .toggle-btn");
+      metricBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          metricBtns.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          scalingMetric = btn.getAttribute("data-metric");
+          renderScalingChart();
+        });
+      });
+
+      window.addEventListener("resize", renderScalingChart);
+    } catch (err) {
+      console.warn("Failed to load tinycoral_scaling.json:", err);
+      const container = $("scaling-chart-container");
+      if (container) {
+        container.innerHTML = `<div class="empty">Scaling chart dataset not yet available: ${esc(err.message)}</div>`;
+      }
+    }
   }
 
   async function init() {
     initThemeToggle();
+    initScalingChart();
     try {
       const resp = await fetch("data/leaderboard_mt.json", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
