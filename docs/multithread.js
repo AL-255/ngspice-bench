@@ -520,10 +520,10 @@
         markerRadius: 6,
       },
       {
-        id: "m6_14872c0eb",
-        name: "Apple M6 · opt/apple-silicon (14872c0eb)",
-        commit: "M6 14872c0eb",
-        commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/14872c0eb",
+        id: "m6_56614c131",
+        name: "Apple M6 · opt/apple-silicon (56614c131)",
+        commit: "M6 56614c131",
+        commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/56614c131",
         color: "#0ea5e9",
         strokeWidth: 3.2,
         markerType: "diamond",
@@ -785,7 +785,7 @@
 
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json?v=4", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=5", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
       renderScalingChart();
