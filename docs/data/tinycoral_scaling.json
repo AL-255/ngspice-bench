@@ -3058,15 +3058,15 @@
       "tstep": "2n",
       "tstop": "136375n",
       "uic": true,
-      "note": "Wave 3B (d2d76d1cc) exact binary checkpointing (TRAN_CKPT_VERSION=3u) cleared UIC/POR and reached 9,050.1 ns (9.05 \u00b5s, crossing rst_n=1 release at 3,125 ns) @ 64c in 127.0 min and 4,703.0 ns (4.70 \u00b5s) @ 48c in 76.6 min across 5 windows (1.21 ns/s pre-reset and 1.32 ns/s post-rst_n=1 (>3,125 ns); ~28.7 h projected for full 136.375 \u00b5s @ 64c vs 0.66 ns UIC stall on 765aacb74 and 0.79 ns/s / ~48 h on 759fafb64). Series kept empty until full 136.375 \u00b5s runs complete.",
-      "pending_message": "Full 136.375 \u00b5s SoC boot across 1,353,327 equations and 32.51M NNZ is actively chaining from 9,050.1 ns (6.64%) @ 64c and 4,703.0 ns (3.45%) @ 48c on Wave 3B (d2d76d1cc, 1.21 ns/s pre-reset and 1.32 ns/s post-rst_n=1 (>3,125 ns), ~28.7 h total @ 64c). Completed full-boot points will appear here as core counts finish.",
+      "note": "Wave 3B (d2d76d1cc) exact binary checkpointing (TRAN_CKPT_VERSION=3u) cleared UIC/POR and reached 14,503.3 ns (14.50 \u00b5s, crossing rst_n=1 release at 3,125 ns) @ 64c in 202.9 min and 4,703.0 ns (4.70 \u00b5s) @ 48c in 76.6 min across 8 windows (1.21 ns/s pre-reset and 1.08 ns/s post-rst_n=1 (>3,125 ns); ~35.0 h projected for full 136.375 \u00b5s @ 64c vs 0.66 ns UIC stall on 765aacb74 and 0.79 ns/s / ~48 h on 759fafb64). Series kept empty until full 136.375 \u00b5s runs complete.",
+      "pending_message": "Full 136.375 \u00b5s SoC boot across 1,353,327 equations and 32.51M NNZ is actively chaining from 14,503.3 ns (10.63%) @ 64c and 4,703.0 ns (3.45%) @ 48c on Wave 3B (d2d76d1cc, 1.21 ns/s pre-reset and 1.08 ns/s post-rst_n=1 (>3,125 ns), ~35.0 h total @ 64c). Completed full-boot points will appear here as core counts finish.",
       "unavailable_builds": {
         "stock": "not run",
         "787bf6739": "not run",
         "ca8271f90": "not run",
         "765aacb74": "0.66 ns @ 28m cap (~28\u201343h)",
         "759fafb64": "1.78 \u00b5s @ w1 ckpt (0.79 ns/s \u00b7 ~48h)",
-        "d2d76d1cc": "9.05 \u00b5s @ w4 ckpt (1.32 ns/s \u00b7 ~29h)"
+        "d2d76d1cc": "14.50 \u00b5s @ w7 ckpt (1.08 ns/s \u00b7 ~35h)"
       },
       "builds": [],
       "probe_28min_telemetry": {
@@ -3105,18 +3105,18 @@
       },
       "wave3b_checkpoint_telemetry": {
         "commit": "d2d76d1cc",
-        "windows_executed": 5,
+        "windows_executed": 8,
         "ckpt_version": "TRAN_CKPT_VERSION=3u",
         "nvme_checkpoints_preserved": true,
         "cores": {
           "64": {
-            "sim_reached_ns": 9050.08,
-            "pct_complete": 6.636,
-            "cum_wall_s": 7620.17,
+            "sim_reached_ns": 14503.3,
+            "pct_complete": 10.635,
+            "cum_wall_s": 12176.35,
             "setup_wall_s": 24.193,
             "pre_rst_ns_per_s": 1.2093,
-            "post_rst_ns_per_s": 1.3219,
-            "est_full_boot_hours": 28.7
+            "post_rst_ns_per_s": 1.0817,
+            "est_full_boot_hours": 35.0
           },
           "48": {
             "sim_reached_ns": 4702.98,
@@ -3126,9 +3126,9 @@
             "steady_ns_per_s": 1.0957
           },
           "32": {
-            "sim_reached_ns": 2510.22,
-            "pct_complete": 1.841,
-            "cum_wall_s": 3076.95
+            "sim_reached_ns": 6604.04,
+            "pct_complete": 4.843,
+            "cum_wall_s": 7626.98
           }
         }
       }
