@@ -485,9 +485,9 @@
         commit: "a80f6e3e9",
         commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/a80f6e3e9",
         color: "#64748b",
-        strokeWidth: 2.5,
+        strokeWidth: 2.3,
         markerType: "circle",
-        markerRadius: 4.5,
+        markerRadius: 4.2,
       },
       {
         id: "787bf6739",
@@ -495,17 +495,27 @@
         commit: "787bf6739",
         commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/787bf6739",
         color: "#f59e0b",
-        strokeWidth: 2.5,
+        strokeWidth: 2.4,
         markerType: "diamond",
-        markerRadius: 5,
+        markerRadius: 4.8,
       },
       {
         id: "ca8271f90",
         name: "opt/zen4-transient (ca8271f90 · Parallel KLU)",
         commit: "ca8271f90",
         commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/ca8271f901ad6c0682e4085ec61ca2bb3b037b89",
+        color: "#8b5cf6",
+        strokeWidth: 2.8,
+        markerType: "square",
+        markerRadius: 4.6,
+      },
+      {
+        id: "765aacb74",
+        name: "opt/zen4-transient (765aacb74 · Full Parallel Loop)",
+        commit: "765aacb74",
+        commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/765aacb743a8d425c4b99a71340b7d706daa43b8",
         color: "#d9423a",
-        strokeWidth: 3.5,
+        strokeWidth: 3.6,
         markerType: "circle",
         markerRadius: 6,
       },
@@ -542,7 +552,7 @@
 
     const width = 960;
     const height = 450;
-    const margin = { top: 40, right: 180, bottom: 60, left: 70 };
+    const margin = { top: 40, right: 195, bottom: 60, left: 70 };
     const plotW = width - margin.left - margin.right;
     const plotH = height - margin.top - margin.bottom;
 
@@ -643,26 +653,32 @@
         const y = getY(p.yNorm);
         if (s.markerType === "diamond") {
           svgHtml += `<rect x="${(x - s.markerRadius).toFixed(2)}" y="${(y - s.markerRadius).toFixed(2)}" width="${(s.markerRadius * 2).toFixed(2)}" height="${(s.markerRadius * 2).toFixed(2)}" transform="rotate(45 ${x.toFixed(2)} ${y.toFixed(2)})" fill="${s.color}" stroke="var(--surface)" stroke-width="1.8" />`;
+        } else if (s.markerType === "square") {
+          svgHtml += `<rect x="${(x - s.markerRadius).toFixed(2)}" y="${(y - s.markerRadius).toFixed(2)}" width="${(s.markerRadius * 2).toFixed(2)}" height="${(s.markerRadius * 2).toFixed(2)}" rx="1.5" fill="${s.color}" stroke="var(--surface)" stroke-width="1.8" />`;
         } else {
           svgHtml += `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${s.markerRadius}" fill="${s.color}" stroke="var(--surface)" stroke-width="2" />`;
         }
       });
     });
 
-    // Sort end-of-line labels top-to-bottom and enforce >= 15px vertical separation
+    // Sort end-of-line labels top-to-bottom and enforce >= 16px vertical separation across all 4 series
+    const minSep = 16;
     endLabels.sort((a, b) => a.ly - b.ly);
+    if (endLabels.length > 0 && endLabels[0].ly < margin.top + 8) {
+      endLabels[0].ly = margin.top + 8;
+    }
     for (let i = 1; i < endLabels.length; i++) {
-      if (endLabels[i].ly < endLabels[i - 1].ly + 15) {
-        endLabels[i].ly = endLabels[i - 1].ly + 15;
+      if (endLabels[i].ly < endLabels[i - 1].ly + minSep) {
+        endLabels[i].ly = endLabels[i - 1].ly + minSep;
       }
     }
-    // Also guard against exceeding bottom plot area
+    // Guard against exceeding bottom plot area
     const maxLabelY = margin.top + plotH + 5;
     if (endLabels.length > 0 && endLabels[endLabels.length - 1].ly > maxLabelY) {
       endLabels[endLabels.length - 1].ly = maxLabelY;
       for (let i = endLabels.length - 2; i >= 0; i--) {
-        if (endLabels[i].ly > endLabels[i + 1].ly - 15) {
-          endLabels[i].ly = endLabels[i + 1].ly - 15;
+        if (endLabels[i].ly > endLabels[i + 1].ly - minSep) {
+          endLabels[i].ly = endLabels[i + 1].ly - minSep;
         }
       }
     }
@@ -748,7 +764,7 @@
 
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=3", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
       renderScalingChart();
@@ -787,7 +803,7 @@
     initThemeToggle();
     initScalingChart();
     try {
-      const resp = await fetch("data/leaderboard_mt.json", { cache: "no-cache" });
+      const resp = await fetch("data/leaderboard_mt.json?v=3", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       DATA = await resp.json();
       populateThreadFilter();
