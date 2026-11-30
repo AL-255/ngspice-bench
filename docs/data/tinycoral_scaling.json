@@ -1768,8 +1768,110 @@
               "norm_own_1c_tran": 4.1745
             }
           ]
+        },
+        {
+          "id": "d2d76d1cc",
+          "name": "opt/zen4-transient (d2d76d1cc \u00b7 Schur Delta-KLU + CTS Chord)",
+          "git_ref": "opt/zen4-transient@d2d76d1cc",
+          "commit": "d2d76d1cc",
+          "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/d2d76d1ccdb4b8cc2efb028c51c837b16812e11f",
+          "compiler": "GCC 14.2.0 -O3 -march=znver5 -mtune=znver5 -flto=16",
+          "solver": "klu",
+          "runs": [
+            {
+              "cores": 8,
+              "wall_s": 1342.44,
+              "setup_wall_s": 19.51,
+              "tran_wall_s": 1322.93,
+              "load_s": 220.25,
+              "fact_s": 963.51,
+              "solv_s": 93.75,
+              "trunc_s": 2.44,
+              "reorder_s": 27.06,
+              "tot_iter": 2499,
+              "accepted_pts": 271,
+              "rejected_pts": 9,
+              "norm_ref_1c_wall": 1.9986,
+              "norm_ref_1c_tran": 2.0124,
+              "norm_own_1c_wall": 1.0,
+              "norm_own_1c_tran": 1.0
+            },
+            {
+              "cores": 16,
+              "wall_s": 829.22,
+              "setup_wall_s": 19.81,
+              "tran_wall_s": 809.41,
+              "load_s": 134.35,
+              "fact_s": 542.02,
+              "solv_s": 93.26,
+              "trunc_s": 1.39,
+              "reorder_s": 26.01,
+              "tot_iter": 2499,
+              "accepted_pts": 271,
+              "rejected_pts": 9,
+              "norm_ref_1c_wall": 3.2356,
+              "norm_ref_1c_tran": 3.2892,
+              "norm_own_1c_wall": 1.6189,
+              "norm_own_1c_tran": 1.6344
+            },
+            {
+              "cores": 32,
+              "wall_s": 545.1,
+              "setup_wall_s": 19.81,
+              "tran_wall_s": 525.29,
+              "load_s": 90.81,
+              "fact_s": 303.4,
+              "solv_s": 92.45,
+              "trunc_s": 0.93,
+              "reorder_s": 26.27,
+              "tot_iter": 2496,
+              "accepted_pts": 271,
+              "rejected_pts": 9,
+              "norm_ref_1c_wall": 4.922,
+              "norm_ref_1c_tran": 5.0682,
+              "norm_own_1c_wall": 2.4627,
+              "norm_own_1c_tran": 2.5185
+            },
+            {
+              "cores": 48,
+              "wall_s": 466.4,
+              "setup_wall_s": 19.51,
+              "tran_wall_s": 446.89,
+              "load_s": 84.62,
+              "fact_s": 227.99,
+              "solv_s": 95.68,
+              "trunc_s": 0.96,
+              "reorder_s": 25.97,
+              "tot_iter": 2539,
+              "accepted_pts": 271,
+              "rejected_pts": 9,
+              "norm_ref_1c_wall": 5.7526,
+              "norm_ref_1c_tran": 5.9573,
+              "norm_own_1c_wall": 2.8783,
+              "norm_own_1c_tran": 2.9603
+            },
+            {
+              "cores": 64,
+              "wall_s": 439.89,
+              "setup_wall_s": 20.41,
+              "tran_wall_s": 419.48,
+              "load_s": 81.36,
+              "fact_s": 189.81,
+              "solv_s": 104.47,
+              "trunc_s": 0.92,
+              "reorder_s": 30.93,
+              "tot_iter": 2508,
+              "accepted_pts": 271,
+              "rejected_pts": 9,
+              "norm_ref_1c_wall": 6.0992,
+              "norm_ref_1c_tran": 6.3466,
+              "norm_own_1c_wall": 3.0518,
+              "norm_own_1c_tran": 3.1537
+            }
+          ]
         }
-      ]
+      ],
+      "note": "Wave 3B (d2d76d1cc: Sparse Schur-Complement Separator Delta-Update + 1-Step L2 IterRef + CTS Chord + Constant-dt Plateau) reaches 50 ns in 439.9 s @ 64c (1.49\u00d7 faster than 759fafb64's 657.5 s), vs UIC stall @ 0.35 ns on 765aacb74."
     },
     {
       "id": "soc_tinycoral_ecg_1p18m_boot_136us",
@@ -1786,12 +1888,15 @@
       "tstep": "2n",
       "tstop": "136375n",
       "uic": true,
-      "note": "Full 136.375 \u00b5s (1,364 clocks @ 10 MHz) exceeds the 30-min (1,800 s) farm task cap even at 64 cores (765aacb74 @ 64c measured 3.23 Newton iters/s = 0.309 s/iter on 32.51M NNZ, reaching 0.659 ns in 28.1 min during full-chip UIC settling; estimated ~28\u201343 h steady-state at 64c). Detached >30-min run pending.",
-      "pending_message": "Full 136.375 \u00b5s SoC boot (1,364 system clocks + Mode-0 SPI + 1.25 MHz ECG/SAR) requires ~320K\u2013500K Newton iterations across 1,353,327 equations and 32.51M NNZ (~28\u201343 hours at 64 cores on EPYC 9B45 @ 3.23 iters/s, 0.309 s/iter; 28-min probe reached 0.659 ns @ 64c, 0.538 ns @ 32c, 0.411 ns @ 16c, 0.319 ns @ 8c). Completed full-boot points will appear here once detached >30-min runs finish.",
+      "note": "Wave 3B (d2d76d1cc) exact binary checkpointing (TRAN_CKPT_VERSION=3u) cleared UIC/POR and reached 3,353.3 ns (3.35 \u00b5s, crossing rst_n=1 release at 3,125 ns) @ 64c in 51.2 min and 3,052.5 ns (3.05 \u00b5s) @ 48c in 51.4 min across 2 windows (1.21 ns/s pre-reset and 1.03 ns/s post-rst_n=1 (>3,125 ns); ~36.8 h projected for full 136.375 \u00b5s @ 64c vs 0.66 ns UIC stall on 765aacb74 and 0.79 ns/s / ~48 h on 759fafb64). Series kept empty until full 136.375 \u00b5s runs complete.",
+      "pending_message": "Full 136.375 \u00b5s SoC boot across 1,353,327 equations and 32.51M NNZ is checkpointed at 3,353.3 ns @ 64c and 3,052.5 ns @ 48c on Wave 3B (d2d76d1cc, 1.21 ns/s pre-reset and 1.03 ns/s post-rst_n=1 (>3,125 ns), ~36.8 h projected @ 64c; NVMe checkpoints preserved for seamless continuation). Completed full-boot points will appear here once multi-window runs finish.",
       "unavailable_builds": {
         "stock": "not run",
         "787bf6739": "not run",
-        "ca8271f90": "not run"
+        "ca8271f90": "not run",
+        "765aacb74": "0.66 ns @ 28m cap (~28\u201343h)",
+        "759fafb64": "1.78 \u00b5s @ w1 ckpt (0.79 ns/s \u00b7 ~48h)",
+        "d2d76d1cc": "3.35 \u00b5s @ w1 ckpt (1.03 ns/s \u00b7 ~37h)"
       },
       "builds": [],
       "probe_28min_telemetry": {
@@ -1825,6 +1930,28 @@
             "newton_iters_per_s": 0.74,
             "sec_per_iter": 1.35,
             "est_steady_hours": "120-188"
+          }
+        }
+      },
+      "wave3b_checkpoint_telemetry": {
+        "commit": "d2d76d1cc",
+        "windows_executed": 2,
+        "ckpt_version": "TRAN_CKPT_VERSION=3u",
+        "nvme_checkpoints_preserved": true,
+        "cores": {
+          "64": {
+            "sim_reached_ns": 3353.34,
+            "cum_wall_s": 3072.91,
+            "setup_wall_s": 24.193,
+            "pre_rst_ns_per_s": 1.2093,
+            "post_rst_ns_per_s": 1.0308,
+            "est_full_boot_hours": 36.8
+          },
+          "48": {
+            "sim_reached_ns": 3052.52,
+            "cum_wall_s": 3083.09,
+            "setup_wall_s": 24.089,
+            "steady_ns_per_s": 1.0957
           }
         }
       }

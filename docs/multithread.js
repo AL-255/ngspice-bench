@@ -527,6 +527,19 @@
       name: "opt/zen4-transient (759fafb64 · Inc-KLU + VLSI Chord)",
       commit: "759fafb64",
       commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/759fafb64cf9bca3bef16efe5d13564b1e7dbead",
+      color: "#0d9488",
+      strokeWidth: 2.9,
+      markerType: "square",
+      markerRadius: 4.7,
+    },
+    {
+      id: "d2d76d1cc",
+      shortLabel: "opt/zen4-transient",
+      legendCode: "d2d76d1cc",
+      badgeSub: " · Schur Delta-KLU + CTS Chord",
+      name: "opt/zen4-transient (d2d76d1cc · Schur Delta-KLU + CTS Chord)",
+      commit: "d2d76d1cc",
+      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/d2d76d1ccdb4b8cc2efb028c51c837b16812e11f",
       color: "#10b981",
       strokeWidth: 3.8,
       markerType: "circle",
@@ -580,8 +593,8 @@
     if (def.markerType === "square") {
       return `<svg width="14" height="14" viewBox="0 0 14 14"><rect x="2.5" y="2.5" width="9" height="9" rx="1.5" fill="${def.color}" stroke="var(--surface)" stroke-width="1.6"/></svg>`;
     }
-    const strokeCol = (def.id === "759fafb64" || def.id === "765aacb74") ? "#fff" : "var(--surface)";
-    const r = def.id === "759fafb64" ? 5.2 : (def.id === "765aacb74" ? 4.8 : 4.5);
+    const strokeCol = (def.id === "d2d76d1cc" || def.id === "765aacb74") ? "#fff" : "var(--surface)";
+    const r = def.id === "d2d76d1cc" ? 5.2 : (def.id === "765aacb74" ? 4.8 : 4.5);
     return `<svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="${r}" fill="${def.color}" stroke="${strokeCol}" stroke-width="2"/></svg>`;
   }
 
@@ -1072,7 +1085,7 @@
 
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json?v=8", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=9", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
 
@@ -1138,7 +1151,7 @@
     initThemeToggle();
     initScalingChart();
     try {
-      const resp = await fetch("data/leaderboard_mt.json?v=3", { cache: "no-cache" });
+      const resp = await fetch("data/leaderboard_mt.json?v=4", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       DATA = await resp.json();
       populateThreadFilter();
