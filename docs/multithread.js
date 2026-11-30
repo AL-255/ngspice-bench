@@ -462,104 +462,306 @@
   }
 
   let SCALING_DATA = null;
+  let scalingWorkload = "soc_tinycoral_io_sram_ecg";
   let scalingBaseline = "stock";
   let scalingMetric = "wall";
 
+  const SCALING_SERIES_DEFS = [
+    {
+      id: "stock",
+      shortLabel: "Stock ngspice-47",
+      legendCode: "a80f6e3e9",
+      badgeSub: "",
+      name: "Stock ngspice-47",
+      commit: "a80f6e3e9",
+      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/a80f6e3e9",
+      color: "#64748b",
+      strokeWidth: 2.3,
+      markerType: "circle",
+      markerRadius: 4.2,
+    },
+    {
+      id: "787bf6739",
+      shortLabel: "opt/zen4-transient",
+      legendCode: "787bf6739",
+      badgeSub: "",
+      name: "opt/zen4-transient (787bf6739)",
+      commit: "787bf6739",
+      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/787bf6739",
+      color: "#f59e0b",
+      strokeWidth: 2.4,
+      markerType: "diamond",
+      markerRadius: 4.8,
+    },
+    {
+      id: "ca8271f90",
+      shortLabel: "opt/zen4-transient",
+      legendCode: "ca8271f90",
+      badgeSub: " · Parallel KLU",
+      name: "opt/zen4-transient (ca8271f90 · Parallel KLU)",
+      commit: "ca8271f90",
+      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/ca8271f901ad6c0682e4085ec61ca2bb3b037b89",
+      color: "#8b5cf6",
+      strokeWidth: 2.8,
+      markerType: "square",
+      markerRadius: 4.6,
+    },
+    {
+      id: "765aacb74",
+      shortLabel: "opt/zen4-transient",
+      legendCode: "765aacb74",
+      badgeSub: " · Full Parallel Loop",
+      name: "opt/zen4-transient (765aacb74 · Full Parallel Loop)",
+      commit: "765aacb74",
+      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/765aacb743a8d425c4b99a71340b7d706daa43b8",
+      color: "#d9423a",
+      strokeWidth: 3.6,
+      markerType: "circle",
+      markerRadius: 6,
+    },
+    {
+      id: "m6_56614c131",
+      shortLabel: "Apple M6 · opt/apple-silicon",
+      legendCode: "56614c131",
+      badgeSub: " · 2S+4P+6E",
+      name: "Apple M6 · opt/apple-silicon (56614c131)",
+      commit: "M6 56614c131",
+      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/56614c131",
+      color: "#0ea5e9",
+      strokeWidth: 3.2,
+      markerType: "diamond",
+      markerRadius: 5.5,
+    },
+  ];
+
+  function getScalingWorkloads() {
+    if (!SCALING_DATA) return [];
+    if (Array.isArray(SCALING_DATA.workloads) && SCALING_DATA.workloads.length > 0) {
+      return SCALING_DATA.workloads;
+    }
+    if (Array.isArray(SCALING_DATA.builds)) {
+      const bm = SCALING_DATA.benchmark || {};
+      return [
+        {
+          id: bm.name || "soc_tinycoral_io_sram_ecg",
+          name: bm.name || "soc_tinycoral_io_sram_ecg",
+          select_label: `${bm.name || "soc_tinycoral_io_sram_ecg"} (735K MOS · 1.10M eqns)`,
+          title: `${bm.name || "soc_tinycoral_io_sram_ecg"} Multi-Core Scaling`,
+          subtitle: bm.description || "",
+          deck: bm.deck || "",
+          circuit_eqns: bm.circuit_eqns,
+          tot_nnz: bm.tot_nnz,
+          mosfets: bm.mosfets,
+          builds: SCALING_DATA.builds,
+        },
+      ];
+    }
+    return [];
+  }
+
+  function renderLegendMarkerSvg(def) {
+    if (def.markerType === "diamond") {
+      const strokeCol = def.id === "m6_56614c131" ? "#fff" : "var(--surface)";
+      return `<svg width="14" height="14" viewBox="0 0 14 14"><rect x="3" y="3" width="8" height="8" transform="rotate(45 7 7)" fill="${def.color}" stroke="${strokeCol}" stroke-width="1.6"/></svg>`;
+    }
+    if (def.markerType === "square") {
+      return `<svg width="14" height="14" viewBox="0 0 14 14"><rect x="2.5" y="2.5" width="9" height="9" rx="1.5" fill="${def.color}" stroke="var(--surface)" stroke-width="1.6"/></svg>`;
+    }
+    const strokeCol = def.id === "765aacb74" ? "#fff" : "var(--surface)";
+    const r = def.id === "765aacb74" ? 5 : 4.5;
+    return `<svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="${r}" fill="${def.color}" stroke="${strokeCol}" stroke-width="2"/></svg>`;
+  }
+
+  function renderScalingLegend(wObj, builds) {
+    const legendEl = $("scaling-legend");
+    if (!legendEl) return;
+    const unavail = (wObj && wObj.unavailable_builds) || {};
+    const itemsHtml = SCALING_SERIES_DEFS.map((def) => {
+      const bData = builds.find((b) => b.id === def.id);
+      const hasRuns = Boolean(bData && Array.isArray(bData.runs) && bData.runs.length > 0);
+      const codeStr = def.legendCode || def.commit;
+      if (hasRuns) {
+        return `
+          <a class="legend-item" href="${esc(def.commitUrl)}" target="_blank" rel="noopener" title="${esc(`View ${def.shortLabel} commit ${codeStr}`)}">
+            <span class="legend-marker">${renderLegendMarkerSvg(def)}</span>
+            <strong>${esc(def.shortLabel)}</strong> (<code>${esc(codeStr)}</code>${esc(def.badgeSub)})
+          </a>`;
+      }
+      const statusReason = unavail[def.id];
+      if (!statusReason) return "";
+      return `
+        <span class="legend-item legend-unavailable" title="${esc(`${def.name}: ${statusReason}`)}">
+          <span class="legend-marker">${renderLegendMarkerSvg(def)}</span>
+          <strong>${esc(def.shortLabel)}</strong> (<code>${esc(codeStr)}</code>)
+          <span class="legend-badge">${esc(statusReason)}</span>
+        </span>`;
+    })
+      .filter(Boolean)
+      .join("");
+    legendEl.innerHTML = itemsHtml;
+  }
+
+  function chooseNiceYStep(maxY) {
+    const targetTop = Math.max(1.6, maxY * 1.14);
+    const candidates = [0.25, 0.5, 1, 2, 2.5, 3, 4, 5, 10, 20, 25, 50];
+    for (let i = 0; i < candidates.length; i++) {
+      const step = candidates[i];
+      const count = Math.ceil(targetTop / step);
+      if (count >= 4 && count <= 7) {
+        return { yStep: step, yTickCount: count, yTop: step * count };
+      }
+    }
+    const fallbackStep = Math.ceil(targetTop / 5);
+    return { yStep: fallbackStep, yTickCount: 5, yTop: fallbackStep * 5 };
+  }
+
   function renderScalingChart() {
     const container = $("scaling-chart-container");
+    const tooltip = $("scaling-tooltip");
+    if (tooltip) tooltip.style.display = "none";
     if (!container) return;
-    if (!SCALING_DATA || !SCALING_DATA.builds) {
+
+    const workloads = getScalingWorkloads();
+    if (!workloads.length) {
       container.innerHTML = `<div class="empty">Loading scaling data...</div>`;
       return;
     }
 
-    const builds = SCALING_DATA.builds;
-    const stockBuild = builds.find((b) => b.id === "stock");
+    const wObj = workloads.find((w) => w.id === scalingWorkload) || workloads[0];
+    scalingWorkload = wObj.id;
+
+    const titleEl = $("scaling-card-title");
+    const subEl = $("scaling-card-subtitle");
+    const noteEl = $("scaling-note-bar");
+    if (titleEl && wObj.title) titleEl.textContent = wObj.title;
+    if (subEl && wObj.subtitle) subEl.textContent = wObj.subtitle;
+    if (noteEl) {
+      if (wObj.note) {
+        noteEl.innerHTML = `<strong>Note:</strong> ${esc(wObj.note)}`;
+        noteEl.hidden = false;
+      } else {
+        noteEl.hidden = true;
+      }
+    }
+
+    const builds = Array.isArray(wObj.builds) ? wObj.builds : [];
+    renderScalingLegend(wObj, builds);
+
+    const presentDefs = SCALING_SERIES_DEFS.filter((def) => {
+      const b = builds.find((x) => x.id === def.id);
+      return b && Array.isArray(b.runs) && b.runs.length > 0;
+    });
+
+    const refBtn = $("scaling-baseline-ref-btn");
+    const ownBtn = $("scaling-baseline-own-btn");
+
+    if (!presentDefs.length) {
+      if (refBtn) {
+        refBtn.textContent = "Baseline: Reference 1c = 1.0×";
+        refBtn.title = "Normalize throughput to Reference 1c = 1.00×";
+      }
+      if (ownBtn) {
+        ownBtn.textContent = "Baseline: Each Build's 1c = 1.0×";
+        ownBtn.title = "Pure self-scaling speedup vs each build's own baseline";
+      }
+      const eqText = wObj.circuit_eqns ? `${Number(wObj.circuit_eqns).toLocaleString()} MNA eqns` : "";
+      const nnzText = wObj.tot_nnz ? `${(Number(wObj.tot_nnz) / 1e6).toFixed(2)}M NNZ` : "";
+      const mosText = wObj.mosfets ? `${Number(wObj.mosfets).toLocaleString()} BSIM4 MOSFETs` : "";
+      const metaParts = [mosText, eqText, nnzText, wObj.deck ? `Deck: ${wObj.deck}` : ""].filter(Boolean).join(" · ");
+      container.innerHTML = `
+        <div class="scaling-empty-state">
+          <div class="scaling-empty-title">${esc(wObj.name)} — Scaling Data Pending</div>
+          <p class="scaling-empty-desc">${esc(wObj.pending_message || "No benchmark runs have been recorded yet for this workload.")}</p>
+          <div class="scaling-empty-meta">${esc(metaParts)}</div>
+        </div>`;
+      return;
+    }
+
+    // Determine Reference baseline build & core count dynamically
+    const stockBuild = builds.find((b) => b.id === "stock" && Array.isArray(b.runs) && b.runs.length > 0);
     const stock1c = stockBuild ? stockBuild.runs.find((r) => r.cores === 1) : null;
-    const stock1cVal = stock1c ? (scalingMetric === "wall" ? stock1c.wall_s : stock1c.tran_wall_s) : 831.91;
 
-    const seriesDefs = [
-      {
-        id: "stock",
-        name: "Stock ngspice-47",
-        commit: "a80f6e3e9",
-        commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/a80f6e3e9",
-        color: "#64748b",
-        strokeWidth: 2.3,
-        markerType: "circle",
-        markerRadius: 4.2,
-      },
-      {
-        id: "787bf6739",
-        name: "opt/zen4-transient (787bf6739)",
-        commit: "787bf6739",
-        commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/787bf6739",
-        color: "#f59e0b",
-        strokeWidth: 2.4,
-        markerType: "diamond",
-        markerRadius: 4.8,
-      },
-      {
-        id: "ca8271f90",
-        name: "opt/zen4-transient (ca8271f90 · Parallel KLU)",
-        commit: "ca8271f90",
-        commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/ca8271f901ad6c0682e4085ec61ca2bb3b037b89",
-        color: "#8b5cf6",
-        strokeWidth: 2.8,
-        markerType: "square",
-        markerRadius: 4.6,
-      },
-      {
-        id: "765aacb74",
-        name: "opt/zen4-transient (765aacb74 · Full Parallel Loop)",
-        commit: "765aacb74",
-        commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/765aacb743a8d425c4b99a71340b7d706daa43b8",
-        color: "#d9423a",
-        strokeWidth: 3.6,
-        markerType: "circle",
-        markerRadius: 6,
-      },
-      {
-        id: "m6_56614c131",
-        name: "Apple M6 · opt/apple-silicon (56614c131)",
-        commit: "M6 56614c131",
-        commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/56614c131",
-        color: "#0ea5e9",
-        strokeWidth: 3.2,
-        markerType: "diamond",
-        markerRadius: 5.5,
-      },
-    ];
+    let refBuild = null;
+    let refRun = null;
+    let refLabel = "Stock 1c";
 
-    const coreSteps = [1, 2, 4, 8, 16, 32, 48, 64];
-    const hoverCoreSteps = [1, 2, 4, 6, 8, 12, 16, 32, 48, 64];
+    if (stockBuild && stock1c) {
+      refBuild = stockBuild;
+      refRun = stock1c;
+      refLabel = "Stock 1c";
+    } else {
+      const firstDef = presentDefs[0];
+      refBuild = builds.find((b) => b.id === firstDef.id);
+      const sortedRefRuns = [...refBuild.runs].sort((a, b) => a.cores - b.cores);
+      refRun = sortedRefRuns.find((r) => r.cores === 1) || sortedRefRuns[0];
+      const shortRef = refBuild.id === "stock" ? "Stock" : (refBuild.commit || refBuild.id);
+      refLabel = `${shortRef} ${refRun.cores}c`;
+    }
 
-    const processedSeries = seriesDefs.map((def) => {
+    const refMetricVal = scalingMetric === "wall" ? refRun.wall_s : refRun.tran_wall_s;
+
+    if (refBtn) {
+      refBtn.textContent = `Baseline: ${refLabel} = 1.0×`;
+      refBtn.title = `Normalize throughput to ${refLabel} = 1.00×`;
+    }
+
+    const ownRefCoresSet = new Set();
+
+    const processedSeries = SCALING_SERIES_DEFS.map((def) => {
       const bData = builds.find((b) => b.id === def.id);
-      if (!bData) return { ...def, points: [] };
-      const own1c = bData.runs.find((r) => r.cores === 1);
-      const own1cVal = own1c ? (scalingMetric === "wall" ? own1c.wall_s : own1c.tran_wall_s) : null;
+      if (!bData || !Array.isArray(bData.runs) || !bData.runs.length) {
+        return { ...def, points: [] };
+      }
+      const sortedRuns = [...bData.runs].sort((a, b) => a.cores - b.cores);
+      const ownRefRun = sortedRuns.find((r) => r.cores === 1) || sortedRuns[0];
+      const ownRefCores = ownRefRun.cores;
+      ownRefCoresSet.add(ownRefCores);
+      const ownRefVal = scalingMetric === "wall" ? ownRefRun.wall_s : ownRefRun.tran_wall_s;
 
-      const points = bData.runs.map((r) => {
-        const val = scalingMetric === "wall" ? r.wall_s : r.tran_wall_s;
-        let yNorm = 0;
-        if (scalingBaseline === "stock") {
-          yNorm = stock1cVal && val ? stock1cVal / val : 0;
-        } else {
-          yNorm = own1cVal && val ? own1cVal / val : 0;
-        }
-        return {
-          cores: r.cores,
-          wall_s: r.wall_s,
-          tran_wall_s: r.tran_wall_s,
-          setup_wall_s: r.setup_wall_s,
-          yNorm: yNorm,
-          speedupVsStock1c: stock1c ? (scalingMetric === "wall" ? stock1c.wall_s / r.wall_s : stock1c.tran_wall_s / r.tran_wall_s) : null,
-          scalingVsOwn1c: own1cVal && val ? own1cVal / val : null,
-        };
-      });
+      const points = sortedRuns
+        .map((r) => {
+          const val = scalingMetric === "wall" ? r.wall_s : r.tran_wall_s;
+          if (!(val > 0)) return null;
+          const vsRef = refMetricVal > 0 ? refMetricVal / val : 1.0;
+          const vsOwn = ownRefVal > 0 ? ownRefVal / val : 1.0;
+          const rawNorm = scalingBaseline === "stock" ? vsRef : vsOwn;
+          const yNorm = Number.isFinite(rawNorm) && rawNorm > 0 ? rawNorm : 1.0;
+          return {
+            cores: r.cores,
+            core_mix: r.core_mix || null,
+            wall_s: r.wall_s,
+            tran_wall_s: r.tran_wall_s,
+            setup_wall_s: r.setup_wall_s,
+            yNorm,
+            speedupVsRef: vsRef,
+            scalingVsOwn: vsOwn,
+            ownRefCores,
+          };
+        })
+        .filter(Boolean);
+
       return { ...def, points };
     });
+
+    let ownShortLabel = "Own 1c";
+    if (ownRefCoresSet.size === 1) {
+      const onlyC = Array.from(ownRefCoresSet)[0];
+      ownShortLabel = `Own ${onlyC}c`;
+      if (ownBtn) {
+        ownBtn.textContent =
+          onlyC === 1 ? "Baseline: Each Build's 1c = 1.0×" : `Baseline: Each Build's ${onlyC}c = 1.0×`;
+        ownBtn.title = `Pure self-scaling speedup vs each build's own ${onlyC}-Core run`;
+      }
+    } else if (ownBtn) {
+      ownShortLabel = "Own min-c";
+      ownBtn.textContent = "Baseline: Each Build's min-c = 1.0×";
+      ownBtn.title = "Pure self-scaling speedup vs each build's minimum-core run";
+    }
+
+    const baseCoreSteps = [1, 2, 4, 8, 16, 32, 48, 64];
+    const presentCoreSet = new Set();
+    processedSeries.forEach((s) => s.points.forEach((p) => presentCoreSet.add(p.cores)));
+    const presentCores = Array.from(presentCoreSet).sort((a, b) => a - b);
 
     const width = 960;
     const height = 450;
@@ -568,11 +770,24 @@
     const plotH = height - margin.top - margin.bottom;
 
     const minLog = 0; // log2(1)
-    const maxLog = 6; // log2(64)
+    const maxAxisCore = Math.max(64, ...presentCores);
+    const maxLog = Math.log2(maxAxisCore);
     const getX = (cores) => {
-      const logVal = Math.log2(cores);
+      const logVal = Math.log2(Math.max(1, cores));
       return margin.left + ((logVal - minLog) / (maxLog - minLog)) * plotW;
     };
+
+    // Keep standard 1..64c X-axis ticks (avoiding 6c/8c label overlap), plus any core step >= 24px away
+    const axisCores = [...baseCoreSteps];
+    presentCores.forEach((c) => {
+      if (!axisCores.includes(c)) {
+        const cx = getX(c);
+        if (axisCores.every((ac) => Math.abs(getX(ac) - cx) >= 24)) {
+          axisCores.push(c);
+        }
+      }
+    });
+    axisCores.sort((a, b) => a - b);
 
     let maxY = 1.0;
     processedSeries.forEach((s) => {
@@ -580,54 +795,67 @@
         if (p.yNorm > maxY) maxY = p.yNorm;
       });
     });
-    const yTop = Math.max(2, Math.ceil((maxY * 1.12) / 2) * 2);
+
+    const { yStep, yTickCount, yTop } = chooseNiceYStep(maxY);
     const getY = (val) => margin.top + plotH - (val / yTop) * plotH;
 
-    const yTickCount = 6;
-    const yStep = yTop / yTickCount;
     const yTicks = [];
     for (let i = 0; i <= yTickCount; i++) {
-      yTicks.push(Number((i * yStep).toFixed(1)));
+      yTicks.push(Number((i * yStep).toFixed(2)));
     }
 
     let svgHtml = `<svg class="scaling-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet">`;
 
     // Horizontal grid lines
+    let drewUnitLine = false;
     yTicks.forEach((tick) => {
       const yPos = getY(tick);
-      const isBase = Math.abs(tick - 1.0) < 0.05 && scalingBaseline === "stock";
+      const isBase = Math.abs(tick - 1.0) < 0.02;
+      if (isBase) drewUnitLine = true;
       const strokeCol = isBase ? "var(--brand)" : "var(--border)";
       const strokeDash = isBase ? "none" : "3,3";
       const strokeW = isBase ? 1.5 : 1;
-      const opacity = isBase ? 0.6 : 0.7;
-      svgHtml += `<line x1="${margin.left}" y1="${yPos}" x2="${margin.left + plotW}" y2="${yPos}" stroke="${strokeCol}" stroke-dasharray="${strokeDash}" stroke-width="${strokeW}" opacity="${opacity}" />`;
-      svgHtml += `<text x="${margin.left - 12}" y="${yPos + 4}" text-anchor="end" font-size="11" font-family="var(--mono)" fill="var(--muted)">${tick.toFixed(1)}×</text>`;
+      const opacity = isBase ? 0.55 : 0.7;
+      const tickStr = Number.isInteger(tick) ? tick.toFixed(1) : String(tick);
+      svgHtml += `<line x1="${margin.left}" y1="${yPos.toFixed(2)}" x2="${margin.left + plotW}" y2="${yPos.toFixed(2)}" stroke="${strokeCol}" stroke-dasharray="${strokeDash}" stroke-width="${strokeW}" opacity="${opacity}" />`;
+      svgHtml += `<text x="${margin.left - 12}" y="${(yPos + 4).toFixed(2)}" text-anchor="end" font-size="11" font-family="var(--mono)" fill="var(--muted)">${tickStr}×</text>`;
     });
+
+    if (!drewUnitLine && yTop > 1.0) {
+      const y1 = getY(1.0);
+      svgHtml += `<line x1="${margin.left}" y1="${y1.toFixed(2)}" x2="${margin.left + plotW}" y2="${y1.toFixed(2)}" stroke="var(--brand)" stroke-dasharray="5,3" stroke-width="1.2" opacity="0.45" />`;
+    }
 
     // 1 CCD vertical marker (8 cores)
     const x8 = getX(8);
     svgHtml += `
-      <line x1="${x8}" y1="${margin.top}" x2="${x8}" y2="${margin.top + plotH}" stroke="var(--muted)" stroke-dasharray="4,4" stroke-width="1.2" opacity="0.6" />
-      <text x="${x8}" y="${margin.top - 12}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--muted)">1 CCD (8 cores · 32 MiB L3)</text>
+      <line x1="${x8.toFixed(2)}" y1="${margin.top}" x2="${x8.toFixed(2)}" y2="${margin.top + plotH}" stroke="var(--muted)" stroke-dasharray="4,4" stroke-width="1.2" opacity="0.6" />
+      <text x="${x8.toFixed(2)}" y="${margin.top - 12}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--muted)">1 CCD (8 cores · 32 MiB L3)</text>
     `;
 
     // X axis ticks and labels
-    coreSteps.forEach((c) => {
+    axisCores.forEach((c) => {
       const xPos = getX(c);
+      const hasPt = presentCoreSet.has(c);
+      const labelFill = hasPt ? "var(--text)" : "var(--muted)";
+      const labelOpacity = hasPt ? "1" : "0.55";
       svgHtml += `
-        <line x1="${xPos}" y1="${margin.top + plotH}" x2="${xPos}" y2="${margin.top + plotH + 6}" stroke="var(--border)" stroke-width="1.5" />
-        <text x="${xPos}" y="${margin.top + plotH + 22}" text-anchor="middle" font-size="11.5" font-family="var(--mono)" font-weight="600" fill="var(--text)">${c}c</text>
+        <line x1="${xPos.toFixed(2)}" y1="${margin.top + plotH}" x2="${xPos.toFixed(2)}" y2="${margin.top + plotH + 6}" stroke="var(--border)" stroke-width="1.5" />
+        <text x="${xPos.toFixed(2)}" y="${margin.top + plotH + 22}" text-anchor="middle" font-size="11.5" font-family="var(--mono)" font-weight="600" fill="${labelFill}" opacity="${labelOpacity}">${c}c</text>
       `;
     });
 
     // Axis titles
-    const yAxisLabel = scalingBaseline === "stock"
-      ? "1 / (Normalized Run Time vs Stock 1c) — Higher is Faster"
-      : "Parallel Self-Scaling Speedup (vs Own 1c) — Higher is Faster";
+    const hasAppleM6 = processedSeries.some((s) => s.id === "m6_56614c131" && s.points.length > 0);
+    const xAxisHostLabel = hasAppleM6 ? "EPYC 9B45 Zen 5 & Apple M6" : "AMD EPYC 9B45 Zen 5";
+    const yAxisLabel =
+      scalingBaseline === "stock"
+        ? `1 / (Normalized Run Time vs ${refLabel}) — Higher is Faster`
+        : `Parallel Self-Scaling Speedup (vs ${ownShortLabel}) — Higher is Faster`;
     const metricLabel = scalingMetric === "wall" ? "Total Wall Time" : "Transient Phase Only";
     svgHtml += `
-      <text x="${margin.left + plotW / 2}" y="${height - 12}" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--text)">Number of CPU Cores (EPYC 9B45 Zen 5 &amp; Apple M6 · log2 scale)</text>
-      <text x="${-margin.top - plotH / 2}" y="18" transform="rotate(-90)" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--text)">${yAxisLabel} [${metricLabel}]</text>
+      <text x="${margin.left + plotW / 2}" y="${height - 12}" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--text)">Number of CPU Cores (${esc(xAxisHostLabel)} · log2 scale)</text>
+      <text x="${-margin.top - plotH / 2}" y="18" transform="rotate(-90)" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--text)">${esc(yAxisLabel)} [${metricLabel}]</text>
     `;
 
     // Render curves and markers
@@ -635,25 +863,32 @@
     processedSeries.forEach((s) => {
       if (!s.points.length) return;
       const sorted = [...s.points].sort((a, b) => a.cores - b.cores);
-      const pathD = sorted
-        .map((p, idx) => {
-          const x = getX(p.cores);
-          const y = getY(p.yNorm);
-          return `${idx === 0 ? "M" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`;
-        })
-        .join(" ");
+      if (sorted.length >= 2) {
+        const pathD = sorted
+          .map((p, idx) => {
+            const x = getX(p.cores);
+            const y = getY(p.yNorm);
+            return `${idx === 0 ? "M" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`;
+          })
+          .join(" ");
+        svgHtml += `<path d="${pathD}" fill="none" stroke="${s.color}" stroke-width="${s.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" />`;
+      } else {
+        const onlyPt = sorted[0];
+        const ox = getX(onlyPt.cores);
+        const oy = getY(onlyPt.yNorm);
+        svgHtml += `<circle cx="${ox.toFixed(2)}" cy="${oy.toFixed(2)}" r="${(s.markerRadius + 4.5).toFixed(1)}" fill="${s.color}" opacity="0.18" />`;
+      }
 
-      svgHtml += `<path d="${pathD}" fill="none" stroke="${s.color}" stroke-width="${s.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" />`;
-
-      // Collect end-of-line label (separate right-edge vs mid-plot labels)
+      // Collect end-of-line label (separate right-edge vs narrower core-count hosts like Apple M6 12c)
       const lastPt = sorted[sorted.length - 1];
-      if (lastPt.cores < 48) {
-        // Place peak annotation directly above the peak point for narrower core-count hosts (e.g. Apple M6 12c)
+      if (s.id === "m6_56614c131" || (lastPt.cores < 32 && sorted.length >= 2)) {
         let peakPt = sorted[0];
-        sorted.forEach((p) => { if (p.yNorm > peakPt.yNorm) peakPt = p; });
+        sorted.forEach((p) => {
+          if (p.yNorm > peakPt.yNorm) peakPt = p;
+        });
         const px = getX(peakPt.cores);
         const py = Math.max(margin.top + 14, getY(peakPt.yNorm) - 12);
-        svgHtml += `<text x="${px.toFixed(1)}" y="${py.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${s.color}">${peakPt.yNorm.toFixed(2)}× <tspan font-weight="400" fill="var(--muted)">(${s.commit} @ ${peakPt.cores}c)</tspan></text>`;
+        svgHtml += `<text x="${px.toFixed(1)}" y="${py.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${s.color}">${peakPt.yNorm.toFixed(2)}× <tspan font-weight="400" fill="var(--muted)">(${esc(s.commit)} @ ${peakPt.cores}c)</tspan></text>`;
       } else {
         const lx = getX(lastPt.cores) + 12;
         const rawY = getY(lastPt.yNorm) + 4;
@@ -681,7 +916,7 @@
       });
     });
 
-    // Sort end-of-line labels top-to-bottom and enforce >= 16px vertical separation across all 4 series
+    // Sort end-of-line labels top-to-bottom and enforce >= 16px vertical separation
     const minSep = 16;
     endLabels.sort((a, b) => a.ly - b.ly);
     if (endLabels.length > 0 && endLabels[0].ly < margin.top + 8) {
@@ -692,7 +927,6 @@
         endLabels[i].ly = endLabels[i - 1].ly + minSep;
       }
     }
-    // Guard against exceeding bottom plot area
     const maxLabelY = margin.top + plotH + 5;
     if (endLabels.length > 0 && endLabels[endLabels.length - 1].ly > maxLabelY) {
       endLabels[endLabels.length - 1].ly = maxLabelY;
@@ -704,21 +938,27 @@
     }
 
     endLabels.forEach((lbl) => {
-      svgHtml += `<text x="${lbl.lx}" y="${lbl.ly.toFixed(1)}" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× <tspan font-weight="400" fill="var(--muted)">(${lbl.commit})</tspan></text>`;
+      svgHtml += `<text x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)})</tspan></text>`;
     });
 
-    // Hover columns for tooltip (Voronoi boundaries across all plotted core counts incl. 6c & 12c)
-    hoverCoreSteps.forEach((c, idx) => {
+    // Voronoi hover columns over present core counts (incl. 6c & 12c on M6 or arbitrary core subsets)
+    presentCores.forEach((c, idx) => {
       const x = getX(c);
-      const xLeft = idx === 0 ? margin.left - 12 : (getX(hoverCoreSteps[idx - 1]) + x) / 2;
-      const xRight = idx === hoverCoreSteps.length - 1 ? margin.left + plotW + 12 : (x + getX(hoverCoreSteps[idx + 1])) / 2;
-      svgHtml += `<rect class="hover-col" data-cores="${c}" x="${xLeft.toFixed(2)}" y="${margin.top}" width="${(xRight - xLeft).toFixed(2)}" height="${plotH}" fill="transparent" style="cursor:crosshair;" />`;
+      const leftBound =
+        idx === 0
+          ? Math.max(margin.left - 14, presentCores.length === 1 ? x - 48 : margin.left - 14)
+          : (getX(presentCores[idx - 1]) + x) / 2;
+      const rightBound =
+        idx === presentCores.length - 1
+          ? Math.min(margin.left + plotW + 14, presentCores.length === 1 ? x + 48 : margin.left + plotW + 14)
+          : (x + getX(presentCores[idx + 1])) / 2;
+      const colW = Math.max(16, rightBound - leftBound);
+      svgHtml += `<rect class="hover-col" data-cores="${c}" data-cx="${x.toFixed(2)}" x="${leftBound.toFixed(2)}" y="${margin.top}" width="${colW.toFixed(2)}" height="${plotH}" fill="transparent" style="cursor:crosshair;" />`;
     });
 
     svgHtml += `</svg>`;
     container.innerHTML = svgHtml;
 
-    const tooltip = $("scaling-tooltip");
     const hoverCols = container.querySelectorAll(".hover-col");
     hoverCols.forEach((col) => {
       const handleHover = () => {
@@ -734,8 +974,17 @@
 
     function showTooltip(cores, colElem) {
       if (!tooltip) return;
-      const ccdInfo = cores === 8 ? "1 CCD · 32 MiB L3" : cores < 8 ? `${cores} Cores` : `${Math.ceil(cores / 8)} CCDs`;
-      let content = `<div class="tooltip-title"><span>${cores} Physical Cores</span><span style="font-weight:400;color:var(--muted);">${ccdInfo}</span></div>`;
+      const hasZen5AtCore = processedSeries.some(
+        (s) => s.id !== "m6_56614c131" && s.points.some((p) => p.cores === cores)
+      );
+      const ccdInfo = !hasZen5AtCore
+        ? `${cores} Physical Cores`
+        : cores === 8
+          ? "1 CCD · 32 MiB L3"
+          : cores < 8
+            ? `${cores} Core${cores === 1 ? "" : "s"}`
+            : `${Math.ceil(cores / 8)} CCDs`;
+      let content = `<div class="tooltip-title"><span>${cores} Physical Core${cores === 1 ? "" : "s"}</span><span style="font-weight:400;color:var(--muted);">${ccdInfo}</span></div>`;
 
       processedSeries.forEach((s) => {
         const pt = s.points.find((p) => p.cores === cores);
@@ -743,18 +992,19 @@
         const wallVal = fmtSec(pt.wall_s);
         const tranVal = fmtSec(pt.tran_wall_s);
         const setupVal = fmtSec(pt.setup_wall_s);
-        const ownVal = pt.scalingVsOwn1c ? pt.scalingVsOwn1c.toFixed(2) + "×" : "1.00×";
-        const stockVal = pt.speedupVsStock1c ? pt.speedupVsStock1c.toFixed(2) + "×" : "1.00×";
+        const ownVal = pt.scalingVsOwn ? pt.scalingVsOwn.toFixed(2) + "×" : "1.00×";
+        const refValStr = pt.speedupVsRef ? pt.speedupVsRef.toFixed(2) + "×" : "1.00×";
+        const mixSub = pt.core_mix ? ` <span style="font-weight:400;color:var(--muted);">(${esc(pt.core_mix)})</span>` : "";
 
         content += `
           <div class="tooltip-series">
             <div class="tooltip-header" style="color:${s.color};">
               <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${s.color};"></span>
-              <strong>${esc(s.name)}</strong>
+              <strong>${esc(s.name)}</strong>${mixSub}
             </div>
-            <div class="tooltip-row"><span class="label">Wall Time:</span><strong>${wallVal}</strong> (${stockVal} vs Stock 1c)</div>
+            <div class="tooltip-row"><span class="label">Wall Time:</span><strong>${wallVal}</strong> (${refValStr} vs ${esc(refLabel)})</div>
             <div class="tooltip-row"><span class="label">Transient:</span><span>${tranVal} (setup ${setupVal})</span></div>
-            <div class="tooltip-row"><span class="label">Self-Scaling:</span><span style="color:var(--brand);">${ownVal} vs own 1c</span></div>
+            <div class="tooltip-row"><span class="label">Self-Scaling:</span><span style="color:var(--brand);">${ownVal} vs own ${pt.ownRefCores}c</span></div>
           </div>`;
       });
 
@@ -762,11 +1012,18 @@
       tooltip.style.display = "block";
 
       const containerRect = container.getBoundingClientRect();
-      const colRect = colElem.getBoundingClientRect();
-      const colCenterX = colRect.left - containerRect.left + colRect.width / 2;
+      const svgElem = container.querySelector("svg");
+      let colCenterX = 0;
+      if (svgElem) {
+        const svgRect = svgElem.getBoundingClientRect();
+        const cxAttr = parseFloat(colElem.getAttribute("data-cx") || "0");
+        colCenterX = svgRect.left - containerRect.left + (cxAttr / width) * svgRect.width;
+      } else {
+        const colRect = colElem.getBoundingClientRect();
+        colCenterX = colRect.left - containerRect.left + colRect.width / 2;
+      }
       const top = margin.top + 10;
 
-      // Clamp / flip tooltip horizontally if near right or left border
       const ttWidth = tooltip.offsetWidth || 260;
       const cardWidth = containerRect.width;
 
@@ -783,12 +1040,56 @@
     }
   }
 
+  function applyScalingHashIfMatch(scrollCard) {
+    const hash = window.location.hash.replace(/^#/, "");
+    if (!hash || !SCALING_DATA) return false;
+    const workloads = getScalingWorkloads();
+    const match = workloads.find((w) => w.id === hash);
+    if (!match) return false;
+    scalingWorkload = match.id;
+    const sel = $("scaling-workload-select");
+    if (sel) sel.value = match.id;
+    renderScalingChart();
+    if (scrollCard) {
+      const card = $("scaling-curve-card");
+      if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+    return true;
+  }
+
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json?v=5", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=6", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
-      renderScalingChart();
+
+      const workloads = getScalingWorkloads();
+      const sel = $("scaling-workload-select");
+      if (sel && workloads.length > 0) {
+        sel.innerHTML = workloads
+          .map((w) => `<option value="${esc(w.id)}">${esc(w.select_label || w.name || w.id)}</option>`)
+          .join("");
+        const defId = SCALING_DATA.default_workload || workloads[0].id;
+        if (workloads.some((w) => w.id === defId)) {
+          scalingWorkload = defId;
+          sel.value = defId;
+        }
+        sel.addEventListener("change", () => {
+          scalingWorkload = sel.value;
+          try {
+            history.replaceState(null, "", `#${scalingWorkload}`);
+          } catch (_) {}
+          renderScalingChart();
+        });
+      }
+
+      if (!applyScalingHashIfMatch(true)) {
+        renderScalingChart();
+      }
+
+      window.addEventListener("hashchange", () => {
+        applyScalingHashIfMatch(false);
+      });
 
       const baselineBtns = document.querySelectorAll("#scaling-baseline-toggles .toggle-btn");
       baselineBtns.forEach((btn) => {
