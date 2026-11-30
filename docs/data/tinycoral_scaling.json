@@ -935,6 +935,102 @@
           "norm_own_1c_tran": 3.3915
         }
       ]
+    },
+    {
+      "id": "spectre_x_25_1",
+      "name": "Xeon E5-1650 v4 \u00b7 Cadence Spectre X 25.1 (+preset=mx)",
+      "host": "Intel Xeon E5-1650 v4 @ 3.60 GHz (6 Physical Cores / 12 Threads \u00b7 15 MiB L3 \u00b7 125 GiB DDR4)",
+      "git_ref": "spectre/25.1.0 (+preset=mx)",
+      "commit": "Spectre X 25.1",
+      "commit_url": null,
+      "compiler": "Cadence Spectre X 25.1 (64-bit Linux)",
+      "solver": "spectre-x",
+      "runs": [
+        {
+          "cores": 1,
+          "core_mix": "1 physical core",
+          "wall_s": 114.06,
+          "setup_wall_s": 58.44,
+          "tran_wall_s": 54.46,
+          "tot_iter": 62,
+          "accepted_pts": 62,
+          "rejected_pts": 0,
+          "norm_stock_1c_wall": 7.2936,
+          "norm_stock_1c_tran": 11.1983,
+          "norm_own_1c_wall": 1.0,
+          "norm_own_1c_tran": 1.0
+        },
+        {
+          "cores": 2,
+          "core_mix": "2 physical cores",
+          "wall_s": 75.69,
+          "setup_wall_s": 44.19,
+          "tran_wall_s": 30.41,
+          "tot_iter": 62,
+          "accepted_pts": 62,
+          "rejected_pts": 0,
+          "norm_stock_1c_wall": 10.991,
+          "norm_stock_1c_tran": 20.0546,
+          "norm_own_1c_wall": 1.5069,
+          "norm_own_1c_tran": 1.7908
+        },
+        {
+          "cores": 4,
+          "core_mix": "4 physical cores",
+          "wall_s": 58.41,
+          "setup_wall_s": 38.87,
+          "tran_wall_s": 18.39,
+          "tot_iter": 62,
+          "accepted_pts": 62,
+          "rejected_pts": 0,
+          "norm_stock_1c_wall": 14.2426,
+          "norm_stock_1c_tran": 33.1626,
+          "norm_own_1c_wall": 1.9527,
+          "norm_own_1c_tran": 2.9613
+        },
+        {
+          "cores": 6,
+          "core_mix": "6 physical cores (all physical)",
+          "wall_s": 53.99,
+          "setup_wall_s": 38.53,
+          "tran_wall_s": 14.34,
+          "tot_iter": 62,
+          "accepted_pts": 62,
+          "rejected_pts": 0,
+          "norm_stock_1c_wall": 15.4086,
+          "norm_stock_1c_tran": 42.5286,
+          "norm_own_1c_wall": 2.1126,
+          "norm_own_1c_tran": 3.7976
+        },
+        {
+          "cores": 8,
+          "core_mix": "6c + 2 SMT (8t)",
+          "wall_s": 53.41,
+          "setup_wall_s": 38.29,
+          "tran_wall_s": 14.0,
+          "tot_iter": 62,
+          "accepted_pts": 62,
+          "rejected_pts": 0,
+          "norm_stock_1c_wall": 15.5759,
+          "norm_stock_1c_tran": 43.5614,
+          "norm_own_1c_wall": 2.1355,
+          "norm_own_1c_tran": 3.8899
+        },
+        {
+          "cores": 12,
+          "core_mix": "6c + 6 SMT (12t)",
+          "wall_s": 50.82,
+          "setup_wall_s": 37.05,
+          "tran_wall_s": 12.69,
+          "tot_iter": 62,
+          "accepted_pts": 62,
+          "rejected_pts": 0,
+          "norm_stock_1c_wall": 16.3697,
+          "norm_stock_1c_tran": 48.0583,
+          "norm_own_1c_wall": 2.2444,
+          "norm_own_1c_tran": 4.2914
+        }
+      ]
     }
   ],
   "workloads": [
@@ -943,7 +1039,7 @@
       "name": "soc_tinycoral_io_sram_ecg",
       "select_label": "soc_tinycoral_io_sram_ecg (735K MOS \u00b7 1.10M eqns)",
       "title": "soc_tinycoral_io_sram_ecg Multi-Core Scaling",
-      "subtitle": "735K BSIM4 MOSFETs \u00b7 1.10M MNA Equations \u00b7 7.90M NNZ \u00b7 2\u00d7 AMD EPYC 9B45 (Zen 5, 192c) & Apple M6 (2 Super + 4P + 6E, 12c)",
+      "subtitle": "735K BSIM4 MOSFETs \u00b7 1.10M MNA Equations \u00b7 7.90M NNZ \u00b7 2\u00d7 AMD EPYC 9B45 (Zen 5), Apple M6 (12c) & Xeon E5-1650 v4 (Spectre X 25.1)",
       "description": "GF180MCU Post-PEX Transient Suite: 8\u00d7 1 KB 6T SRAM + 72 IO/ESD Pads + Full ECG/SAR Macro",
       "deck": "decks/soc_tinycoral_io_sram_ecg_300ns.cir",
       "circuit_eqns": 1101907,
@@ -1865,6 +1961,102 @@
               "norm_own_1c_tran": 3.3915
             }
           ]
+        },
+        {
+          "id": "spectre_x_25_1",
+          "name": "Xeon E5-1650 v4 \u00b7 Cadence Spectre X 25.1 (+preset=mx)",
+          "host": "Intel Xeon E5-1650 v4 @ 3.60 GHz (6 Physical Cores / 12 Threads \u00b7 15 MiB L3 \u00b7 125 GiB DDR4)",
+          "git_ref": "spectre/25.1.0 (+preset=mx)",
+          "commit": "Spectre X 25.1",
+          "commit_url": null,
+          "compiler": "Cadence Spectre X 25.1 (64-bit Linux)",
+          "solver": "spectre-x",
+          "runs": [
+            {
+              "cores": 1,
+              "core_mix": "1 physical core",
+              "wall_s": 114.06,
+              "setup_wall_s": 58.44,
+              "tran_wall_s": 54.46,
+              "tot_iter": 62,
+              "accepted_pts": 62,
+              "rejected_pts": 0,
+              "norm_stock_1c_wall": 7.2936,
+              "norm_stock_1c_tran": 11.1983,
+              "norm_own_1c_wall": 1.0,
+              "norm_own_1c_tran": 1.0
+            },
+            {
+              "cores": 2,
+              "core_mix": "2 physical cores",
+              "wall_s": 75.69,
+              "setup_wall_s": 44.19,
+              "tran_wall_s": 30.41,
+              "tot_iter": 62,
+              "accepted_pts": 62,
+              "rejected_pts": 0,
+              "norm_stock_1c_wall": 10.991,
+              "norm_stock_1c_tran": 20.0546,
+              "norm_own_1c_wall": 1.5069,
+              "norm_own_1c_tran": 1.7908
+            },
+            {
+              "cores": 4,
+              "core_mix": "4 physical cores",
+              "wall_s": 58.41,
+              "setup_wall_s": 38.87,
+              "tran_wall_s": 18.39,
+              "tot_iter": 62,
+              "accepted_pts": 62,
+              "rejected_pts": 0,
+              "norm_stock_1c_wall": 14.2426,
+              "norm_stock_1c_tran": 33.1626,
+              "norm_own_1c_wall": 1.9527,
+              "norm_own_1c_tran": 2.9613
+            },
+            {
+              "cores": 6,
+              "core_mix": "6 physical cores (all physical)",
+              "wall_s": 53.99,
+              "setup_wall_s": 38.53,
+              "tran_wall_s": 14.34,
+              "tot_iter": 62,
+              "accepted_pts": 62,
+              "rejected_pts": 0,
+              "norm_stock_1c_wall": 15.4086,
+              "norm_stock_1c_tran": 42.5286,
+              "norm_own_1c_wall": 2.1126,
+              "norm_own_1c_tran": 3.7976
+            },
+            {
+              "cores": 8,
+              "core_mix": "6c + 2 SMT (8t)",
+              "wall_s": 53.41,
+              "setup_wall_s": 38.29,
+              "tran_wall_s": 14.0,
+              "tot_iter": 62,
+              "accepted_pts": 62,
+              "rejected_pts": 0,
+              "norm_stock_1c_wall": 15.5759,
+              "norm_stock_1c_tran": 43.5614,
+              "norm_own_1c_wall": 2.1355,
+              "norm_own_1c_tran": 3.8899
+            },
+            {
+              "cores": 12,
+              "core_mix": "6c + 6 SMT (12t)",
+              "wall_s": 50.82,
+              "setup_wall_s": 37.05,
+              "tran_wall_s": 12.69,
+              "tot_iter": 62,
+              "accepted_pts": 62,
+              "rejected_pts": 0,
+              "norm_stock_1c_wall": 16.3697,
+              "norm_stock_1c_tran": 48.0583,
+              "norm_own_1c_wall": 2.2444,
+              "norm_own_1c_tran": 4.2914
+            }
+          ]
         }
       ]
     },
@@ -1873,7 +2065,7 @@
       "name": "soc_tinycoral_ecg_1p18m_probe",
       "select_label": "soc_tinycoral_ecg_1p18m_probe (1.18M MOS \u00b7 1.35M eqns \u00b7 Short Probe)",
       "title": "soc_tinycoral_ecg_1p18m_probe Multi-Core Scaling",
-      "subtitle": "1.18M BSIM4 MOSFETs \u00b7 1.35M MNA Equations \u00b7 32.51M NNZ \u00b7 Short Startup Probe (tran 0.1f 0.2f 0 uic) \u00b7 2\u00d7 AMD EPYC 9B45",
+      "subtitle": "1.18M BSIM4 MOSFETs \u00b7 1.35M MNA Equations \u00b7 32.51M NNZ \u00b7 Short Startup Probe (tran 0.1f 0.2f 0 uic) \u00b7 2\u00d7 AMD EPYC 9B45 & Xeon E5-1650 v4 (Spectre X 25.1)",
       "description": "Full-Chip 1,180,616-MOSFET TinyCoral RISC-V + NPU + 8 KB SRAM + 10-bit ECG/SAR SoC Short Startup Probe",
       "deck": "decks/soc_tinycoral_ecg_1p18m_probe_50ns.cir",
       "circuit_eqns": 1353327,
@@ -2348,6 +2540,102 @@
               "norm_ref_1c_tran": 29.4863
             }
           ]
+        },
+        {
+          "id": "spectre_x_25_1",
+          "name": "Xeon E5-1650 v4 \u00b7 Cadence Spectre X 25.1 (+preset=mx)",
+          "host": "Intel Xeon E5-1650 v4 @ 3.60 GHz (6 Physical Cores / 12 Threads \u00b7 15 MiB L3 \u00b7 125 GiB DDR4)",
+          "git_ref": "spectre/25.1.0 (+preset=mx)",
+          "commit": "Spectre X 25.1",
+          "commit_url": null,
+          "compiler": "Cadence Spectre X 25.1 (64-bit Linux)",
+          "solver": "spectre-x",
+          "runs": [
+            {
+              "cores": 1,
+              "core_mix": "1 physical core",
+              "wall_s": 263.32,
+              "setup_wall_s": 128.1,
+              "tran_wall_s": 133.2,
+              "tot_iter": 1,
+              "accepted_pts": 1,
+              "rejected_pts": 0,
+              "norm_ref_1c_wall": 4.7573,
+              "norm_ref_1c_tran": 9.2222,
+              "norm_own_1c_wall": 1.0,
+              "norm_own_1c_tran": 1.0
+            },
+            {
+              "cores": 2,
+              "core_mix": "2 physical cores",
+              "wall_s": 183.32,
+              "setup_wall_s": 95.65,
+              "tran_wall_s": 85.5,
+              "tot_iter": 1,
+              "accepted_pts": 1,
+              "rejected_pts": 0,
+              "norm_ref_1c_wall": 6.8333,
+              "norm_ref_1c_tran": 14.3673,
+              "norm_own_1c_wall": 1.4364,
+              "norm_own_1c_tran": 1.5579
+            },
+            {
+              "cores": 4,
+              "core_mix": "4 physical cores",
+              "wall_s": 158.52,
+              "setup_wall_s": 80.97,
+              "tran_wall_s": 75.42,
+              "tot_iter": 1,
+              "accepted_pts": 1,
+              "rejected_pts": 0,
+              "norm_ref_1c_wall": 7.9023,
+              "norm_ref_1c_tran": 16.2875,
+              "norm_own_1c_wall": 1.6611,
+              "norm_own_1c_tran": 1.7661
+            },
+            {
+              "cores": 6,
+              "core_mix": "6 physical cores (all physical)",
+              "wall_s": 150.45,
+              "setup_wall_s": 75.75,
+              "tran_wall_s": 72.62,
+              "tot_iter": 1,
+              "accepted_pts": 1,
+              "rejected_pts": 0,
+              "norm_ref_1c_wall": 8.3262,
+              "norm_ref_1c_tran": 16.9155,
+              "norm_own_1c_wall": 1.7502,
+              "norm_own_1c_tran": 1.8342
+            },
+            {
+              "cores": 8,
+              "core_mix": "6c + 2 SMT (8t)",
+              "wall_s": 151.17,
+              "setup_wall_s": 74.5,
+              "tran_wall_s": 74.61,
+              "tot_iter": 1,
+              "accepted_pts": 1,
+              "rejected_pts": 0,
+              "norm_ref_1c_wall": 8.2866,
+              "norm_ref_1c_tran": 16.4643,
+              "norm_own_1c_wall": 1.7419,
+              "norm_own_1c_tran": 1.7853
+            },
+            {
+              "cores": 12,
+              "core_mix": "6c + 6 SMT (12t)",
+              "wall_s": 149.13,
+              "setup_wall_s": 74.28,
+              "tran_wall_s": 72.78,
+              "tot_iter": 1,
+              "accepted_pts": 1,
+              "rejected_pts": 0,
+              "norm_ref_1c_wall": 8.3999,
+              "norm_ref_1c_tran": 16.8783,
+              "norm_own_1c_wall": 1.7657,
+              "norm_own_1c_tran": 1.8301
+            }
+          ]
         }
       ]
     },
@@ -2370,7 +2658,8 @@
         "stock": "not run",
         "787bf6739": "timed out",
         "ca8271f90": "UIC stall @ 0.35 ns",
-        "765aacb74": "UIC stall @ 0.35 ns"
+        "765aacb74": "UIC stall @ 0.35 ns",
+        "spectre_x_25_1": "timed out (>1180s @ 12t)"
       },
       "builds": [
         {
