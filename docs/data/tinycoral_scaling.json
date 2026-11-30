@@ -1647,6 +1647,77 @@
       ]
     },
     {
+      "id": "soc_tinycoral_ecg_1p18m_probe_50ns",
+      "name": "soc_tinycoral_ecg_1p18m_probe_50ns",
+      "select_label": "soc_tinycoral_ecg_1p18m_probe_50ns (1.18M MOS \u00b7 1.35M eqns \u00b7 Full 50 ns POR + Clock)",
+      "title": "soc_tinycoral_ecg_1p18m_probe_50ns Multi-Core Scaling",
+      "subtitle": "1.18M BSIM4 MOSFETs \u00b7 1.35M MNA Equations \u00b7 32.51M NNZ \u00b7 Full 50 ns POR + 10 MHz Clock-Tree Toggle \u00b7 2\u00d7 AMD EPYC 9B45",
+      "description": "Full 50 ns Power-On Reset release (12 ns) + 10 MHz full-chip CTS clock toggle (20 ns & 40 ns) + analog startup",
+      "deck": "decks/soc_tinycoral_ecg_1p18m_probe_50ns.cir",
+      "circuit_eqns": 1353327,
+      "orig_nnz": 9899524,
+      "tot_nnz": 32507806,
+      "mosfets": 1180616,
+      "tstep": "1n",
+      "tstop": "50n",
+      "uic": true,
+      "unavailable_builds": {
+        "stock": "not run",
+        "787bf6739": "timed out",
+        "ca8271f90": "UIC stall @ 0.35 ns",
+        "765aacb74": "UIC stall @ 0.35 ns"
+      },
+      "builds": [
+        {
+          "id": "759fafb64",
+          "name": "opt/zen4-transient (759fafb64 \u00b7 Inc-KLU + VLSI Chord)",
+          "git_ref": "opt/zen4-transient@759fafb64",
+          "commit": "759fafb64",
+          "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/759fafb64cf9bca3bef16efe5d13564b1e7dbead",
+          "compiler": "GCC 14.2.0 -O3 -march=znver5 -mtune=znver5 -flto=16",
+          "solver": "klu",
+          "runs": [
+            {
+              "cores": 48,
+              "wall_s": 706.46,
+              "setup_wall_s": 19.51,
+              "tran_wall_s": 686.95,
+              "load_s": 74.6,
+              "fact_s": 528.8,
+              "solv_s": 45.19,
+              "trunc_s": 0.93,
+              "reorder_s": 25.29,
+              "tot_iter": 2223,
+              "accepted_pts": 259,
+              "rejected_pts": 28,
+              "norm_ref_1c_wall": 1.0,
+              "norm_ref_1c_tran": 1.0,
+              "norm_own_1c_wall": 1.0,
+              "norm_own_1c_tran": 1.0
+            },
+            {
+              "cores": 64,
+              "wall_s": 657.55,
+              "setup_wall_s": 19.81,
+              "tran_wall_s": 637.74,
+              "load_s": 76.46,
+              "fact_s": 469.4,
+              "solv_s": 52.2,
+              "trunc_s": 0.95,
+              "reorder_s": 25.97,
+              "tot_iter": 2312,
+              "accepted_pts": 256,
+              "rejected_pts": 29,
+              "norm_ref_1c_wall": 1.0744,
+              "norm_ref_1c_tran": 1.0772,
+              "norm_own_1c_wall": 1.0744,
+              "norm_own_1c_tran": 1.0772
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "soc_tinycoral_ecg_1p18m_boot_136us",
       "name": "soc_tinycoral_ecg_1p18m_boot_136us",
       "select_label": "soc_tinycoral_ecg_1p18m_boot_136us (1.18M MOS \u00b7 1.35M eqns \u00b7 136.4 \u00b5s Full Boot)",
