@@ -519,9 +519,20 @@
         markerType: "circle",
         markerRadius: 6,
       },
+      {
+        id: "m6_14872c0eb",
+        name: "Apple M6 · opt/apple-silicon (14872c0eb)",
+        commit: "M6 14872c0eb",
+        commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/14872c0eb",
+        color: "#0ea5e9",
+        strokeWidth: 3.2,
+        markerType: "diamond",
+        markerRadius: 5.5,
+      },
     ];
 
     const coreSteps = [1, 2, 4, 8, 16, 32, 48, 64];
+    const hoverCoreSteps = [1, 2, 4, 6, 8, 12, 16, 32, 48, 64];
 
     const processedSeries = seriesDefs.map((def) => {
       const bData = builds.find((b) => b.id === def.id);
@@ -615,7 +626,7 @@
       : "Parallel Self-Scaling Speedup (vs Own 1c) — Higher is Faster";
     const metricLabel = scalingMetric === "wall" ? "Total Wall Time" : "Transient Phase Only";
     svgHtml += `
-      <text x="${margin.left + plotW / 2}" y="${height - 12}" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--text)">Number of CPU Cores (AMD EPYC 9B45 Zen 5 · log2 scale)</text>
+      <text x="${margin.left + plotW / 2}" y="${height - 12}" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--text)">Number of CPU Cores (EPYC 9B45 Zen 5 &amp; Apple M6 · log2 scale)</text>
       <text x="${-margin.top - plotH / 2}" y="18" transform="rotate(-90)" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--text)">${yAxisLabel} [${metricLabel}]</text>
     `;
 
@@ -634,18 +645,27 @@
 
       svgHtml += `<path d="${pathD}" fill="none" stroke="${s.color}" stroke-width="${s.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" />`;
 
-      // Collect end-of-line label for anti-collision layout
+      // Collect end-of-line label (separate right-edge vs mid-plot labels)
       const lastPt = sorted[sorted.length - 1];
-      const lx = getX(lastPt.cores) + 12;
-      const rawY = getY(lastPt.yNorm) + 4;
-      endLabels.push({
-        series: s,
-        lx,
-        ly: rawY,
-        val: lastPt.yNorm,
-        commit: s.commit,
-        color: s.color,
-      });
+      if (lastPt.cores < 48) {
+        // Place peak annotation directly above the peak point for narrower core-count hosts (e.g. Apple M6 12c)
+        let peakPt = sorted[0];
+        sorted.forEach((p) => { if (p.yNorm > peakPt.yNorm) peakPt = p; });
+        const px = getX(peakPt.cores);
+        const py = Math.max(margin.top + 14, getY(peakPt.yNorm) - 12);
+        svgHtml += `<text x="${px.toFixed(1)}" y="${py.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${s.color}">${peakPt.yNorm.toFixed(2)}× <tspan font-weight="400" fill="var(--muted)">(${s.commit} @ ${peakPt.cores}c)</tspan></text>`;
+      } else {
+        const lx = getX(lastPt.cores) + 12;
+        const rawY = getY(lastPt.yNorm) + 4;
+        endLabels.push({
+          series: s,
+          lx,
+          ly: rawY,
+          val: lastPt.yNorm,
+          commit: s.commit,
+          color: s.color,
+        });
+      }
 
       // Markers
       sorted.forEach((p) => {
@@ -687,11 +707,12 @@
       svgHtml += `<text x="${lbl.lx}" y="${lbl.ly.toFixed(1)}" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× <tspan font-weight="400" fill="var(--muted)">(${lbl.commit})</tspan></text>`;
     });
 
-    // Hover columns for tooltip
-    coreSteps.forEach((c) => {
+    // Hover columns for tooltip (Voronoi boundaries across all plotted core counts incl. 6c & 12c)
+    hoverCoreSteps.forEach((c, idx) => {
       const x = getX(c);
-      const w = plotW / 7;
-      svgHtml += `<rect class="hover-col" data-cores="${c}" x="${(x - w / 2).toFixed(2)}" y="${margin.top}" width="${w.toFixed(2)}" height="${plotH}" fill="transparent" style="cursor:crosshair;" />`;
+      const xLeft = idx === 0 ? margin.left - 12 : (getX(hoverCoreSteps[idx - 1]) + x) / 2;
+      const xRight = idx === hoverCoreSteps.length - 1 ? margin.left + plotW + 12 : (x + getX(hoverCoreSteps[idx + 1])) / 2;
+      svgHtml += `<rect class="hover-col" data-cores="${c}" x="${xLeft.toFixed(2)}" y="${margin.top}" width="${(xRight - xLeft).toFixed(2)}" height="${plotH}" fill="transparent" style="cursor:crosshair;" />`;
     });
 
     svgHtml += `</svg>`;
@@ -764,7 +785,7 @@
 
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json?v=3", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=4", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
       renderScalingChart();
