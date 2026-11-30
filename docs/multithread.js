@@ -558,6 +558,19 @@
       markerType: "diamond",
       markerRadius: 5.5,
     },
+    {
+      id: "m6_d41a34570",
+      shortLabel: "Apple M6 · opt/apple-silicon",
+      legendCode: "d41a34570",
+      badgeSub: " · Wave 3B (2S+4P+6E)",
+      name: "Apple M6 · opt/apple-silicon (d41a34570 · Wave 3B)",
+      commit: "M6 d41a34570",
+      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/d41a34570",
+      color: "#0284c7",
+      strokeWidth: 3.4,
+      markerType: "diamond",
+      markerRadius: 5.8,
+    },
   ];
 
   function getScalingWorkloads() {

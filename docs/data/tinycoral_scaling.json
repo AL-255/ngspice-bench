@@ -1651,7 +1651,7 @@
       "name": "soc_tinycoral_ecg_1p18m_probe_50ns",
       "select_label": "soc_tinycoral_ecg_1p18m_probe_50ns (1.18M MOS \u00b7 1.35M eqns \u00b7 Full 50 ns POR + Clock)",
       "title": "soc_tinycoral_ecg_1p18m_probe_50ns Multi-Core Scaling",
-      "subtitle": "1.18M BSIM4 MOSFETs \u00b7 1.35M MNA Equations \u00b7 32.51M NNZ \u00b7 Full 50 ns POR + 10 MHz Clock-Tree Toggle \u00b7 2\u00d7 AMD EPYC 9B45",
+      "subtitle": "1.18M BSIM4 MOSFETs \u00b7 1.35M MNA Equations \u00b7 32.51M NNZ \u00b7 Full 50 ns POR + 10 MHz Clock-Tree Toggle \u00b7 2\u00d7 AMD EPYC 9B45 & Apple M6 (2S+4P+6E)",
       "description": "Full 50 ns Power-On Reset release (12 ns) + 10 MHz full-chip CTS clock toggle (20 ns & 40 ns) + analog startup",
       "deck": "decks/soc_tinycoral_ecg_1p18m_probe_50ns.cir",
       "circuit_eqns": 1353327,
@@ -1867,6 +1867,56 @@
               "norm_ref_1c_tran": 6.3466,
               "norm_own_1c_wall": 3.0518,
               "norm_own_1c_tran": 3.1537
+            }
+          ]
+        },
+        {
+          "id": "m6_d41a34570",
+          "name": "Apple M6 \u00b7 opt/apple-silicon (d41a34570 \u00b7 Wave 3B)",
+          "host": "Apple M6 (2 Super + 4 Performance + 6 Efficiency \u00b7 32 GB)",
+          "git_ref": "opt/apple-silicon-transient@d41a34570",
+          "commit": "d41a34570",
+          "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/d41a34570",
+          "compiler": "Apple Clang 21 -O3 -mcpu=native -flto=thin + PGO",
+          "solver": "klu",
+          "runs": [
+            {
+              "cores": 6,
+              "core_mix": "2 Super + 4 P (all large)",
+              "wall_s": 1159.82,
+              "setup_wall_s": 8.81,
+              "tran_wall_s": 1151.01,
+              "load_s": 150.34,
+              "fact_s": 902.33,
+              "solv_s": 72.56,
+              "trunc_s": 3.06,
+              "reorder_s": 15.81,
+              "tot_iter": 2415,
+              "accepted_pts": 278,
+              "rejected_pts": 7,
+              "norm_ref_1c_wall": 2.3133,
+              "norm_ref_1c_tran": 2.313,
+              "norm_own_1c_wall": 1.0,
+              "norm_own_1c_tran": 1.0
+            },
+            {
+              "cores": 12,
+              "core_mix": "2 Super + 4 P + 6 E (all 12)",
+              "wall_s": 1153.3,
+              "setup_wall_s": 8.67,
+              "tran_wall_s": 1144.63,
+              "load_s": 129.78,
+              "fact_s": 875.99,
+              "solv_s": 112.7,
+              "trunc_s": 2.85,
+              "reorder_s": 16.05,
+              "tot_iter": 2463,
+              "accepted_pts": 273,
+              "rejected_pts": 8,
+              "norm_ref_1c_wall": 2.3264,
+              "norm_ref_1c_tran": 2.3259,
+              "norm_own_1c_wall": 1.0057,
+              "norm_own_1c_tran": 1.0056
             }
           ]
         }
