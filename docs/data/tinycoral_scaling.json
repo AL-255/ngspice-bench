@@ -1678,6 +1678,42 @@
           "solver": "klu",
           "runs": [
             {
+              "cores": 16,
+              "wall_s": 1523.42,
+              "setup_wall_s": 19.81,
+              "tran_wall_s": 1503.61,
+              "load_s": 111.33,
+              "fact_s": 1298.76,
+              "solv_s": 50.33,
+              "trunc_s": 1.13,
+              "reorder_s": 29.13,
+              "tot_iter": 2115,
+              "accepted_pts": 249,
+              "rejected_pts": 25,
+              "norm_ref_1c_wall": 1.0,
+              "norm_ref_1c_tran": 1.0,
+              "norm_own_1c_wall": 1.0,
+              "norm_own_1c_tran": 1.0
+            },
+            {
+              "cores": 32,
+              "wall_s": 967.45,
+              "setup_wall_s": 19.51,
+              "tran_wall_s": 947.94,
+              "load_s": 81.55,
+              "fact_s": 780.86,
+              "solv_s": 45.82,
+              "trunc_s": 0.91,
+              "reorder_s": 26.37,
+              "tot_iter": 2040,
+              "accepted_pts": 250,
+              "rejected_pts": 28,
+              "norm_ref_1c_wall": 1.5747,
+              "norm_ref_1c_tran": 1.5862,
+              "norm_own_1c_wall": 1.5747,
+              "norm_own_1c_tran": 1.5862
+            },
+            {
               "cores": 48,
               "wall_s": 706.46,
               "setup_wall_s": 19.51,
@@ -1690,10 +1726,10 @@
               "tot_iter": 2223,
               "accepted_pts": 259,
               "rejected_pts": 28,
-              "norm_ref_1c_wall": 1.0,
-              "norm_ref_1c_tran": 1.0,
-              "norm_own_1c_wall": 1.0,
-              "norm_own_1c_tran": 1.0
+              "norm_ref_1c_wall": 2.1564,
+              "norm_ref_1c_tran": 2.1888,
+              "norm_own_1c_wall": 2.1564,
+              "norm_own_1c_tran": 2.1888
             },
             {
               "cores": 64,
@@ -1708,10 +1744,10 @@
               "tot_iter": 2312,
               "accepted_pts": 256,
               "rejected_pts": 29,
-              "norm_ref_1c_wall": 1.0744,
-              "norm_ref_1c_tran": 1.0772,
-              "norm_own_1c_wall": 1.0744,
-              "norm_own_1c_tran": 1.0772
+              "norm_ref_1c_wall": 2.3168,
+              "norm_ref_1c_tran": 2.3577,
+              "norm_own_1c_wall": 2.3168,
+              "norm_own_1c_tran": 2.3577
             }
           ]
         }
