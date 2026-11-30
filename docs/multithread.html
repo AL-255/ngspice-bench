@@ -97,7 +97,7 @@
       <div class="card-header scaling-card-header">
         <div class="scaling-title-block">
           <h2>soc_tinycoral_io_sram_ecg Multi-Core Scaling</h2>
-          <div class="subtitle">735K BSIM4 MOSFETs &middot; 1.10M MNA Equations &middot; 2&times; AMD EPYC 9B45 (Zen 5, 192 Cores)</div>
+          <div class="subtitle">735K BSIM4 MOSFETs &middot; 1.10M MNA Equations &middot; 2&times; AMD EPYC 9B45 (Zen 5, 192c) &amp; Apple M6 (2 Super + 4P + 6E, 12c)</div>
         </div>
         <div class="scaling-controls">
           <div class="toggle-group" id="scaling-baseline-toggles" role="group" aria-label="Normalization baseline">
@@ -127,6 +127,10 @@
           <a class="legend-item" href="https://github.com/AL-255/ngspice-sf-mirror/commit/765aacb743a8d425c4b99a71340b7d706daa43b8" target="_blank" rel="noopener" title="View opt/zen4-transient commit 765aacb74">
             <span class="legend-marker"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="#d9423a" stroke="#fff" stroke-width="2"/></svg></span>
             <strong>opt/zen4-transient</strong> (<code>765aacb74</code> &middot; Full Parallel Loop)
+          </a>
+          <a class="legend-item" href="https://github.com/AL-255/ngspice-sf-mirror/commit/14872c0eb" target="_blank" rel="noopener" title="View Apple M6 opt/apple-silicon-transient commit 14872c0eb">
+            <span class="legend-marker"><svg width="14" height="14" viewBox="0 0 14 14"><rect x="3" y="3" width="8" height="8" transform="rotate(45 7 7)" fill="#0ea5e9" stroke="#fff" stroke-width="1.6"/></svg></span>
+            <strong>Apple M6 · opt/apple-silicon</strong> (<code>14872c0eb</code> &middot; 2S+4P+6E)
           </a>
         </div>
         <span class="hint">1 / (Normalized Run Time) &middot; Higher is Faster &middot; Hover points for detailed breakdown</span>
@@ -205,6 +209,6 @@
     </div>
   </footer>
 
-  <script src="multithread.js?v=3"></script>
+  <script src="multithread.js?v=4"></script>
 </body>
 </html>
