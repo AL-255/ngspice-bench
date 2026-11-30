@@ -1661,14 +1661,48 @@
       "tstep": "2n",
       "tstop": "136375n",
       "uic": true,
-      "note": "Complete 136.375 \u00b5s full-chip SoC boot benchmark on latest commit 765aacb74 (zen5-01 benchmark run in progress; historical commits not run).",
-      "pending_message": "Benchmarking complete 136.375 \u00b5s full-chip SoC boot (SPI 24B RV32EMC load \u2192 8 KB SRAM \u2192 PicoRV32 boot \u2192 ECG/SAR conversion \u2192 0x0B status readback) on latest commit 765aacb74 on zen5-01. Historical commits were not run on this full-boot workload.",
+      "note": "Full 136.375 \u00b5s (1,364 clocks @ 10 MHz) exceeds the 30-min (1,800 s) farm task cap even at 64 cores (765aacb74 @ 64c measured 3.23 Newton iters/s = 0.309 s/iter on 32.51M NNZ, reaching 0.659 ns in 28.1 min during full-chip UIC settling; estimated ~28\u201343 h steady-state at 64c). Detached >30-min run pending.",
+      "pending_message": "Full 136.375 \u00b5s SoC boot (1,364 system clocks + Mode-0 SPI + 1.25 MHz ECG/SAR) requires ~320K\u2013500K Newton iterations across 1,353,327 equations and 32.51M NNZ (~28\u201343 hours at 64 cores on EPYC 9B45 @ 3.23 iters/s, 0.309 s/iter; 28-min probe reached 0.659 ns @ 64c, 0.538 ns @ 32c, 0.411 ns @ 16c, 0.319 ns @ 8c). Completed full-boot points will appear here once detached >30-min runs finish.",
       "unavailable_builds": {
         "stock": "not run",
         "787bf6739": "not run",
         "ca8271f90": "not run"
       },
-      "builds": []
+      "builds": [],
+      "probe_28min_telemetry": {
+        "commit": "765aacb74",
+        "cap_wall_s": 1685.7,
+        "cores": {
+          "64": {
+            "sim_reached_ns": 0.6595,
+            "setup_wall_s": 25.16,
+            "newton_iters_per_s": 3.235,
+            "sec_per_iter": 0.3091,
+            "est_steady_hours": "27.5-43.0"
+          },
+          "32": {
+            "sim_reached_ns": 0.5385,
+            "setup_wall_s": 23.9,
+            "newton_iters_per_s": 1.755,
+            "sec_per_iter": 0.5698,
+            "est_steady_hours": "50.7-79.2"
+          },
+          "16": {
+            "sim_reached_ns": 0.4106,
+            "setup_wall_s": 24.08,
+            "newton_iters_per_s": 1.275,
+            "sec_per_iter": 0.7843,
+            "est_steady_hours": "69.7-108.9"
+          },
+          "8": {
+            "sim_reached_ns": 0.3195,
+            "setup_wall_s": 25.24,
+            "newton_iters_per_s": 0.74,
+            "sec_per_iter": 1.35,
+            "est_steady_hours": "120-188"
+          }
+        }
+      }
     }
   ]
 }
