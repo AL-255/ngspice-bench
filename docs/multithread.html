@@ -103,6 +103,7 @@
           <select id="scaling-workload-select" class="scaling-workload-select" aria-label="Select TinyCoral SoC scaling workload">
             <option value="soc_tinycoral_io_sram_ecg">soc_tinycoral_io_sram_ecg (735K MOS &middot; 1.10M eqns)</option>
             <option value="soc_tinycoral_ecg_1p18m_probe">soc_tinycoral_ecg_1p18m_probe (1.18M MOS &middot; 1.35M eqns &middot; Short Probe)</option>
+            <option value="soc_tinycoral_ecg_1p18m_probe_50ns">soc_tinycoral_ecg_1p18m_probe_50ns (1.18M MOS &middot; 1.35M eqns &middot; Full 50 ns POR + Clock)</option>
             <option value="soc_tinycoral_ecg_1p18m_boot_136us">soc_tinycoral_ecg_1p18m_boot_136us (1.18M MOS &middot; 1.35M eqns &middot; 136.4 &micro;s Full Boot)</option>
           </select>
           <div class="toggle-group" id="scaling-baseline-toggles" role="group" aria-label="Normalization baseline">
@@ -135,8 +136,12 @@
             <strong>opt/zen4-transient</strong> (<code>765aacb74</code> &middot; Full Parallel Loop)
           </a>
           <a class="legend-item" href="https://github.com/AL-255/ngspice-sf-mirror/commit/759fafb64cf9bca3bef16efe5d13564b1e7dbead" target="_blank" rel="noopener" title="View opt/zen4-transient commit 759fafb64">
-            <span class="legend-marker"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.2" fill="#10b981" stroke="#fff" stroke-width="2"/></svg></span>
+            <span class="legend-marker"><svg width="14" height="14" viewBox="0 0 14 14"><rect x="2.5" y="2.5" width="9" height="9" rx="1.5" fill="#0d9488" stroke="var(--surface)" stroke-width="1.6"/></svg></span>
             <strong>opt/zen4-transient</strong> (<code>759fafb64</code> &middot; Inc-KLU + VLSI Chord)
+          </a>
+          <a class="legend-item" href="https://github.com/AL-255/ngspice-sf-mirror/commit/d2d76d1ccdb4b8cc2efb028c51c837b16812e11f" target="_blank" rel="noopener" title="View opt/zen4-transient commit d2d76d1cc">
+            <span class="legend-marker"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5.2" fill="#10b981" stroke="#fff" stroke-width="2"/></svg></span>
+            <strong>opt/zen4-transient</strong> (<code>d2d76d1cc</code> &middot; Schur Delta-KLU + CTS Chord)
           </a>
           <a class="legend-item" href="https://github.com/AL-255/ngspice-sf-mirror/commit/56614c131" target="_blank" rel="noopener" title="View Apple M6 opt/apple-silicon-transient commit 56614c131">
             <span class="legend-marker"><svg width="14" height="14" viewBox="0 0 14 14"><rect x="3" y="3" width="8" height="8" transform="rotate(45 7 7)" fill="#0ea5e9" stroke="#fff" stroke-width="1.6"/></svg></span>
@@ -219,6 +224,6 @@
     </div>
   </footer>
 
-  <script src="multithread.js?v=8"></script>
+  <script src="multithread.js?v=9"></script>
 </body>
 </html>
