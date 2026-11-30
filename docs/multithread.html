@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Multi-Thread Leaderboard — ngspice-bench OpenMP Scaling</title>
   <meta name="theme-color" content="#d9423a" />
-  <link rel="stylesheet" href="style.css?v=16" />
+  <link rel="stylesheet" href="style.css?v=17" />
   <script>try{var t=localStorage.getItem('ngspice-bench-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
 <body>
@@ -121,8 +121,12 @@
             <strong>opt/zen4-transient</strong> (<code>787bf6739</code>)
           </a>
           <a class="legend-item" href="https://github.com/AL-255/ngspice-sf-mirror/commit/ca8271f901ad6c0682e4085ec61ca2bb3b037b89" target="_blank" rel="noopener" title="View opt/zen4-transient commit ca8271f90">
-            <span class="legend-marker"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="#d9423a" stroke="#fff" stroke-width="2"/></svg></span>
+            <span class="legend-marker"><svg width="14" height="14" viewBox="0 0 14 14"><rect x="2.5" y="2.5" width="9" height="9" rx="1.5" fill="#8b5cf6" stroke="var(--surface)" stroke-width="1.6"/></svg></span>
             <strong>opt/zen4-transient</strong> (<code>ca8271f90</code> &middot; Parallel KLU)
+          </a>
+          <a class="legend-item" href="https://github.com/AL-255/ngspice-sf-mirror/commit/765aacb743a8d425c4b99a71340b7d706daa43b8" target="_blank" rel="noopener" title="View opt/zen4-transient commit 765aacb74">
+            <span class="legend-marker"><svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="5" fill="#d9423a" stroke="#fff" stroke-width="2"/></svg></span>
+            <strong>opt/zen4-transient</strong> (<code>765aacb74</code> &middot; Full Parallel Loop)
           </a>
         </div>
         <span class="hint">1 / (Normalized Run Time) &middot; Higher is Faster &middot; Hover points for detailed breakdown</span>
@@ -177,16 +181,16 @@
           </p>
         </div>
         <div>
-          <h3>L3 Cache / CCD Locality &amp; Parallel KLU</h3>
+          <h3>L3 Cache / CCD Locality &amp; Full-Loop Parallelization</h3>
           <p>
-            In stock ngspice and early builds, device evaluation (<code>BSIM4</code>, <code>CAP</code>, <code>RES</code>) parallelized inside a shared L3 domain (e.g., 1 Zen 5 CCD = 8 cores / 32 MiB L3), but sparse LU factorization (<code>klu_refactor</code>) remained strictly serial, causing multi-core scaling to plateau beyond 8 cores.
-            In <code>ca8271f90</code>, a 3-tier parallel <code>KLU_refactor</code> with task-level tree parallelism, fine-grained diagonal block pipelining, and conflict-free CSR gather allows factorization and device loading to scale across multiple Zen 5 CCDs and NUMA nodes, achieving 16.4&times; throughput at 48 cores.
+            In stock ngspice and early builds, device evaluation (<code>BSIM4</code>, <code>CAP</code>, <code>RES</code>) parallelized inside a shared L3 domain (e.g., 1 Zen 5 CCD = 8 cores / 32 MiB L3), while sparse LU factorization, triangular solve, convergence/truncation checks, and netlist setup remained serial.
+            <code>ca8271f90</code> introduced 3-tier parallel <code>KLU_refactor</code> and conflict-free CSR device gather, and <code>765aacb74</code> completes full-loop OpenMP parallelization across BTF/CSR <code>KLU_solve</code>, symbolic/initial factorization, convergence &amp; LTE timestep control, and leaf subcircuit expansion.
           </p>
         </div>
         <div>
           <h3>Multirate vs. OpenMP Interaction</h3>
           <p>
-            On Stage 12 <code>opt/zen4-transient</code>, active-submatrix multirate (<code>COMPFAST</code>, auto-gated at <code>N &ge; 2,500</code>) is single-thread only.
+            On Stage 12 <code>opt/zen4-transient</code>, active-submatrix multirate (<code>COMPFAST</code>, auto-gated at <code>2,500 &le; N &le; 100,000</code>) is single-thread only.
             On heavily latent circuits such as <code>ti12_full_300ns</code>, 1-thread multirate can outperform multi-threaded full-matrix KLU — visible directly in the <strong>vs Same-CPU 1t</strong> column.
           </p>
         </div>
@@ -201,6 +205,6 @@
     </div>
   </footer>
 
-  <script src="multithread.js?v=2"></script>
+  <script src="multithread.js?v=3"></script>
 </body>
 </html>
