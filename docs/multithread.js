@@ -39,6 +39,18 @@
     return "scale-flat";
   }
 
+  function isSpectreEntry(e) {
+    return Boolean(
+      e && (e.solver === "spectre-x" || e.solver === "spectrex" || (e.build && e.build.simulator === "spectre"))
+    );
+  }
+
+  function formatSolverLabel(solver) {
+    if (solver === "spectre-x" || solver === "spectrex") return "Spectre X";
+    if (solver === "sparse") return "Sparse";
+    return String(solver || "").toUpperCase();
+  }
+
   function renderCommitBadge(e, showBranch) {
     const shortCommit = e.short_commit || "N/A";
     if (e.commit_url) {
@@ -50,11 +62,18 @@
       const branchHtml = showBranch && e.git_branch ? ` <span class="commit-branch">${esc(e.git_branch)}</span>` : "";
       return `<code class="commit-code" title="${esc(`Commit ${e.commit}`)}">${esc(shortCommit)}</code>${branchHtml}`;
     }
+    if (isSpectreEntry(e)) {
+      const verLabel = shortCommit !== "N/A" ? shortCommit : "25.1.0";
+      const tip = (e.build && e.build.ngspice_version) || "Commercial release: Cadence Spectre X 25.1";
+      return `<code class="commit-code commit-nongit" title="${esc(tip)}">${esc(verLabel)}</code>`;
+    }
     return `<code class="commit-code commit-nongit">N/A</code>`;
   }
 
   function shortCpuName(cpu) {
     return String(cpu || "Unknown CPU")
+      .replace(/^Intel\(R\)\s+Xeon\(R\)\s+CPU\s+/i, "Xeon ")
+      .replace(/\s+@\s+[0-9.]+GHz$/i, "")
       .replace(/\s+with\s+Radeon\s+Graphics$/i, "")
       .replace(/\s+Processor$/i, "")
       .replace(/\s+\d+-Core$/i, "")
@@ -62,6 +81,9 @@
   }
 
   function enabledOptFlagsLabel(build) {
+    if (build && build.simulator === "spectre") {
+      return build.preset_label || "Spectre X +preset=mx";
+    }
     const ff = (build && build.feature_flags) || {};
     const flags = [];
     if (ff.NGSPICE_OPT_GENERAL === 1) flags.push("OPT_GENERAL");
@@ -101,7 +123,7 @@
     } else if (d.sdm_bits_count > 0) {
       accText = d.sdm_bits_match
         ? `${d.sdm_bits_count}/${d.sdm_bits_count} PDM bits`
-        : `${d.sdm_bits_count} cyc MISMATCH`;
+        : (d.sdm_dac_corr != null ? `DAC r=${Number(d.sdm_dac_corr).toFixed(4)} (${d.sdm_bits_count} cyc)` : `${d.sdm_bits_count} cyc MISMATCH`);
     } else if (d.opa_tasks_count > 0) {
       accText = `${d.opa_tasks_count.toLocaleString()} tasks · rms ${fmtSci(d.rel_rms)}`;
     } else if (d.riscv_cycles_count > 0) {
@@ -142,7 +164,7 @@
       .sort((a, b) => a.hero_wall_s - b.hero_wall_s)[0];
     if (bestHero) {
       $("kpi-hero-val").textContent = `${fmtSec(bestHero.hero_wall_s)} (${fmtSpeedup(bestHero.hero_speedup)})`;
-      $("kpi-hero-sub").textContent = `${shortCpuName(bestHero.host.cpu_model)} [${bestHero.num_threads}t] · ${bestHero.build.name} (${bestHero.solver.toUpperCase()})`;
+      $("kpi-hero-sub").textContent = `${shortCpuName(bestHero.host.cpu_model)} [${bestHero.num_threads}t] · ${bestHero.build.name} (${formatSolverLabel(bestHero.solver)})`;
     }
 
     const bestTran = passEntries
@@ -211,9 +233,12 @@
     chart.innerHTML = visible
       .map(({ e, m }) => {
         const pct = Math.max(2, ((m.wall || 0) / maxWall) * 100);
-        const cls = e.solver === "sparse" ? "sparse" : "klu-std";
+        const isSpectre = isSpectreEntry(e);
+        const cls = isSpectre ? "spectre-x" : (e.solver === "sparse" ? "sparse" : "klu-std");
         const cpuTier = `${shortCpuName(e.host.cpu_model)} · ${e.num_threads}t`;
-        const line2 = `${enabledOptFlagsLabel(e.build)} · ${e.solver.toUpperCase()}`;
+        const line2 = isSpectre
+          ? (e.build.name || "Cadence Spectre X 25.1 (+preset=mx)")
+          : `${enabledOptFlagsLabel(e.build)} · ${formatSolverLabel(e.solver)}`;
         const scaleHtml =
           m.scaling != null
             ? ` <span class="${scaleClass(m.scaling)}">[${fmtSpeedup(m.scaling)} vs 1t]</span>`
@@ -234,11 +259,14 @@
   }
 
   function renderDetailRow(e) {
+    const isSpectre = isSpectreEntry(e);
     const ff = (e.build && e.build.feature_flags) || {};
     const optGen = ff.NGSPICE_OPT_GENERAL == null ? "n/a" : String(ff.NGSPICE_OPT_GENERAL);
     const optZen4 = ff.NGSPICE_OPT_ZEN4 == null ? "n/a" : String(ff.NGSPICE_OPT_ZEN4);
     const optApple = ff.NGSPICE_OPT_APPLE == null ? null : String(ff.NGSPICE_OPT_APPLE);
-    const ffStr = `NGSPICE_OPT_GENERAL=${optGen}, NGSPICE_OPT_ZEN4=${optZen4}` + (optApple != null ? `, NGSPICE_OPT_APPLE=${optApple}` : "");
+    const ffStr = isSpectre
+      ? Object.entries(ff).map(([k, v]) => `${k}=${v}`).join(", ") || "SPECTRE_X_PRESET=mx"
+      : `NGSPICE_OPT_GENERAL=${optGen}, NGSPICE_OPT_ZEN4=${optZen4}` + (optApple != null ? `, NGSPICE_OPT_APPLE=${optApple}` : "");
     const isa = (e.host.isa_features || []).join(", ") || "—";
     const deckOrder = [DATA.hero_deck, ...DATA.probe_decks, ...(DATA.scaling_decks || [])];
     const deckRows = deckOrder
@@ -251,7 +279,9 @@
         } else if (d.pll_code != null) {
           acc = `AFC code ${d.pll_code} · ${d.pll_fout_mhz != null ? d.pll_fout_mhz.toFixed(2) + " MHz" : "—"}`;
         } else if (d.sdm_bits_count > 0) {
-          acc = `${d.sdm_bits_count}/${d.sdm_bits_count} PDM bits (Δt ${d.sdm_pdm_max_dt_ps != null ? d.sdm_pdm_max_dt_ps.toFixed(1) + " ps" : "—"})`;
+          acc = d.sdm_bits_match
+            ? `${d.sdm_bits_count}/${d.sdm_bits_count} PDM bits (Δt ${d.sdm_pdm_max_dt_ps != null ? d.sdm_pdm_max_dt_ps.toFixed(1) + " ps" : "—"})`
+            : `DAC r=${d.sdm_dac_corr != null ? Number(d.sdm_dac_corr).toFixed(5) : "—"} (${d.sdm_bits_count} cyc)`;
         } else if (d.riscv_cycles_count > 0) {
           acc = `${d.riscv_cycles_count}/${d.riscv_cycles_count} cyc (bit-exact) · rms ${fmtSci(d.rel_rms)}`;
         } else if (d.opa_tasks_count > 0) {
@@ -285,16 +315,17 @@
         <td colspan="9">
           <div class="detail-grid">
             <div class="detail-box">
-              <h4>Build &amp; Compile Flags</h4>
+              <h4>${isSpectre ? "Simulator &amp; Invocation Flags" : "Build &amp; Compile Flags"}</h4>
               <div class="kv-list">
                 <div class="kv-k">Build Name</div><div class="kv-v">${esc(e.build.name)}</div>
-                <div class="kv-k">Commit</div><div class="kv-v">${renderCommitBadge(e, true)}</div>
-                <div class="kv-k">Repo / Ref</div><div class="kv-v">${repoHtml}${refHtml}</div>
-                <div class="kv-k">Compiler</div><div class="kv-v">${esc(e.build.compiler || "—")}</div>
+                ${isSpectre && e.build.ngspice_version ? `<div class="kv-k">Simulator Version</div><div class="kv-v">${esc(e.build.ngspice_version)}</div>` : ""}
+                <div class="kv-k">${isSpectre ? "Release" : "Commit"}</div><div class="kv-v">${renderCommitBadge(e, true)}</div>
+                <div class="kv-k">${isSpectre ? "Vendor / Ref" : "Repo / Ref"}</div><div class="kv-v">${repoHtml}${refHtml}</div>
+                ${isSpectre ? "" : `<div class="kv-k">Compiler</div><div class="kv-v">${esc(e.build.compiler || "—")}</div>`}
                 <div class="kv-k">Feature Flags</div><div class="kv-v">${esc(ffStr)}</div>
-                <div class="kv-k">./configure</div><div class="kv-v">${esc(e.build.configure_flags || "—")}</div>
-                <div class="kv-k">CFLAGS</div><div class="kv-v">${esc(e.build.cflags || "—")}</div>
-                <div class="kv-k">LDFLAGS</div><div class="kv-v">${esc(e.build.ldflags || "—")}</div>
+                <div class="kv-k">${isSpectre ? "CLI Invocation" : "./configure"}</div><div class="kv-v">${esc(e.build.configure_flags || "—")}</div>
+                ${isSpectre ? "" : `<div class="kv-k">CFLAGS</div><div class="kv-v">${esc(e.build.cflags || "—")}</div>`}
+                ${isSpectre ? "" : `<div class="kv-k">LDFLAGS</div><div class="kv-v">${esc(e.build.ldflags || "—")}</div>`}
                 ${e.build.notes ? `<div class="kv-k">Notes</div><div class="kv-v">${esc(e.build.notes)}</div>` : ""}
               </div>
             </div>
@@ -303,7 +334,7 @@
               <div class="kv-list">
                 <div class="kv-k">CPU Model</div><div class="kv-v">${esc(e.host.cpu_model)}</div>
                 ${e.host.platform ? `<div class="kv-k">Platform</div><div class="kv-v">${esc(e.host.platform)}</div>` : ""}
-                <div class="kv-k">Threads</div><div class="kv-v">${e.num_threads} OpenMP threads (<code>OMP_PROC_BIND=close</code>, <code>OMP_PLACES=cores</code>)</div>
+                <div class="kv-k">Threads</div><div class="kv-v">${isSpectre ? `${e.num_threads} Spectre X threads (<code>+mt=${e.num_threads}</code>, physical-core-first <code>taskset</code>)` : `${e.num_threads} OpenMP threads (<code>OMP_PROC_BIND=close</code>, <code>OMP_PLACES=cores</code>)`}</div>
                 ${e.core_class.pin_cpus ? `<div class="kv-k">Pinned CPUs</div><div class="kv-v"><code>${esc(e.core_class.pin_cpus)}</code></div>` : ""}
                 <div class="kv-k">Caches</div><div class="kv-v">L1d ${esc(e.core_class.l1d_cache || e.host.l1d_cache || "—")} / L2 ${esc(e.core_class.l2_cache || e.host.l2_cache || "—")} / L3 ${esc(e.host.l3_cache || "—")}</div>
                 <div class="kv-k">ISA Features</div><div class="kv-v">${esc(isa)}</div>
@@ -362,6 +393,9 @@
             e.commit || "",
             e.short_commit || "",
             e.solver,
+            formatSolverLabel(e.solver),
+            e.build.configure_flags || "",
+            e.build.ngspice_version || "", 
           ]
             .join(" ")
             .toLowerCase();
@@ -395,8 +429,10 @@
         const isOpen = expanded.has(e.entry_id);
         const rank = idx + 1;
         const rankCls = rank <= 3 ? `rank-${rank}` : "";
+        const isSpectre = isSpectreEntry(e);
         const ff = (e.build && e.build.feature_flags) || {};
         const pills = [];
+        if (isSpectre) pills.push(`<span class="pill pill-spectre">${esc(e.build.preset_label || "Spectre X +preset=mx")}</span>`);
         if (ff.NGSPICE_OPT_GENERAL === 1) pills.push(`<span class="pill pill-opt">OPT_GENERAL</span>`);
         if (ff.NGSPICE_OPT_ZEN4 === 1) pills.push(`<span class="pill pill-opt">OPT_ZEN4</span>`);
         if (ff.NGSPICE_OPT_APPLE === 1) pills.push(`<span class="pill pill-opt">OPT_APPLE</span>`);
@@ -421,7 +457,7 @@
               <div class="subline">${pills.join("")}${esc(e.build.compiler || "")}</div>
             </td>
             <td class="col-commit">${renderCommitBadge(e, false)}</td>
-            <td><span class="pill pill-solver">${esc(e.solver)}</span></td>
+            <td><span class="pill pill-solver ${isSpectre ? "pill-solver-spectre" : ""}">${esc(isSpectre ? "Spectre X" : e.solver)}</span></td>
             <td class="num"><strong>${fmtSec(m.wall)}</strong></td>
             <td class="num speedup-val">${fmtSpeedup(m.speedup)}</td>
             <td class="num ${scaleClass(m.scaling)}">${fmtSpeedup(m.scaling)}</td>
@@ -571,6 +607,19 @@
       markerType: "diamond",
       markerRadius: 5.8,
     },
+    {
+      id: "spectre_x_25_1",
+      shortLabel: "Xeon E5-1650 v4 · Spectre X 25.1",
+      legendCode: "+preset=mx",
+      badgeSub: " · 6c/12t",
+      name: "Xeon E5-1650 v4 · Spectre X 25.1 (+preset=mx)",
+      commit: "Spectre X 25.1",
+      commitUrl: null,
+      color: "#db2777",
+      strokeWidth: 3.3,
+      markerType: "triangle",
+      markerRadius: 5.8,
+    },
   ];
 
   function getScalingWorkloads() {
@@ -599,6 +648,9 @@
   }
 
   function renderLegendMarkerSvg(def) {
+    if (def.markerType === "triangle") {
+      return `<svg width="14" height="14" viewBox="0 0 14 14"><polygon points="7,1.8 12.4,11.6 1.6,11.6" fill="${def.color}" stroke="#fff" stroke-width="1.5"/></svg>`;
+    }
     if (def.markerType === "diamond") {
       const strokeCol = def.id.startsWith("m6_") ? "#fff" : "var(--surface)";
       return `<svg width="14" height="14" viewBox="0 0 14 14"><rect x="3" y="3" width="8" height="8" transform="rotate(45 7 7)" fill="${def.color}" stroke="${strokeCol}" stroke-width="1.6"/></svg>`;
@@ -620,6 +672,13 @@
       const hasRuns = Boolean(bData && Array.isArray(bData.runs) && bData.runs.length > 0);
       const codeStr = def.legendCode || def.commit;
       if (hasRuns) {
+        if (!def.commitUrl) {
+          return `
+            <span class="legend-item legend-static" title="${esc(`${def.name} (${codeStr})`)}">
+              <span class="legend-marker">${renderLegendMarkerSvg(def)}</span>
+              <strong>${esc(def.shortLabel)}</strong> (<code>${esc(codeStr)}</code>${esc(def.badgeSub)})
+            </span>`;
+        }
         return `
           <a class="legend-item" href="${esc(def.commitUrl)}" target="_blank" rel="noopener" title="${esc(`View ${def.shortLabel} commit ${codeStr}`)}">
             <span class="legend-marker">${renderLegendMarkerSvg(def)}</span>
@@ -885,8 +944,16 @@
     });
 
     // Axis titles
+    const hasZen5Series = processedSeries.some(
+      (s) => !s.id.startsWith("m6_") && s.id !== "spectre_x_25_1" && s.points.length > 0
+    );
     const hasAppleM6 = processedSeries.some((s) => s.id.startsWith("m6_") && s.points.length > 0);
-    const xAxisHostLabel = hasAppleM6 ? "EPYC 9B45 Zen 5 & Apple M6" : "AMD EPYC 9B45 Zen 5";
+    const hasSpectreXeon = processedSeries.some((s) => s.id === "spectre_x_25_1" && s.points.length > 0);
+    const hostParts = [];
+    if (hasZen5Series) hostParts.push("EPYC 9B45 Zen 5");
+    if (hasAppleM6) hostParts.push("Apple M6");
+    if (hasSpectreXeon) hostParts.push("Xeon E5-1650 v4");
+    const xAxisHostLabel = hostParts.join(" · ") || "AMD EPYC 9B45 Zen 5";
     const yAxisLabel =
       scalingBaseline === "stock"
         ? `1 / (Normalized Run Time vs ${refLabel}) — Higher is Faster`
@@ -919,20 +986,22 @@
         svgHtml += `<circle cx="${ox.toFixed(2)}" cy="${oy.toFixed(2)}" r="${(s.markerRadius + 4.5).toFixed(1)}" fill="${s.color}" opacity="0.18" />`;
       }
 
-      // Collect end-of-line label (separate right-edge vs narrower core-count hosts like Apple M6 12c)
+      // Collect end-of-line label (separate right-edge vs narrower core-count hosts like Apple M6 12c & Spectre X 12t)
       const lastPt = sorted[sorted.length - 1];
-      if (s.id.startsWith("m6_") || (lastPt.cores < 32 && sorted.length >= 2)) {
+      if (s.id.startsWith("m6_") || s.id === "spectre_x_25_1" || (lastPt.cores < 32 && sorted.length >= 2)) {
         let peakPt = sorted[0];
         sorted.forEach((p) => {
           if (p.yNorm > peakPt.yNorm) peakPt = p;
         });
         const px = getX(peakPt.cores);
         const py = Math.max(margin.top + 14, getY(peakPt.yNorm) - 12);
+        const unitSuffix = s.id === "spectre_x_25_1" ? "t" : "c";
         peakLabels.push({
           px,
           py,
           val: peakPt.yNorm,
           cores: peakPt.cores,
+          unitSuffix,
           commit: s.commit,
           color: s.color,
         });
@@ -953,7 +1022,11 @@
       sorted.forEach((p) => {
         const x = getX(p.cores);
         const y = getY(p.yNorm);
-        if (s.markerType === "diamond") {
+        if (s.markerType === "triangle") {
+          const r = s.markerRadius;
+          const pts = `${x.toFixed(2)},${(y - r * 1.12).toFixed(2)} ${(x + r * 1.02).toFixed(2)},${(y + r * 0.82).toFixed(2)} ${(x - r * 1.02).toFixed(2)},${(y + r * 0.82).toFixed(2)}`;
+          svgHtml += `<polygon points="${pts}" fill="${s.color}" stroke="#fff" stroke-width="1.8" />`;
+        } else if (s.markerType === "diamond") {
           svgHtml += `<rect x="${(x - s.markerRadius).toFixed(2)}" y="${(y - s.markerRadius).toFixed(2)}" width="${(s.markerRadius * 2).toFixed(2)}" height="${(s.markerRadius * 2).toFixed(2)}" transform="rotate(45 ${x.toFixed(2)} ${y.toFixed(2)})" fill="${s.color}" stroke="var(--surface)" stroke-width="1.8" />`;
         } else if (s.markerType === "square") {
           svgHtml += `<rect x="${(x - s.markerRadius).toFixed(2)}" y="${(y - s.markerRadius).toFixed(2)}" width="${(s.markerRadius * 2).toFixed(2)}" height="${(s.markerRadius * 2).toFixed(2)}" rx="1.5" fill="${s.color}" stroke="var(--surface)" stroke-width="1.8" />`;
@@ -963,7 +1036,7 @@
       });
     });
 
-    // Separate nearby narrow-host peak labels (e.g., multiple Apple M6 builds) vertically
+    // Separate nearby narrow-host peak labels (e.g., Apple M6 & Spectre X 12t) vertically
     peakLabels.sort((a, b) => a.py - b.py);
     for (let i = peakLabels.length - 2; i >= 0; i--) {
       const upper = peakLabels[i];
@@ -973,7 +1046,7 @@
       }
     }
     peakLabels.forEach((lbl) => {
-      svgHtml += `<text x="${lbl.px.toFixed(1)}" y="${lbl.py.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)} @ ${lbl.cores}c)</tspan></text>`;
+      svgHtml += `<text x="${lbl.px.toFixed(1)}" y="${lbl.py.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)} @ ${lbl.cores}${esc(lbl.unitSuffix || "c")})</tspan></text>`;
     });
 
     // Sort end-of-line labels top-to-bottom and enforce >= 16px vertical separation
@@ -1035,16 +1108,22 @@
     function showTooltip(cores, colElem) {
       if (!tooltip) return;
       const hasZen5AtCore = processedSeries.some(
-        (s) => !s.id.startsWith("m6_") && s.points.some((p) => p.cores === cores)
+        (s) => !s.id.startsWith("m6_") && s.id !== "spectre_x_25_1" && s.points.some((p) => p.cores === cores)
+      );
+      const onlySpectreAtCore = !hasZen5AtCore && !processedSeries.some(
+        (s) => s.id.startsWith("m6_") && s.points.some((p) => p.cores === cores)
       );
       const ccdInfo = !hasZen5AtCore
-        ? `${cores} Physical Cores`
+        ? (onlySpectreAtCore && cores > 6 ? `6 Physical + ${cores - 6} SMT` : `${cores} Core${cores === 1 ? "" : "s"}`)
         : cores === 8
           ? "1 CCD · 32 MiB L3"
           : cores < 8
             ? `${cores} Core${cores === 1 ? "" : "s"}`
             : `${Math.ceil(cores / 8)} CCDs`;
-      let content = `<div class="tooltip-title"><span>${cores} Physical Core${cores === 1 ? "" : "s"}</span><span style="font-weight:400;color:var(--muted);">${ccdInfo}</span></div>`;
+      const titleLeft = onlySpectreAtCore && cores > 6
+        ? `${cores} Threads`
+        : `${cores} Core${cores === 1 ? "" : "s"} / Thread${cores === 1 ? "" : "s"}`;
+      let content = `<div class="tooltip-title"><span>${titleLeft}</span><span style="font-weight:400;color:var(--muted);">${ccdInfo}</span></div>`;
 
       processedSeries.forEach((s) => {
         const pt = s.points.find((p) => p.cores === cores);
@@ -1119,7 +1198,7 @@
 
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json?v=12", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=13", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
 
@@ -1185,7 +1264,7 @@
     initThemeToggle();
     initScalingChart();
     try {
-      const resp = await fetch("data/leaderboard_mt.json?v=4", { cache: "no-cache" });
+      const resp = await fetch("data/leaderboard_mt.json?v=5", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       DATA = await resp.json();
       populateThreadFilter();

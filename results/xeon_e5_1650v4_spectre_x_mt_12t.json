@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "submission_id": "xeon_e5_1650v4_spectre_x_mt_12t",
+  "timestamp_utc": "2026-11-30T22:34:33Z",
+  "mode": "multi_thread",
+  "num_threads": 12,
+  "all_ok": true,
+  "host": {
+    "os": "Linux 4.18 x86_64",
+    "arch": "x86_64",
+    "platform": "Workstation (1x Intel Xeon E5-1650 v4, 6c/12t)",
+    "machine_model": "Intel Xeon E5-1650 v4 Workstation",
+    "cpu_model": "Intel(R) Xeon(R) CPU E5-1650 v4 @ 3.60GHz",
+    "logical_cpus": 12,
+    "physical_cores": 6,
+    "l1d_cache": "32K",
+    "l2_cache": "256K",
+    "l3_cache": "15360K",
+    "ram_gb": 125.3,
+    "memory": "125 GiB DDR4 ECC",
+    "storage": "Local SSD / NVMe scratch (/tmp)",
+    "isa_features": [
+      "avx2",
+      "fma",
+      "sse4_2"
+    ],
+    "is_hybrid": false,
+    "detected_core_classes": [
+      "Homogeneous"
+    ]
+  },
+  "core_class": {
+    "class_id": "homogeneous",
+    "label": "Homogeneous",
+    "hybrid": false,
+    "pin_cpu": null,
+    "pin_cpus": "0,1,2,3,4,5,6,7,8,9,10,11",
+    "max_freq_mhz": 4000.0,
+    "l1d_cache": "32K",
+    "l2_cache": "256K",
+    "capacity": null,
+    "arm_part": null
+  },
+  "build": {
+    "name": "Cadence Spectre X 25.1 (+preset=mx)",
+    "simulator": "spectre",
+    "preset_label": "Spectre X +preset=mx",
+    "ngspice_version": "Cadence Spectre 25.1.0.274.isr6 64bit",
+    "repo": "Commercial (Cadence Design Systems)",
+    "git_ref": "spectre/25.1.0.274.isr6 (+preset=mx)",
+    "compiler": "Cadence Spectre X 25.1 (64-bit Linux)",
+    "configure_flags": "spectre -64 +preset=mx -preset_override=reltol,vabstol,iabstol +mt=12 -format nutbin",
+    "cflags": "Commercial binary",
+    "ldflags": "Commercial binary",
+    "feature_flags": {
+      "SPECTRE_X_PRESET": "mx",
+      "MT": 12,
+      "PDK": "GF180MCU D (Open-Source BSIM4)"
+    },
+    "pdk_mode": "standard",
+    "pdk_precompile_s": null,
+    "notes": "Cadence Spectre X 25.1.0.274.isr6 (spectre -64 +preset=mx -preset_override=reltol,vabstol,iabstol +mt=12 -format nutbin) on Open-Source GF180MCU D PDK pinned physical-cores-first (6c + 6 SMT (12t), CPUs [0,1,2,3,4,5,6,7,8,9,10,11]) on Intel Xeon E5-1650 v4 @ 3.60 GHz (6c/12t, 15 MiB L3). 51,670-equation post-APR PicoRV32 RISC-V multi-thread scaling point (3/3 cycle-exact)."
+  },
+  "runs": [
+    {
+      "deck": "riscv_picorv32_120ns",
+      "solver": "spectre-x",
+      "num_threads": 12,
+      "rc": 0,
+      "wall_s": 66.8561,
+      "rusage": {
+        "total_elapsed_s": 66.8561,
+        "setup_s": 11.7184,
+        "tran_analysis_s": 54.7697,
+        "intrinsic_tran_s": 54.7184,
+        "dc_ic_s": 0.0,
+        "licensing_s": 0.381,
+        "tot_iter": 1566,
+        "accepted_pts": 1566,
+        "rejected_pts": 0,
+        "eqns": 51649,
+        "peak_mem_mb": 1228.8
+      },
+      "accuracy": {
+        "pass": true,
+        "exact_grid": false,
+        "npts_ref": 806,
+        "npts_cand": 1567,
+        "t_end_rel_diff": 2.2058149668080735e-16,
+        "worst_rel_rms": 0.005565015621191823,
+        "worst_vec": "v(mem_instr)",
+        "sar_codes_ref": [],
+        "sar_codes_cand": [],
+        "sar_codes_match": true,
+        "eoc_max_dt_ps": 0.0,
+        "sdm_bits_count": 0,
+        "sdm_bits_match": true,
+        "sdm_pdm_max_dt_ps": 0.0,
+        "sdm_dac_corr": null,
+        "pll_code_ref": null,
+        "pll_code_cand": null,
+        "pll_code_match": true,
+        "pll_fout_mhz": null,
+        "pll_vc_final_v": null,
+        "pll_vc_err_mv": null,
+        "riscv_cycles_count": 3,
+        "riscv_cycles_match": true
+      }
+    }
+  ]
+}
