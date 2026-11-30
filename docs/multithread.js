@@ -540,10 +540,10 @@
       name: "opt/zen4-transient (d2d76d1cc · Schur Delta-KLU + CTS Chord)",
       commit: "d2d76d1cc",
       commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/d2d76d1ccdb4b8cc2efb028c51c837b16812e11f",
-      color: "#10b981",
-      strokeWidth: 3.8,
-      markerType: "circle",
-      markerRadius: 6.2,
+      color: "#0d9488",
+      strokeWidth: 2.9,
+      markerType: "square",
+      markerRadius: 4.7,
     },
     {
       id: "m6_56614c131",
@@ -1085,7 +1085,7 @@
 
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json?v=9", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=10", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
 
