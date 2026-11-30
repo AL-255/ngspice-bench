@@ -600,7 +600,7 @@
 
   function renderLegendMarkerSvg(def) {
     if (def.markerType === "diamond") {
-      const strokeCol = def.id === "m6_56614c131" ? "#fff" : "var(--surface)";
+      const strokeCol = def.id.startsWith("m6_") ? "#fff" : "var(--surface)";
       return `<svg width="14" height="14" viewBox="0 0 14 14"><rect x="3" y="3" width="8" height="8" transform="rotate(45 7 7)" fill="${def.color}" stroke="${strokeCol}" stroke-width="1.6"/></svg>`;
     }
     if (def.markerType === "square") {
@@ -885,7 +885,7 @@
     });
 
     // Axis titles
-    const hasAppleM6 = processedSeries.some((s) => s.id === "m6_56614c131" && s.points.length > 0);
+    const hasAppleM6 = processedSeries.some((s) => s.id.startsWith("m6_") && s.points.length > 0);
     const xAxisHostLabel = hasAppleM6 ? "EPYC 9B45 Zen 5 & Apple M6" : "AMD EPYC 9B45 Zen 5";
     const yAxisLabel =
       scalingBaseline === "stock"
@@ -899,6 +899,7 @@
 
     // Render curves and markers
     const endLabels = [];
+    const peakLabels = [];
     processedSeries.forEach((s) => {
       if (!s.points.length) return;
       const sorted = [...s.points].sort((a, b) => a.cores - b.cores);
@@ -920,14 +921,21 @@
 
       // Collect end-of-line label (separate right-edge vs narrower core-count hosts like Apple M6 12c)
       const lastPt = sorted[sorted.length - 1];
-      if (s.id === "m6_56614c131" || (lastPt.cores < 32 && sorted.length >= 2)) {
+      if (s.id.startsWith("m6_") || (lastPt.cores < 32 && sorted.length >= 2)) {
         let peakPt = sorted[0];
         sorted.forEach((p) => {
           if (p.yNorm > peakPt.yNorm) peakPt = p;
         });
         const px = getX(peakPt.cores);
         const py = Math.max(margin.top + 14, getY(peakPt.yNorm) - 12);
-        svgHtml += `<text x="${px.toFixed(1)}" y="${py.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${s.color}">${peakPt.yNorm.toFixed(2)}× <tspan font-weight="400" fill="var(--muted)">(${esc(s.commit)} @ ${peakPt.cores}c)</tspan></text>`;
+        peakLabels.push({
+          px,
+          py,
+          val: peakPt.yNorm,
+          cores: peakPt.cores,
+          commit: s.commit,
+          color: s.color,
+        });
       } else {
         const lx = getX(lastPt.cores) + 12;
         const rawY = getY(lastPt.yNorm) + 4;
@@ -953,6 +961,19 @@
           svgHtml += `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${s.markerRadius}" fill="${s.color}" stroke="var(--surface)" stroke-width="2" />`;
         }
       });
+    });
+
+    // Separate nearby narrow-host peak labels (e.g., multiple Apple M6 builds) vertically
+    peakLabels.sort((a, b) => a.py - b.py);
+    for (let i = peakLabels.length - 2; i >= 0; i--) {
+      const upper = peakLabels[i];
+      const lower = peakLabels[i + 1];
+      if (Math.abs(upper.px - lower.px) < 190 && lower.py - upper.py < 16) {
+        upper.py = Math.max(margin.top + 12, lower.py - 16);
+      }
+    }
+    peakLabels.forEach((lbl) => {
+      svgHtml += `<text x="${lbl.px.toFixed(1)}" y="${lbl.py.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)} @ ${lbl.cores}c)</tspan></text>`;
     });
 
     // Sort end-of-line labels top-to-bottom and enforce >= 16px vertical separation
@@ -1014,7 +1035,7 @@
     function showTooltip(cores, colElem) {
       if (!tooltip) return;
       const hasZen5AtCore = processedSeries.some(
-        (s) => s.id !== "m6_56614c131" && s.points.some((p) => p.cores === cores)
+        (s) => !s.id.startsWith("m6_") && s.points.some((p) => p.cores === cores)
       );
       const ccdInfo = !hasZen5AtCore
         ? `${cores} Physical Cores`
@@ -1098,7 +1119,7 @@
 
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json?v=11", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=12", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
 

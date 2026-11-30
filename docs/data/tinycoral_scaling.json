@@ -2626,7 +2626,7 @@
           ]
         }
       ],
-      "note": "Wave 3B (d2d76d1cc: Sparse Schur-Complement Separator Delta-Update + 1-Step L2 IterRef + CTS Chord + Constant-dt Plateau) reaches 50 ns in 439.9 s @ 64c (1.49\u00d7 faster than 759fafb64's 657.5 s), vs UIC stall @ 0.35 ns on 765aacb74."
+      "note": "Wave 3B (d2d76d1cc: Sparse Schur-Complement Separator Delta-Update + 1-Step L2 IterRef + CTS Chord + Constant-dt Plateau) reaches 50 ns in 439.9 s @ 64c (1.49\u00d7 faster than 759fafb64's 657.5 s), vs UIC stall @ 0.35 ns on 765aacb74. Apple M6 (ab9588f81, Wave 3B + ARM64 yield) completes 50 ns in 1020.2 s @ 12c (2.63\u00d7 vs 759fafb64 8c) and 1274.8 s @ 6c (faster than Zen 5 d2d76d1cc 8c at 1342.4 s)."
     },
     {
       "id": "soc_tinycoral_ecg_1p18m_boot_136us",
