@@ -1031,6 +1031,37 @@
           "norm_own_1c_tran": 4.2914
         }
       ]
+    },
+    {
+      "id": "cuda_297ff95a7",
+      "name": "RTX 5060 Laptop + R9 9955HX \u00b7 opt/cuda (297ff95a7 \u00b7 FP32+IR + \u0394A)",
+      "host": "AMD Ryzen 9 9955HX (16c Zen 5) + NVIDIA RTX 5060 Laptop (sm_120 \u00b7 8 GB GDDR7)",
+      "git_ref": "opt/cuda@297ff95a7",
+      "commit": "297ff95a7",
+      "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/297ff95a7",
+      "compiler": "GCC 13.3.0 -O3 -march=native + NVCC 13.3 sm_120 (CUDA FP32+IR / Ozaki FP64)",
+      "solver": "klu",
+      "runs": [
+        {
+          "cores": 16,
+          "core_mix": "16c Zen 5 + RTX 5060",
+          "wall_s": 112.77,
+          "setup_wall_s": 12.41,
+          "tran_wall_s": 100.36,
+          "load_s": 68.57,
+          "fact_s": 1.15,
+          "solv_s": 25.47,
+          "trunc_s": 0.7,
+          "reorder_s": 0.43,
+          "tot_iter": 1264,
+          "accepted_pts": 222,
+          "rejected_pts": 1,
+          "norm_stock_1c_wall": 7.3771,
+          "norm_stock_1c_tran": 6.0767,
+          "norm_own_1c_wall": 1.0,
+          "norm_own_1c_tran": 1.0
+        }
+      ]
     }
   ],
   "workloads": [
@@ -2057,6 +2088,37 @@
               "norm_own_1c_tran": 4.2914
             }
           ]
+        },
+        {
+          "id": "cuda_297ff95a7",
+          "name": "RTX 5060 Laptop + R9 9955HX \u00b7 opt/cuda (297ff95a7 \u00b7 FP32+IR + \u0394A)",
+          "host": "AMD Ryzen 9 9955HX (16c Zen 5) + NVIDIA RTX 5060 Laptop (sm_120 \u00b7 8 GB GDDR7)",
+          "git_ref": "opt/cuda@297ff95a7",
+          "commit": "297ff95a7",
+          "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/297ff95a7",
+          "compiler": "GCC 13.3.0 -O3 -march=native + NVCC 13.3 sm_120 (CUDA FP32+IR / Ozaki FP64)",
+          "solver": "klu",
+          "runs": [
+            {
+              "cores": 16,
+              "core_mix": "16c Zen 5 + RTX 5060",
+              "wall_s": 112.77,
+              "setup_wall_s": 12.41,
+              "tran_wall_s": 100.36,
+              "load_s": 68.57,
+              "fact_s": 1.15,
+              "solv_s": 25.47,
+              "trunc_s": 0.7,
+              "reorder_s": 0.43,
+              "tot_iter": 1264,
+              "accepted_pts": 222,
+              "rejected_pts": 1,
+              "norm_stock_1c_wall": 7.3771,
+              "norm_stock_1c_tran": 6.0767,
+              "norm_own_1c_wall": 1.0,
+              "norm_own_1c_tran": 1.0
+            }
+          ]
         }
       ]
     },
@@ -2793,6 +2855,37 @@
               "norm_own_1c_tran": 1.8301
             }
           ]
+        },
+        {
+          "id": "cuda_297ff95a7",
+          "name": "RTX 5060 Laptop + R9 9955HX \u00b7 opt/cuda (297ff95a7 \u00b7 FP32+IR + \u0394A)",
+          "host": "AMD Ryzen 9 9955HX (16c Zen 5) + NVIDIA RTX 5060 Laptop (sm_120 \u00b7 8 GB GDDR7)",
+          "git_ref": "opt/cuda@297ff95a7",
+          "commit": "297ff95a7",
+          "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/297ff95a7",
+          "compiler": "GCC 13.3.0 -O3 -march=native + NVCC 13.3 sm_120 (CUDA FP32+IR / Ozaki FP64)",
+          "solver": "klu",
+          "runs": [
+            {
+              "cores": 16,
+              "core_mix": "16c Zen 5 + RTX 5060",
+              "wall_s": 81.14,
+              "setup_wall_s": 23.59,
+              "tran_wall_s": 57.55,
+              "load_s": 23.36,
+              "fact_s": 6.36,
+              "solv_s": 7.53,
+              "trunc_s": 0.24,
+              "reorder_s": 18.47,
+              "tot_iter": 209,
+              "accepted_pts": 66,
+              "rejected_pts": 1,
+              "norm_ref_1c_wall": 15.4385,
+              "norm_ref_1c_tran": 21.3449,
+              "norm_own_1c_wall": 1.0,
+              "norm_own_1c_tran": 1.0
+            }
+          ]
         }
       ]
     },
@@ -3135,6 +3228,37 @@
               "rejected_pts": 7,
               "norm_ref_1c_wall": 3.9874,
               "norm_ref_1c_tran": 4.0212,
+              "norm_own_1c_wall": 1.0,
+              "norm_own_1c_tran": 1.0
+            }
+          ]
+        },
+        {
+          "id": "cuda_297ff95a7",
+          "name": "RTX 5060 Laptop + R9 9955HX \u00b7 opt/cuda (297ff95a7 \u00b7 FP32+IR + \u0394A)",
+          "host": "AMD Ryzen 9 9955HX (16c Zen 5) + NVIDIA RTX 5060 Laptop (sm_120 \u00b7 8 GB GDDR7)",
+          "git_ref": "opt/cuda@297ff95a7",
+          "commit": "297ff95a7",
+          "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/297ff95a7",
+          "compiler": "GCC 13.3.0 -O3 -march=native + NVCC 13.3 sm_120 (CUDA FP32+IR / Ozaki FP64)",
+          "solver": "klu",
+          "runs": [
+            {
+              "cores": 16,
+              "core_mix": "16c Zen 5 + RTX 5060",
+              "wall_s": 988.38,
+              "setup_wall_s": 25.03,
+              "tran_wall_s": 963.35,
+              "load_s": 298.29,
+              "fact_s": 419.79,
+              "solv_s": 159.69,
+              "trunc_s": 2.55,
+              "reorder_s": 73.46,
+              "tot_iter": 2963,
+              "accepted_pts": 296,
+              "rejected_pts": 15,
+              "norm_ref_1c_wall": 2.7145,
+              "norm_ref_1c_tran": 2.7636,
               "norm_own_1c_wall": 1.0,
               "norm_own_1c_tran": 1.0
             }
