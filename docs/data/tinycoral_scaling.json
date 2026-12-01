@@ -2668,6 +2668,37 @@
           ]
         },
         {
+          "id": "m6_gpu_e1c5a5e0d",
+          "name": "Apple M6 \u00b7 opt/apple-silicon-gpu (e1c5a5e0d \u00b7 Metal 4 Ozaki-II FP64)",
+          "host": "Apple M6 (2 Super + 4 Performance + 6 Efficiency CPU + 12 GPU \u00b7 32 GB)",
+          "git_ref": "opt/apple-silicon-gpu@e1c5a5e0d",
+          "commit": "e1c5a5e0d",
+          "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/e1c5a5e0d44a735d541e44b0896bf4f5a1056067",
+          "compiler": "Apple Clang 21 -O3 -mcpu=native -flto=thin + PGO + SME2 + Metal 4",
+          "solver": "klu",
+          "runs": [
+            {
+              "cores": 24,
+              "core_mix": "12 CPU (2S+4P+6E) + 12 GPU (Metal 4)",
+              "wall_s": 51.51,
+              "setup_wall_s": 9.35,
+              "tran_wall_s": 42.16,
+              "load_s": 12.9,
+              "fact_s": 8.35,
+              "solv_s": 4.42,
+              "trunc_s": 0.74,
+              "reorder_s": 10.82,
+              "tot_iter": 192,
+              "accepted_pts": 66,
+              "rejected_pts": 1,
+              "norm_ref_1c_wall": 24.3192,
+              "norm_ref_1c_tran": 29.1366,
+              "norm_own_1c_wall": 1.0,
+              "norm_own_1c_tran": 1.0
+            }
+          ]
+        },
+        {
           "id": "spectre_x_25_1",
           "name": "Xeon E5-1650 v4 \u00b7 Cadence Spectre X 25.1 (+preset=mx)",
           "host": "Intel Xeon E5-1650 v4 @ 3.60 GHz (6 Physical Cores / 12 Threads \u00b7 15 MiB L3 \u00b7 125 GiB DDR4)",
@@ -3075,6 +3106,37 @@
               "norm_ref_1c_tran": 3.6349,
               "norm_own_1c_wall": 1.2476,
               "norm_own_1c_tran": 1.2502
+            }
+          ]
+        },
+        {
+          "id": "m6_gpu_e1c5a5e0d",
+          "name": "Apple M6 \u00b7 opt/apple-silicon-gpu (e1c5a5e0d \u00b7 Metal 4 Ozaki-II FP64)",
+          "host": "Apple M6 (2 Super + 4 Performance + 6 Efficiency CPU + 12 GPU \u00b7 32 GB)",
+          "git_ref": "opt/apple-silicon-gpu@e1c5a5e0d",
+          "commit": "e1c5a5e0d",
+          "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/e1c5a5e0d44a735d541e44b0896bf4f5a1056067",
+          "compiler": "Apple Clang 21 -O3 -mcpu=native -flto=thin + PGO + SME2 + Metal 4",
+          "solver": "klu",
+          "runs": [
+            {
+              "cores": 24,
+              "core_mix": "12 CPU (2S+4P+6E) + 12 GPU (Metal 4)",
+              "wall_s": 672.86,
+              "setup_wall_s": 10.8,
+              "tran_wall_s": 662.06,
+              "load_s": 146.13,
+              "fact_s": 398.97,
+              "solv_s": 79.19,
+              "trunc_s": 3.82,
+              "reorder_s": 24.35,
+              "tot_iter": 2376,
+              "accepted_pts": 277,
+              "rejected_pts": 7,
+              "norm_ref_1c_wall": 3.9874,
+              "norm_ref_1c_tran": 4.0212,
+              "norm_own_1c_wall": 1.0,
+              "norm_own_1c_tran": 1.0
             }
           ]
         }
