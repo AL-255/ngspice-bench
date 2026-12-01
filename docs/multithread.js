@@ -595,13 +595,13 @@
       markerRadius: 5.5,
     },
     {
-      id: "m6_72d4e3fc6",
+      id: "m6_63150c5a4",
       shortLabel: "Apple M6 · opt/apple-silicon",
-      legendCode: "72d4e3fc6",
-      badgeSub: " · Wave 3B + ISB/1ms (2S+4P+6E)",
-      name: "Apple M6 · opt/apple-silicon (72d4e3fc6 · Wave 3B)",
-      commit: "M6 72d4e3fc6",
-      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/72d4e3fc6",
+      legendCode: "63150c5a4",
+      badgeSub: " · SME2 v2 + ΔA (2S+4P+6E)",
+      name: "Apple M6 · opt/apple-silicon (63150c5a4 · SME2 v2 + ΔA)",
+      commit: "M6 63150c5a4",
+      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/63150c5a4",
       color: "#0284c7",
       strokeWidth: 3.4,
       markerType: "diamond",
@@ -1198,7 +1198,7 @@
 
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json?v=23", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=24", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
 
