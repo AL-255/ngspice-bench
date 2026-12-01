@@ -608,6 +608,19 @@
       markerRadius: 5.8,
     },
     {
+      id: "m6_gpu_e1c5a5e0d",
+      shortLabel: "Apple M6 · opt/apple-silicon-gpu",
+      legendCode: "e1c5a5e0d",
+      badgeSub: " · Metal 4 Ozaki-II FP64 (12 CPU + 12 GPU)",
+      name: "Apple M6 · opt/apple-silicon-gpu (e1c5a5e0d · Metal 4 Ozaki-II FP64)",
+      commit: "M6 GPU e1c5a5e0d",
+      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/e1c5a5e0d44a735d541e44b0896bf4f5a1056067",
+      color: "#6366f1",
+      strokeWidth: 3.4,
+      markerType: "diamond",
+      markerRadius: 6.2,
+    },
+    {
       id: "spectre_x_25_1",
       shortLabel: "Xeon E5-1650 v4 · Spectre X 25.1",
       legendCode: "+preset=mx",
@@ -948,19 +961,21 @@
       (s) => !s.id.startsWith("m6_") && s.id !== "spectre_x_25_1" && s.points.length > 0
     );
     const hasAppleM6 = processedSeries.some((s) => s.id.startsWith("m6_") && s.points.length > 0);
+    const hasAppleM6Gpu = processedSeries.some((s) => s.id.startsWith("m6_gpu_") && s.points.length > 0);
     const hasSpectreXeon = processedSeries.some((s) => s.id === "spectre_x_25_1" && s.points.length > 0);
     const hostParts = [];
     if (hasZen5Series) hostParts.push("EPYC 9B45 Zen 5");
-    if (hasAppleM6) hostParts.push("Apple M6");
+    if (hasAppleM6) hostParts.push(hasAppleM6Gpu ? "Apple M6 (12 CPU + 12 GPU)" : "Apple M6");
     if (hasSpectreXeon) hostParts.push("Xeon E5-1650 v4");
     const xAxisHostLabel = hostParts.join(" · ") || "AMD EPYC 9B45 Zen 5";
+    const xAxisUnitLabel = hasAppleM6Gpu ? "Number of Cores (1 GPU core = 1 core)" : "Number of CPU Cores";
     const yAxisLabel =
       scalingBaseline === "stock"
         ? `1 / (Normalized Run Time vs ${refLabel}) — Higher is Faster`
         : `Parallel Self-Scaling Speedup (vs ${ownShortLabel}) — Higher is Faster`;
     const metricLabel = scalingMetric === "wall" ? "Total Wall Time" : "Transient Phase Only";
     svgHtml += `
-      <text x="${margin.left + plotW / 2}" y="${height - 12}" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--text)">Number of CPU Cores (${esc(xAxisHostLabel)} · log2 scale)</text>
+      <text x="${margin.left + plotW / 2}" y="${height - 12}" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--text)">${esc(xAxisUnitLabel)} (${esc(xAxisHostLabel)} · log2 scale)</text>
       <text x="${-margin.top - plotH / 2}" y="18" transform="rotate(-90)" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--text)">${esc(yAxisLabel)} [${metricLabel}]</text>
     `;
 
@@ -1198,7 +1213,7 @@
 
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json?v=33", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=34", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
 
