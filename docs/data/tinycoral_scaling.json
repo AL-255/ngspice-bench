@@ -1035,7 +1035,7 @@
     {
       "id": "cuda_297ff95a7",
       "name": "RTX 5060 Laptop + R9 9955HX \u00b7 opt/cuda (297ff95a7 \u00b7 FP32+IR + \u0394A)",
-      "host": "AMD Ryzen 9 9955HX (16c Zen 5) + NVIDIA RTX 5060 Laptop (sm_120 \u00b7 8 GB GDDR7)",
+      "host": "AMD Ryzen 9 9955HX (16c Zen 5) + NVIDIA RTX 5060 Laptop (28 SMs \u00b7 sm_120 \u00b7 8 GB GDDR7)",
       "git_ref": "opt/cuda@297ff95a7",
       "commit": "297ff95a7",
       "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/297ff95a7",
@@ -1043,8 +1043,8 @@
       "solver": "klu",
       "runs": [
         {
-          "cores": 16,
-          "core_mix": "16c Zen 5 + RTX 5060",
+          "cores": 44,
+          "core_mix": "16 CPU (Zen 5) + 28 GPU SMs (RTX 5060)",
           "wall_s": 112.77,
           "setup_wall_s": 12.41,
           "tran_wall_s": 100.36,
@@ -2092,7 +2092,7 @@
         {
           "id": "cuda_297ff95a7",
           "name": "RTX 5060 Laptop + R9 9955HX \u00b7 opt/cuda (297ff95a7 \u00b7 FP32+IR + \u0394A)",
-          "host": "AMD Ryzen 9 9955HX (16c Zen 5) + NVIDIA RTX 5060 Laptop (sm_120 \u00b7 8 GB GDDR7)",
+          "host": "AMD Ryzen 9 9955HX (16c Zen 5) + NVIDIA RTX 5060 Laptop (28 SMs \u00b7 sm_120 \u00b7 8 GB GDDR7)",
           "git_ref": "opt/cuda@297ff95a7",
           "commit": "297ff95a7",
           "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/297ff95a7",
@@ -2100,8 +2100,8 @@
           "solver": "klu",
           "runs": [
             {
-              "cores": 16,
-              "core_mix": "16c Zen 5 + RTX 5060",
+              "cores": 44,
+              "core_mix": "16 CPU (Zen 5) + 28 GPU SMs (RTX 5060)",
               "wall_s": 112.77,
               "setup_wall_s": 12.41,
               "tran_wall_s": 100.36,
@@ -2859,7 +2859,7 @@
         {
           "id": "cuda_297ff95a7",
           "name": "RTX 5060 Laptop + R9 9955HX \u00b7 opt/cuda (297ff95a7 \u00b7 FP32+IR + \u0394A)",
-          "host": "AMD Ryzen 9 9955HX (16c Zen 5) + NVIDIA RTX 5060 Laptop (sm_120 \u00b7 8 GB GDDR7)",
+          "host": "AMD Ryzen 9 9955HX (16c Zen 5) + NVIDIA RTX 5060 Laptop (28 SMs \u00b7 sm_120 \u00b7 8 GB GDDR7)",
           "git_ref": "opt/cuda@297ff95a7",
           "commit": "297ff95a7",
           "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/297ff95a7",
@@ -2867,8 +2867,8 @@
           "solver": "klu",
           "runs": [
             {
-              "cores": 16,
-              "core_mix": "16c Zen 5 + RTX 5060",
+              "cores": 44,
+              "core_mix": "16 CPU (Zen 5) + 28 GPU SMs (RTX 5060)",
               "wall_s": 81.14,
               "setup_wall_s": 23.59,
               "tran_wall_s": 57.55,
@@ -3236,7 +3236,7 @@
         {
           "id": "cuda_297ff95a7",
           "name": "RTX 5060 Laptop + R9 9955HX \u00b7 opt/cuda (297ff95a7 \u00b7 FP32+IR + \u0394A)",
-          "host": "AMD Ryzen 9 9955HX (16c Zen 5) + NVIDIA RTX 5060 Laptop (sm_120 \u00b7 8 GB GDDR7)",
+          "host": "AMD Ryzen 9 9955HX (16c Zen 5) + NVIDIA RTX 5060 Laptop (28 SMs \u00b7 sm_120 \u00b7 8 GB GDDR7)",
           "git_ref": "opt/cuda@297ff95a7",
           "commit": "297ff95a7",
           "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/297ff95a7",
@@ -3244,8 +3244,8 @@
           "solver": "klu",
           "runs": [
             {
-              "cores": 16,
-              "core_mix": "16c Zen 5 + RTX 5060",
+              "cores": 44,
+              "core_mix": "16 CPU (Zen 5) + 28 GPU SMs (RTX 5060)",
               "wall_s": 988.38,
               "setup_wall_s": 25.03,
               "tran_wall_s": 963.35,

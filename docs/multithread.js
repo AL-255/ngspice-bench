@@ -611,7 +611,7 @@
       id: "cuda_297ff95a7",
       shortLabel: "RTX 5060 + R9 9955HX · opt/cuda",
       legendCode: "297ff95a7",
-      badgeSub: " · CUDA FP32+IR + ΔA (16c+sm_120)",
+      badgeSub: " · CUDA FP32+IR + ΔA (16c+28SM=44c)",
       name: "RTX 5060 + R9 9955HX · opt/cuda (297ff95a7 · FP32+IR + ΔA)",
       commit: "CUDA 297ff95a7",
       commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/297ff95a7",
@@ -1226,7 +1226,7 @@
 
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json?v=35", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=36", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
 
