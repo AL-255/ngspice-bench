@@ -227,35 +227,34 @@
       return;
     }
 
-    const visible = rows.slice(0, 14);
-    const maxWall = Math.max(...visible.map((r) => r.m.wall || 0), 0.01);
+    const bc = window.NgspiceBarChart;
+    const items = rows.map(({ e, m }) => {
+      const isSpectre = isSpectreEntry(e);
+      const isStock = (e.build.name || "").toLowerCase().includes("stock");
+      const cpuBase = bc.compactCpuName(e.host.cpu_model);
+      const label = `${cpuBase} · ${e.num_threads}t`;
+      const algo = formatSolverLabel(e.solver);
+      const presetMatch = isSpectre && (e.build.name || "").match(/preset=([a-z0-9]+)/i);
+      const commitTag = !isSpectre && e.short_commit ? ` ${e.short_commit.slice(0, 7)}` : "";
+      const sublabel = isSpectre
+        ? (presetMatch ? `Spectre X ${presetMatch[1]}` : "Spectre X")
+        : `${algo}${isStock ? " Stock" : ""}${commitTag}`;
+      return {
+        wall: m.wall,
+        speedup: m.speedup,
+        scaling: m.scaling,
+        label,
+        sublabel,
+        vendor: bc.classifyVendor(e),
+        tooltipTitle: `${e.host.cpu_model} [${e.num_threads}t]`,
+        tooltipBuild: `${e.build.name} · ${algo}${e.short_commit ? ` (${e.short_commit})` : ""}`,
+      };
+    });
 
-    chart.innerHTML = visible
-      .map(({ e, m }) => {
-        const pct = Math.max(2, ((m.wall || 0) / maxWall) * 100);
-        const isSpectre = isSpectreEntry(e);
-        const cls = isSpectre ? "spectre-x" : (e.solver === "sparse" ? "sparse" : "klu-std");
-        const cpuTier = `${shortCpuName(e.host.cpu_model)} · ${e.num_threads}t`;
-        const line2 = isSpectre
-          ? (e.build.name || "Cadence Spectre X 25.1 (+preset=mx)")
-          : `${enabledOptFlagsLabel(e.build)} · ${formatSolverLabel(e.solver)}`;
-        const scaleHtml =
-          m.scaling != null
-            ? ` <span class="${scaleClass(m.scaling)}">[${fmtSpeedup(m.scaling)} vs 1t]</span>`
-            : "";
-        return `
-          <div class="bar-row">
-            <div class="bar-label" title="${esc(e.host.cpu_model)} [${e.num_threads}t] — ${esc(e.build.name)} (${e.solver})">
-              <div class="bar-label-main">${esc(cpuTier)}</div>
-              <div class="bar-label-sub">${esc(line2)}</div>
-            </div>
-            <div class="bar-track">
-              <div class="bar-fill ${cls}" style="width:${pct.toFixed(1)}%"></div>
-            </div>
-            <div class="bar-metric">${fmtSec(m.wall)} <span style="color:var(--green)">(${fmtSpeedup(m.speedup)})</span>${scaleHtml}</div>
-          </div>`;
-      })
-      .join("");
+    bc.render(chart, items, {
+      maxBars: 16,
+      emptyText: "No matching multi-thread entries for the current filters.",
+    });
   }
 
   function renderDetailRow(e) {
