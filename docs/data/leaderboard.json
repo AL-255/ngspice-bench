@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-11-29T06:28:08Z",
+  "generated_utc": "2026-12-02T01:43:36Z",
   "mode": "single_core",
   "reference_baseline": {
     "description": "Stock ngspice-47 (Sparse 1-core) on AMD Ryzen 9 7940HX (Zen 4)",
