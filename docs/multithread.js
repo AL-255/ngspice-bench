@@ -1001,22 +1001,27 @@
       color: "#76b900",
       cpuColor: "#dc2626",
       gpuTransitionCores: 16,
+      gpuTransitionEnd: 17.5,
       strokeWidth: 3.4,
       markerType: "square",
       markerRadius: 5.6,
     },
     {
-      id: "m6_gpu_e1c5a5e0d",
+      id: "m6_gpu_82e4c7779",
       shortLabel: "Apple M6 · opt/apple-silicon-gpu",
-      legendCode: "e1c5a5e0d",
-      badgeSub: " · Metal 4 Ozaki-II FP64 (12 CPU + 12 GPU)",
-      name: "Apple M6 · opt/apple-silicon-gpu (e1c5a5e0d · Metal 4 Ozaki-II FP64)",
-      commit: "M6 GPU e1c5a5e0d",
-      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/e1c5a5e0d44a735d541e44b0896bf4f5a1056067",
-      color: "#111827",
+      legendCode: "82e4c7779",
+      badgeSub: " · 1..12c CPU → +1..12 GPU (Metal 4 Ozaki-II FP64)",
+      name: "Apple M6 · opt/apple-silicon-gpu (82e4c7779 · Metal 4 Ozaki-II FP64)",
+      commit: "M6 GPU 82e4c7779",
+      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/82e4c77797896d7c495626360f9711ca53d34c5c",
+      color: "#9ca3af",
+      cpuColor: "#374151",
+      labelColor: "#6b7280",
+      gpuTransitionCores: 12,
+      gpuTransitionEnd: 13,
       strokeWidth: 3.4,
       markerType: "diamond",
-      markerRadius: 6.2,
+      markerRadius: 6.0,
     },
     {
       id: "spectre_x_25_1",
@@ -1063,6 +1068,9 @@
       return `<svg width="14" height="14" viewBox="0 0 14 14"><polygon points="7,1.8 12.4,11.6 1.6,11.6" fill="${def.color}" stroke="#fff" stroke-width="1.5"/></svg>`;
     }
     if (def.markerType === "diamond") {
+      if (def.gpuTransitionCores && def.cpuColor) {
+        return `<svg width="14" height="14" viewBox="0 0 14 14"><defs><linearGradient id="lg-${def.id}" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="${def.cpuColor}"/><stop offset="50%" stop-color="${def.cpuColor}"/><stop offset="50%" stop-color="${def.color}"/><stop offset="100%" stop-color="${def.color}"/></linearGradient></defs><polygon points="7,1.4 12.6,7 7,12.6 1.4,7" fill="url(#lg-${def.id})" stroke="#fff" stroke-width="1.6"/></svg>`;
+      }
       const strokeCol = def.id.startsWith("m6_") ? "#fff" : "var(--surface)";
       return `<svg width="14" height="14" viewBox="0 0 14 14"><rect x="3" y="3" width="8" height="8" transform="rotate(45 7 7)" fill="${def.color}" stroke="${strokeCol}" stroke-width="1.6"/></svg>`;
     }
@@ -1453,15 +1461,26 @@
     // Render curves and markers
     const endLabels = [];
     const peakLabels = [];
-    // Define red -> green horizontal gradient for hybrid AMD CPU -> NVIDIA CUDA curve
-    const xCpuEnd = getX(16);
-    const xGpuStart = getX(17.5);
-    svgHtml += `<defs>
-      <linearGradient id="cuda-amd-transition" gradientUnits="userSpaceOnUse" x1="${xCpuEnd.toFixed(2)}" y1="0" x2="${xGpuStart.toFixed(2)}" y2="0">
-        <stop offset="0%" stop-color="#dc2626" />
-        <stop offset="100%" stop-color="#76b900" />
-      </linearGradient>
+    // Define horizontal CPU -> GPU color-transition gradients for hybrid series
+    let gradDefsHtml = "";
+    processedSeries.forEach((s) => {
+      if (s.gpuTransitionCores && s.cpuColor && s.points.length >= 2) {
+        const sortedG = [...s.points].sort((a, b) => a.cores - b.cores);
+        if (sortedG[0].cores <= s.gpuTransitionCores && sortedG[sortedG.length - 1].cores > s.gpuTransitionCores) {
+          const xCpuEnd = getX(s.gpuTransitionCores);
+          const xGpuStart = getX(s.gpuTransitionEnd || (s.gpuTransitionCores + 1));
+          gradDefsHtml += `
+      <linearGradient id="grad-${s.id}" gradientUnits="userSpaceOnUse" x1="${xCpuEnd.toFixed(2)}" y1="0" x2="${xGpuStart.toFixed(2)}" y2="0">
+        <stop offset="0%" stop-color="${s.cpuColor}" />
+        <stop offset="100%" stop-color="${s.color}" />
+      </linearGradient>`;
+        }
+      }
+    });
+    if (gradDefsHtml) {
+      svgHtml += `<defs>${gradDefsHtml}
     </defs>`;
+    }
     processedSeries.forEach((s) => {
       if (!s.points.length) return;
       const sorted = [...s.points].sort((a, b) => a.cores - b.cores);
@@ -1473,8 +1492,8 @@
             return `${idx === 0 ? "M" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`;
           })
           .join(" ");
-        const useGrad = s.gpuTransitionCores && sorted[0].cores <= s.gpuTransitionCores && sorted[sorted.length - 1].cores > s.gpuTransitionCores;
-        const pathStroke = useGrad ? "url(#cuda-amd-transition)" : s.color;
+        const useGrad = s.gpuTransitionCores && s.cpuColor && sorted[0].cores <= s.gpuTransitionCores && sorted[sorted.length - 1].cores > s.gpuTransitionCores;
+        const pathStroke = useGrad ? `url(#grad-${s.id})` : s.color;
         svgHtml += `<path d="${pathD}" fill="none" stroke="${pathStroke}" stroke-width="${s.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" />`;
       } else {
         const onlyPt = sorted[0];
@@ -1500,7 +1519,7 @@
           cores: peakPt.cores,
           unitSuffix,
           commit: s.commit,
-          color: s.color,
+          color: s.labelColor || s.color,
         });
       } else {
         const lx = getX(lastPt.cores) + 12;
@@ -1696,7 +1715,7 @@
 
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json?v=40", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=41", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
 
