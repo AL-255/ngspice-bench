@@ -53,6 +53,14 @@
             <button class="toggle-btn active" data-metric="wall" title="Total process monotonic wall time including frontend setup">Total Wall Time</button>
             <button class="toggle-btn" data-metric="tran" title="Transient simulation phase only (excluding netlist parsing)">Transient Phase Only</button>
           </div>
+          <div class="toggle-group" id="scaling-xscale-toggles" role="group" aria-label="X-axis scale">
+            <button class="toggle-btn" data-xscale="linear" title="Linear core-count X axis">X: Linear</button>
+            <button class="toggle-btn active" data-xscale="log" title="Logarithmic (log2) core-count X axis">X: Log</button>
+          </div>
+          <div class="toggle-group" id="scaling-yscale-toggles" role="group" aria-label="Y-axis scale">
+            <button class="toggle-btn active" data-yscale="linear" title="Linear speedup Y axis">Y: Linear</button>
+            <button class="toggle-btn" data-yscale="log" title="Logarithmic speedup Y axis">Y: Log</button>
+          </div>
         </div>
       </div>
       <div class="scaling-note-bar" id="scaling-note-bar" hidden></div>
@@ -121,6 +129,6 @@
     </div>
   </footer>
 
-  <script src="multithread.js?v=40"></script>
+  <script src="multithread.js?v=42"></script>
 </body>
 </html>

@@ -91,24 +91,74 @@
       .trim();
   }
 
-  function niceAxis(maxVal) {
-    const safeMax = Math.max(maxVal || 0, 0.01);
-    const rawStep = safeMax / 4.2;
-    const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
-    const mults = [1, 2, 2.5, 5, 10];
-    let step = mag * 10;
-    for (let i = 0; i < mults.length; i++) {
-      if (mults[i] * mag >= rawStep) {
-        step = mults[i] * mag;
-        break;
+  function niceLogAxis(minVal, maxVal) {
+    const safeMin = Math.max(minVal || 0.01, 1e-4);
+    const safeMax = Math.max(maxVal || 1, safeMin * 1.2);
+
+    const floorMults = [1, 2, 5];
+    let yMin = Math.pow(10, Math.floor(Math.log10(safeMin * 0.6)));
+    {
+      const target = safeMin * 0.65;
+      const e = Math.floor(Math.log10(target));
+      const candidates = [
+        ...floorMults.map((m) => m * Math.pow(10, e - 1)),
+        ...floorMults.map((m) => m * Math.pow(10, e)),
+        ...floorMults.map((m) => m * Math.pow(10, e + 1)),
+      ];
+      let best = candidates[0];
+      for (let i = 0; i < candidates.length; i++) {
+        if (candidates[i] <= target * 1.0001) best = candidates[i];
+      }
+      yMin = best;
+    }
+
+    let yMax = Math.pow(10, Math.ceil(Math.log10(safeMax * 1.2)));
+    {
+      const target = safeMax * 1.18;
+      const e = Math.floor(Math.log10(target));
+      const candidates = [
+        ...floorMults.map((m) => m * Math.pow(10, e)),
+        ...floorMults.map((m) => m * Math.pow(10, e + 1)),
+      ];
+      for (let i = 0; i < candidates.length; i++) {
+        if (candidates[i] >= target * 0.9999) {
+          yMax = candidates[i];
+          break;
+        }
       }
     }
-    const yMax = Math.ceil((safeMax * 1.1) / step) * step;
-    const ticks = [];
-    for (let v = 0; v <= yMax + step * 0.001; v += step) {
-      ticks.push(v);
+
+    if (yMax <= yMin * 1.2) {
+      yMax = yMin * 10;
     }
-    return { yMax, step, ticks };
+
+    const decades = Math.log10(yMax / yMin);
+    const tickMults = decades <= 1.2 ? [1, 2, 3, 5] : decades <= 2.5 ? [1, 2, 5] : [1, 3];
+    const eStart = Math.floor(Math.log10(yMin)) - 1;
+    const eEnd = Math.ceil(Math.log10(yMax)) + 1;
+    const ticks = [];
+    for (let e = eStart; e <= eEnd; e++) {
+      const base = Math.pow(10, e);
+      for (let j = 0; j < tickMults.length; j++) {
+        const v = tickMults[j] * base;
+        if (v >= yMin * 0.999 && v <= yMax * 1.001) {
+          ticks.push(Number(v.toPrecision(6)));
+        }
+      }
+    }
+    if (!ticks.length || Math.abs(ticks[0] - yMin) > yMin * 0.01) {
+      ticks.unshift(Number(yMin.toPrecision(6)));
+    }
+    if (Math.abs(ticks[ticks.length - 1] - yMax) > yMax * 0.01) {
+      ticks.push(Number(yMax.toPrecision(6)));
+    }
+    return { yMin, yMax, ticks };
+  }
+
+  function fmtLogTick(v) {
+    if (v >= 1000) return Math.round(v) + " s";
+    if (v >= 1) return (Number.isInteger(v) ? v : Number(v.toFixed(1))) + " s";
+    return Number(v.toFixed(2)) + " s";
   }
 
   function barPath(x, yTop, w, yBase, r) {
@@ -144,8 +194,18 @@
 
     const visible = items.slice(0, maxBars);
     const n = visible.length;
-    const maxWall = Math.max(...visible.map((it) => it.wall || 0), 0.01);
-    const axis = niceAxis(maxWall);
+    const posWalls = visible.map((it) => it.wall).filter((w) => w != null && w > 0);
+    const minWall = posWalls.length ? Math.min(...posWalls) : 0.1;
+    const maxWall = posWalls.length ? Math.max(...posWalls) : 1;
+    const axis = niceLogAxis(minWall, maxWall);
+    const logMin = Math.log10(axis.yMin);
+    const logMax = Math.log10(axis.yMax);
+    const logSpan = Math.max(logMax - logMin, 1e-6);
+    const yForVal = (v) => {
+      const clamped = Math.max(v, axis.yMin);
+      const frac = (Math.log10(clamped) - logMin) / logSpan;
+      return yBase - Math.max(0, Math.min(1, frac)) * plotH;
+    };
 
     const uid = ++uidCounter;
     const W = 1120;
@@ -181,21 +241,24 @@
       )
       .join("");
 
-    // Gridlines and Y-axis ticks
-    const gridHtml = axis.ticks
-      .map((v) => {
-        const y = yBase - (v / axis.yMax) * plotH;
-        const isZero = Math.abs(v) < 1e-9;
-        const lbl = axis.step < 1 ? v.toFixed(1) + " s" : Math.round(v) + " s";
-        return (
-          `<line x1="${padLeft}" y1="${y.toFixed(1)}" x2="${W - padRight}" y2="${y.toFixed(1)}" ` +
-          `stroke="var(--border)" stroke-width="${isZero ? "1.5" : "1"}" ` +
-          `${isZero ? "" : 'stroke-dasharray="3,4" opacity="0.75"'}/>` +
-          `<text x="${padLeft - 10}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" ` +
-          `font-size="11" font-family="var(--mono)" fill="var(--muted)">${esc(lbl)}</text>`
-        );
-      })
-      .join("");
+    // Gridlines and Y-axis ticks (log scale)
+    const gridHtml =
+      axis.ticks
+        .map((v, idx) => {
+          const y = yForVal(v);
+          const isBase = idx === 0;
+          const lbl = fmtLogTick(v);
+          return (
+            `<line x1="${padLeft}" y1="${y.toFixed(1)}" x2="${W - padRight}" y2="${y.toFixed(1)}" ` +
+            `stroke="var(--border)" stroke-width="${isBase ? "1.5" : "1"}" ` +
+            `${isBase ? "" : 'stroke-dasharray="3,4" opacity="0.75"'}/>` +
+            `<text x="${padLeft - 10}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" ` +
+            `font-size="11" font-family="var(--mono)" fill="var(--muted)">${esc(lbl)}</text>`
+          );
+        })
+        .join("") +
+      `<text x="${padLeft - 10}" y="${(padTop - 10).toFixed(1)}" text-anchor="end" ` +
+      `font-size="9.5" font-family="var(--mono)" fill="var(--muted)" opacity="0.85">log y</text>`;
 
     // Bars, top value labels, bottom ticks, angled X-axis labels, and hit zones
     const barsHtml = visible
@@ -203,8 +266,7 @@
         const cx = padLeft + (i + 0.5) * slotW;
         const x = cx - barW / 2;
         const wall = Math.max(0, it.wall || 0);
-        const hPx = wall > 0 ? Math.max(3, (wall / axis.yMax) * plotH) : 0;
-        const yTop = yBase - hPx;
+        const yTop = wall > 0 ? Math.min(yBase - 3, yForVal(wall)) : yBase;
         const vendorKey = VENDOR_PALETTE[it.vendor] ? it.vendor : "intel";
         const pathD = barPath(x, yTop, barW, yBase, rx);
         const valText = fmtSecShort(it.wall);
