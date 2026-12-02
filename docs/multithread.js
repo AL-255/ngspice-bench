@@ -500,6 +500,8 @@
   let scalingWorkload = "soc_tinycoral_io_sram_ecg";
   let scalingBaseline = "stock";
   let scalingMetric = "wall";
+  let scalingXScale = "log";
+  let scalingYScale = "linear";
 
   const SCALING_SERIES_DEFS = [
     {
@@ -897,39 +899,107 @@
     const plotW = width - margin.left - margin.right;
     const plotH = height - margin.top - margin.bottom;
 
-    const minLog = 0; // log2(1)
     const maxAxisCore = Math.max(64, ...presentCores);
-    const maxLog = Math.log2(maxAxisCore);
-    const getX = (cores) => {
-      const logVal = Math.log2(Math.max(1, cores));
-      return margin.left + ((logVal - minLog) / (maxLog - minLog)) * plotW;
-    };
-
-    // Keep standard 1..64c X-axis ticks (avoiding 6c/8c label overlap), plus any core step >= 24px away
-    const axisCores = [...baseCoreSteps];
-    presentCores.forEach((c) => {
-      if (!axisCores.includes(c)) {
-        const cx = getX(c);
-        if (axisCores.every((ac) => Math.abs(getX(ac) - cx) >= 24)) {
-          axisCores.push(c);
-        }
+    let getX;
+    let axisCores;
+    if (scalingXScale === "linear") {
+      const minCoreLin = 1;
+      const spanLin = Math.max(1, maxAxisCore - minCoreLin);
+      getX = (cores) => margin.left + ((Math.max(1, cores) - minCoreLin) / spanLin) * plotW;
+      const linStep = maxAxisCore <= 64 ? 8 : 16;
+      axisCores = [1];
+      for (let c = linStep; c <= maxAxisCore; c += linStep) {
+        axisCores.push(c);
       }
-    });
-    axisCores.sort((a, b) => a - b);
+      if (axisCores[axisCores.length - 1] !== maxAxisCore) {
+        axisCores.push(maxAxisCore);
+      }
+    } else {
+      const minLog = 0; // log2(1)
+      const maxLog = Math.log2(maxAxisCore);
+      getX = (cores) => {
+        const logVal = Math.log2(Math.max(1, cores));
+        return margin.left + ((logVal - minLog) / (maxLog - minLog)) * plotW;
+      };
+      // Keep standard 1..64c X-axis ticks (avoiding 6c/8c label overlap), plus any core step >= 24px away
+      axisCores = [...baseCoreSteps];
+      presentCores.forEach((c) => {
+        if (!axisCores.includes(c)) {
+          const cx = getX(c);
+          if (axisCores.every((ac) => Math.abs(getX(ac) - cx) >= 24)) {
+            axisCores.push(c);
+          }
+        }
+      });
+      axisCores.sort((a, b) => a - b);
+    }
 
     let maxY = 1.0;
+    let minPosY = Infinity;
     processedSeries.forEach((s) => {
       s.points.forEach((p) => {
         if (p.yNorm > maxY) maxY = p.yNorm;
+        if (p.yNorm > 0 && p.yNorm < minPosY) minPosY = p.yNorm;
       });
     });
+    if (!Number.isFinite(minPosY)) minPosY = 0.5;
 
-    const { yStep, yTickCount, yTop } = chooseNiceYStep(maxY);
-    const getY = (val) => margin.top + plotH - (val / yTop) * plotH;
-
-    const yTicks = [];
-    for (let i = 0; i <= yTickCount; i++) {
-      yTicks.push(Number((i * yStep).toFixed(2)));
+    let getY;
+    let yTicks;
+    let yTop;
+    if (scalingYScale === "log") {
+      const mults = [1, 2, 5];
+      const floorTarget = Math.min(minPosY * 0.85, 1.0);
+      const eLo = Math.floor(Math.log10(Math.max(floorTarget, 1e-3)));
+      const loCands = [
+        ...mults.map((m) => m * Math.pow(10, eLo - 1)),
+        ...mults.map((m) => m * Math.pow(10, eLo)),
+        ...mults.map((m) => m * Math.pow(10, eLo + 1)),
+      ];
+      let yBottomLog = loCands[0];
+      for (let i = 0; i < loCands.length; i++) {
+        if (loCands[i] <= floorTarget * 1.0001) yBottomLog = loCands[i];
+      }
+      const ceilTarget = Math.max(maxY * 1.15, yBottomLog * 2);
+      const eHi = Math.floor(Math.log10(ceilTarget));
+      const hiCands = [
+        ...mults.map((m) => m * Math.pow(10, eHi)),
+        ...mults.map((m) => m * Math.pow(10, eHi + 1)),
+      ];
+      let yTopLog = hiCands[hiCands.length - 1];
+      for (let i = 0; i < hiCands.length; i++) {
+        if (hiCands[i] >= ceilTarget * 0.9999) {
+          yTopLog = hiCands[i];
+          break;
+        }
+      }
+      yTop = yTopLog;
+      const logMinY = Math.log10(yBottomLog);
+      const logMaxY = Math.log10(yTopLog);
+      const logSpanY = Math.max(logMaxY - logMinY, 1e-6);
+      getY = (val) => {
+        const clamped = Math.max(val, yBottomLog);
+        const frac = (Math.log10(clamped) - logMinY) / logSpanY;
+        return margin.top + plotH - Math.max(0, Math.min(1, frac)) * plotH;
+      };
+      yTicks = [];
+      for (let e = Math.floor(logMinY) - 1; e <= Math.ceil(logMaxY) + 1; e++) {
+        const base = Math.pow(10, e);
+        mults.forEach((m) => {
+          const v = Number((m * base).toPrecision(6));
+          if (v >= yBottomLog * 0.999 && v <= yTopLog * 1.001) {
+            yTicks.push(v);
+          }
+        });
+      }
+    } else {
+      const { yStep, yTickCount, yTop: linTop } = chooseNiceYStep(maxY);
+      yTop = linTop;
+      getY = (val) => margin.top + plotH - (val / yTop) * plotH;
+      yTicks = [];
+      for (let i = 0; i <= yTickCount; i++) {
+        yTicks.push(Number((i * yStep).toFixed(2)));
+      }
     }
 
     let svgHtml = `<svg class="scaling-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet">`;
@@ -991,9 +1061,11 @@
         ? `1 / (Normalized Run Time vs ${refLabel}) — Higher is Faster`
         : `Parallel Self-Scaling Speedup (vs ${ownShortLabel}) — Higher is Faster`;
     const metricLabel = scalingMetric === "wall" ? "Total Wall Time" : "Transient Phase Only";
+    const xScaleLabel = scalingXScale === "linear" ? "linear scale" : "log2 scale";
+    const yScaleLabel = scalingYScale === "log" ? " · log scale" : "";
     svgHtml += `
-      <text x="${margin.left + plotW / 2}" y="${height - 12}" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--text)">${esc(xAxisUnitLabel)} (${esc(xAxisHostLabel)} · log2 scale)</text>
-      <text x="${-margin.top - plotH / 2}" y="18" transform="rotate(-90)" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--text)">${esc(yAxisLabel)} [${metricLabel}]</text>
+      <text x="${margin.left + plotW / 2}" y="${height - 12}" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--text)">${esc(xAxisUnitLabel)} (${esc(xAxisHostLabel)} · ${xScaleLabel})</text>
+      <text x="${-margin.top - plotH / 2}" y="18" transform="rotate(-90)" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--text)">${esc(yAxisLabel)} [${metricLabel}${yScaleLabel}]</text>
     `;
 
     // Render curves and markers
@@ -1290,6 +1362,26 @@
           metricBtns.forEach((b) => b.classList.remove("active"));
           btn.classList.add("active");
           scalingMetric = btn.getAttribute("data-metric");
+          renderScalingChart();
+        });
+      });
+
+      const xScaleBtns = document.querySelectorAll("#scaling-xscale-toggles .toggle-btn");
+      xScaleBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          xScaleBtns.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          scalingXScale = btn.getAttribute("data-xscale");
+          renderScalingChart();
+        });
+      });
+
+      const yScaleBtns = document.querySelectorAll("#scaling-yscale-toggles .toggle-btn");
+      yScaleBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          yScaleBtns.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          scalingYScale = btn.getAttribute("data-yscale");
           renderScalingChart();
         });
       });
