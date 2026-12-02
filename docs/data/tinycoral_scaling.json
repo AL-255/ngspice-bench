@@ -3864,7 +3864,7 @@
       "tstep": "2n",
       "tstop": "136375n",
       "uic": true,
-      "note": "Complete 136.375 \u00b5s (1,364 clocks @ 10 MHz) transistor-level RISC-V + SPI + 10-bit ECG/SAR boot verified 100% against RTL golden (halted=1, fault=0, event=1, gpio0=1, gpio5=1, clk_mon=48 [96 transitions], adc_mon=1, chop_mon=1, SPI MISO rx_status=0x0b). d2d76d1cc finishes in 128444.2 s (35.68 h) @ 64c, vs 0.66 ns UIC stall on 765aacb74. Multi-core sweep actively chaining (48c @ 79.35 \u00b5s (58.2%), 32c @ 64.78 \u00b5s (47.5%), 16c @ 8.58 \u00b5s (6.3%), 8c @ 24.30 \u00b5s (17.8%)).",
+      "note": "Complete 136.375 \u00b5s (1,364 clocks @ 10 MHz) transistor-level RISC-V + SPI + 10-bit ECG/SAR boot verified 100% against RTL golden (halted=1, fault=0, event=1, gpio0=1, gpio5=1, clk_mon=48 [96 transitions], adc_mon=1, chop_mon=1, SPI MISO rx_status=0x0b). d2d76d1cc finishes in 128444.2 s (35.68 h) @ 64c, vs 0.66 ns UIC stall on 765aacb74. Active 16c\u201364c multi-core sweep chaining (48c @ 80.65 \u00b5s (59.1%), 32c @ 65.98 \u00b5s (48.4%), 16c @ 9.45 \u00b5s (6.9%)).",
       "unavailable_builds": {
         "stock": "not run",
         "787bf6739": "not run",
@@ -3944,7 +3944,7 @@
       },
       "wave3b_checkpoint_telemetry": {
         "commit": "d2d76d1cc",
-        "windows_executed": 95,
+        "windows_executed": 96,
         "ckpt_version": "TRAN_CKPT_VERSION=3u",
         "nvme_checkpoints_preserved": true,
         "cores": {
@@ -3955,27 +3955,21 @@
             "completed_full_136us": true
           },
           "48": {
-            "sim_reached_ns": 79353.51,
-            "pct_complete": 58.188,
-            "cum_wall_s": 80482.18,
+            "sim_reached_ns": 80653.72,
+            "pct_complete": 59.141,
+            "cum_wall_s": 81996.01,
             "completed_full_136us": false
           },
           "32": {
-            "sim_reached_ns": 64777.0,
-            "pct_complete": 47.499,
-            "cum_wall_s": 78910.08,
+            "sim_reached_ns": 65977.0,
+            "pct_complete": 48.379,
+            "cum_wall_s": 80426.53,
             "completed_full_136us": false
           },
           "16": {
-            "sim_reached_ns": 8575.23,
-            "pct_complete": 6.288,
-            "cum_wall_s": 15323.34,
-            "completed_full_136us": false
-          },
-          "8": {
-            "sim_reached_ns": 24304.25,
-            "pct_complete": 17.822,
-            "cum_wall_s": 71252.21,
+            "sim_reached_ns": 9453.3,
+            "pct_complete": 6.932,
+            "cum_wall_s": 16788.72,
             "completed_full_136us": false
           }
         }
