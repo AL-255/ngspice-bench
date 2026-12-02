@@ -2867,6 +2867,63 @@
           "solver": "klu",
           "runs": [
             {
+              "cores": 4,
+              "core_mix": "4 CPU (Zen 5) + 0 GPU SMs",
+              "wall_s": 129.34,
+              "setup_wall_s": 24.55,
+              "tran_wall_s": 104.79,
+              "load_s": 38.4,
+              "fact_s": 37.71,
+              "solv_s": 6.62,
+              "trunc_s": 0.26,
+              "reorder_s": 19.97,
+              "tot_iter": 214,
+              "accepted_pts": 66,
+              "rejected_pts": 1,
+              "norm_ref_1c_wall": 9.6852,
+              "norm_ref_1c_tran": 11.7225,
+              "norm_own_1c_wall": 1.0,
+              "norm_own_1c_tran": 1.0
+            },
+            {
+              "cores": 8,
+              "core_mix": "8 CPU (Zen 5) + 0 GPU SMs",
+              "wall_s": 103.92,
+              "setup_wall_s": 24.41,
+              "tran_wall_s": 79.51,
+              "load_s": 28.02,
+              "fact_s": 23.6,
+              "solv_s": 6.15,
+              "trunc_s": 0.25,
+              "reorder_s": 19.72,
+              "tot_iter": 207,
+              "accepted_pts": 66,
+              "rejected_pts": 1,
+              "norm_ref_1c_wall": 12.0543,
+              "norm_ref_1c_tran": 15.4496,
+              "norm_own_1c_wall": 1.2446,
+              "norm_own_1c_tran": 1.3179
+            },
+            {
+              "cores": 16,
+              "core_mix": "16 CPU (Zen 5) + 0 GPU SMs",
+              "wall_s": 94.6,
+              "setup_wall_s": 23.88,
+              "tran_wall_s": 70.72,
+              "load_s": 24.61,
+              "fact_s": 17.77,
+              "solv_s": 7.41,
+              "trunc_s": 0.25,
+              "reorder_s": 19.01,
+              "tot_iter": 214,
+              "accepted_pts": 66,
+              "rejected_pts": 1,
+              "norm_ref_1c_wall": 13.2419,
+              "norm_ref_1c_tran": 17.3699,
+              "norm_own_1c_wall": 1.3672,
+              "norm_own_1c_tran": 1.4818
+            },
+            {
               "cores": 17,
               "core_mix": "16 CPU (Zen 5) + 1 GPU SM (RTX 5060)",
               "wall_s": 85.84,
@@ -2884,8 +2941,8 @@
               "gpu_lu_s": 0.957,
               "norm_ref_1c_wall": 14.5932,
               "norm_ref_1c_tran": 19.961,
-              "norm_own_1c_wall": 1.0,
-              "norm_own_1c_tran": 1.0
+              "norm_own_1c_wall": 1.5068,
+              "norm_own_1c_tran": 1.7028
             },
             {
               "cores": 18,
@@ -2905,8 +2962,8 @@
               "gpu_lu_s": 0.629,
               "norm_ref_1c_wall": 14.8387,
               "norm_ref_1c_tran": 20.5418,
-              "norm_own_1c_wall": 1.0168,
-              "norm_own_1c_tran": 1.0291
+              "norm_own_1c_wall": 1.5321,
+              "norm_own_1c_tran": 1.7523
             },
             {
               "cores": 20,
@@ -2926,8 +2983,8 @@
               "gpu_lu_s": 0.51,
               "norm_ref_1c_wall": 14.6307,
               "norm_ref_1c_tran": 20.2807,
-              "norm_own_1c_wall": 1.0026,
-              "norm_own_1c_tran": 1.016
+              "norm_own_1c_wall": 1.5106,
+              "norm_own_1c_tran": 1.7301
             },
             {
               "cores": 24,
@@ -2947,8 +3004,8 @@
               "gpu_lu_s": 0.448,
               "norm_ref_1c_wall": 15.0472,
               "norm_ref_1c_tran": 21.0703,
-              "norm_own_1c_wall": 1.0311,
-              "norm_own_1c_tran": 1.0556
+              "norm_own_1c_wall": 1.5536,
+              "norm_own_1c_tran": 1.7974
             },
             {
               "cores": 32,
@@ -2968,8 +3025,8 @@
               "gpu_lu_s": 0.446,
               "norm_ref_1c_wall": 14.5306,
               "norm_ref_1c_tran": 20.194,
-              "norm_own_1c_wall": 0.9957,
-              "norm_own_1c_tran": 1.0117
+              "norm_own_1c_wall": 1.5003,
+              "norm_own_1c_tran": 1.7227
             },
             {
               "cores": 42,
@@ -2989,8 +3046,8 @@
               "gpu_lu_s": 0.451,
               "norm_ref_1c_wall": 14.2593,
               "norm_ref_1c_tran": 19.5543,
-              "norm_own_1c_wall": 0.9771,
-              "norm_own_1c_tran": 0.9796
+              "norm_own_1c_wall": 1.4723,
+              "norm_own_1c_tran": 1.6681
             }
           ]
         }
