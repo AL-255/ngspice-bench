@@ -511,7 +511,7 @@
       name: "Stock ngspice-47",
       commit: "a80f6e3e9",
       commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/a80f6e3e9",
-      color: "#64748b",
+      color: "#fb923c",
       strokeWidth: 2.3,
       markerType: "circle",
       markerRadius: 4.2,
@@ -524,7 +524,7 @@
       name: "opt/zen4-transient (787bf6739)",
       commit: "787bf6739",
       commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/787bf6739",
-      color: "#f59e0b",
+      color: "#f97316",
       strokeWidth: 2.4,
       markerType: "diamond",
       markerRadius: 4.8,
@@ -537,7 +537,7 @@
       name: "opt/zen4-transient (ca8271f90 · Parallel KLU)",
       commit: "ca8271f90",
       commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/ca8271f901ad6c0682e4085ec61ca2bb3b037b89",
-      color: "#8b5cf6",
+      color: "#ea580c",
       strokeWidth: 2.8,
       markerType: "square",
       markerRadius: 4.6,
@@ -550,7 +550,7 @@
       name: "opt/zen4-transient (765aacb74 · Full Parallel Loop)",
       commit: "765aacb74",
       commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/765aacb743a8d425c4b99a71340b7d706daa43b8",
-      color: "#d9423a",
+      color: "#ef4444",
       strokeWidth: 3.1,
       markerType: "circle",
       markerRadius: 5.0,
@@ -563,7 +563,7 @@
       name: "opt/zen4-transient (759fafb64 · Inc-KLU + VLSI Chord)",
       commit: "759fafb64",
       commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/759fafb64cf9bca3bef16efe5d13564b1e7dbead",
-      color: "#0d9488",
+      color: "#dc2626",
       strokeWidth: 2.9,
       markerType: "square",
       markerRadius: 4.7,
@@ -576,10 +576,10 @@
       name: "opt/zen4-transient (d2d76d1cc · Schur Delta-KLU + CTS Chord)",
       commit: "d2d76d1cc",
       commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/d2d76d1ccdb4b8cc2efb028c51c837b16812e11f",
-      color: "#0d9488",
-      strokeWidth: 2.9,
-      markerType: "square",
-      markerRadius: 4.7,
+      color: "#b91c1c",
+      strokeWidth: 3.1,
+      markerType: "circle",
+      markerRadius: 5.2,
     },
     {
       id: "m6_56614c131",
@@ -589,7 +589,7 @@
       name: "Apple M6 · opt/apple-silicon (56614c131)",
       commit: "M6 56614c131",
       commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/56614c131",
-      color: "#0ea5e9",
+      color: "#6b7280",
       strokeWidth: 3.2,
       markerType: "diamond",
       markerRadius: 5.5,
@@ -602,7 +602,7 @@
       name: "Apple M6 · opt/apple-silicon (63150c5a4 · SME2 v2 + ΔA)",
       commit: "M6 63150c5a4",
       commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/63150c5a4",
-      color: "#0284c7",
+      color: "#374151",
       strokeWidth: 3.4,
       markerType: "diamond",
       markerRadius: 5.8,
@@ -611,14 +611,16 @@
       id: "cuda_297ff95a7",
       shortLabel: "RTX 5060 + R9 9955HX · opt/cuda",
       legendCode: "83bfba2d8",
-      badgeSub: " · CUDA FP32+IR + ΔA (16c+1..26SM)",
+      badgeSub: " · 1..16c CPU → +1..26 GPU SMs",
       name: "RTX 5060 + R9 9955HX · opt/cuda (83bfba2d8 · FP32+IR + ΔA)",
       commit: "CUDA 83bfba2d8",
       commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/83bfba2d8",
       color: "#76b900",
+      cpuColor: "#dc2626",
+      gpuTransitionCores: 16,
       strokeWidth: 3.4,
       markerType: "square",
-      markerRadius: 5.8,
+      markerRadius: 5.6,
     },
     {
       id: "m6_gpu_e1c5a5e0d",
@@ -628,7 +630,7 @@
       name: "Apple M6 · opt/apple-silicon-gpu (e1c5a5e0d · Metal 4 Ozaki-II FP64)",
       commit: "M6 GPU e1c5a5e0d",
       commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/e1c5a5e0d44a735d541e44b0896bf4f5a1056067",
-      color: "#6366f1",
+      color: "#111827",
       strokeWidth: 3.4,
       markerType: "diamond",
       markerRadius: 6.2,
@@ -641,7 +643,7 @@
       name: "Xeon E5-1650 v4 · Spectre X 25.1 (+preset=mx)",
       commit: "Spectre X 25.1",
       commitUrl: null,
-      color: "#db2777",
+      color: "#7c3aed",
       strokeWidth: 3.3,
       markerType: "triangle",
       markerRadius: 5.8,
@@ -682,6 +684,9 @@
       return `<svg width="14" height="14" viewBox="0 0 14 14"><rect x="3" y="3" width="8" height="8" transform="rotate(45 7 7)" fill="${def.color}" stroke="${strokeCol}" stroke-width="1.6"/></svg>`;
     }
     if (def.markerType === "square") {
+      if (def.gpuTransitionCores && def.cpuColor) {
+        return `<svg width="14" height="14" viewBox="0 0 14 14"><defs><linearGradient id="lg-${def.id}" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="${def.cpuColor}"/><stop offset="50%" stop-color="${def.cpuColor}"/><stop offset="50%" stop-color="${def.color}"/><stop offset="100%" stop-color="${def.color}"/></linearGradient></defs><rect x="2.5" y="2.5" width="9" height="9" rx="1.5" fill="url(#lg-${def.id})" stroke="#fff" stroke-width="1.6"/></svg>`;
+      }
       return `<svg width="14" height="14" viewBox="0 0 14 14"><rect x="2.5" y="2.5" width="9" height="9" rx="1.5" fill="${def.color}" stroke="var(--surface)" stroke-width="1.6"/></svg>`;
     }
     const strokeCol = (def.id === "d2d76d1cc" || def.id === "765aacb74") ? "#fff" : "var(--surface)";
@@ -995,6 +1000,15 @@
     // Render curves and markers
     const endLabels = [];
     const peakLabels = [];
+    // Define red -> green horizontal gradient for hybrid AMD CPU -> NVIDIA CUDA curve
+    const xCpuEnd = getX(16);
+    const xGpuStart = getX(17.5);
+    svgHtml += `<defs>
+      <linearGradient id="cuda-amd-transition" gradientUnits="userSpaceOnUse" x1="${xCpuEnd.toFixed(2)}" y1="0" x2="${xGpuStart.toFixed(2)}" y2="0">
+        <stop offset="0%" stop-color="#dc2626" />
+        <stop offset="100%" stop-color="#76b900" />
+      </linearGradient>
+    </defs>`;
     processedSeries.forEach((s) => {
       if (!s.points.length) return;
       const sorted = [...s.points].sort((a, b) => a.cores - b.cores);
@@ -1006,7 +1020,9 @@
             return `${idx === 0 ? "M" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`;
           })
           .join(" ");
-        svgHtml += `<path d="${pathD}" fill="none" stroke="${s.color}" stroke-width="${s.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" />`;
+        const useGrad = s.gpuTransitionCores && sorted[0].cores <= s.gpuTransitionCores && sorted[sorted.length - 1].cores > s.gpuTransitionCores;
+        const pathStroke = useGrad ? "url(#cuda-amd-transition)" : s.color;
+        svgHtml += `<path d="${pathD}" fill="none" stroke="${pathStroke}" stroke-width="${s.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" />`;
       } else {
         const onlyPt = sorted[0];
         const ox = getX(onlyPt.cores);
@@ -1050,16 +1066,17 @@
       sorted.forEach((p) => {
         const x = getX(p.cores);
         const y = getY(p.yNorm);
+        const ptColor = (s.gpuTransitionCores && s.cpuColor && p.cores <= s.gpuTransitionCores) ? s.cpuColor : s.color;
         if (s.markerType === "triangle") {
           const r = s.markerRadius;
           const pts = `${x.toFixed(2)},${(y - r * 1.12).toFixed(2)} ${(x + r * 1.02).toFixed(2)},${(y + r * 0.82).toFixed(2)} ${(x - r * 1.02).toFixed(2)},${(y + r * 0.82).toFixed(2)}`;
-          svgHtml += `<polygon points="${pts}" fill="${s.color}" stroke="#fff" stroke-width="1.8" />`;
+          svgHtml += `<polygon points="${pts}" fill="${ptColor}" stroke="#fff" stroke-width="1.8" />`;
         } else if (s.markerType === "diamond") {
-          svgHtml += `<rect x="${(x - s.markerRadius).toFixed(2)}" y="${(y - s.markerRadius).toFixed(2)}" width="${(s.markerRadius * 2).toFixed(2)}" height="${(s.markerRadius * 2).toFixed(2)}" transform="rotate(45 ${x.toFixed(2)} ${y.toFixed(2)})" fill="${s.color}" stroke="var(--surface)" stroke-width="1.8" />`;
+          svgHtml += `<rect x="${(x - s.markerRadius).toFixed(2)}" y="${(y - s.markerRadius).toFixed(2)}" width="${(s.markerRadius * 2).toFixed(2)}" height="${(s.markerRadius * 2).toFixed(2)}" transform="rotate(45 ${x.toFixed(2)} ${y.toFixed(2)})" fill="${ptColor}" stroke="var(--surface)" stroke-width="1.8" />`;
         } else if (s.markerType === "square") {
-          svgHtml += `<rect x="${(x - s.markerRadius).toFixed(2)}" y="${(y - s.markerRadius).toFixed(2)}" width="${(s.markerRadius * 2).toFixed(2)}" height="${(s.markerRadius * 2).toFixed(2)}" rx="1.5" fill="${s.color}" stroke="var(--surface)" stroke-width="1.8" />`;
+          svgHtml += `<rect x="${(x - s.markerRadius).toFixed(2)}" y="${(y - s.markerRadius).toFixed(2)}" width="${(s.markerRadius * 2).toFixed(2)}" height="${(s.markerRadius * 2).toFixed(2)}" rx="1.5" fill="${ptColor}" stroke="var(--surface)" stroke-width="1.8" />`;
         } else {
-          svgHtml += `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${s.markerRadius}" fill="${s.color}" stroke="var(--surface)" stroke-width="2" />`;
+          svgHtml += `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${s.markerRadius}" fill="${ptColor}" stroke="var(--surface)" stroke-width="2" />`;
         }
       });
     });
