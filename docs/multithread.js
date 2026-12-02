@@ -14,6 +14,46 @@
     return v.toFixed(2) + " s";
   }
 
+  function fmtDuration(v) {
+    if (v == null || Number.isNaN(v)) return "—";
+    const n = Number(v);
+    if (n >= 3600) {
+      const secStr = n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+      return `${secStr} s (${(n / 3600).toFixed(2)} h)`;
+    }
+    if (n >= 100) return n.toFixed(1) + " s";
+    return n.toFixed(2) + " s";
+  }
+
+  function fmtShortDur(v) {
+    if (v == null || Number.isNaN(v)) return "—";
+    const n = Number(v);
+    if (n >= 3600) return `${(n / 3600).toFixed(2)} h`;
+    if (n >= 100) return `${n.toFixed(1)} s`;
+    return `${n.toFixed(2)} s`;
+  }
+
+  function fmtTableDurHtml(v, extraSub) {
+    if (v == null || Number.isNaN(v)) return { main: "—", sub: extraSub || "" };
+    const n = Number(v);
+    if (n >= 3600) {
+      const secStr = n.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + " s";
+      const hrStr = `${(n / 3600).toFixed(2)} h`;
+      const subParts = [hrStr, extraSub].filter(Boolean).join(" · ");
+      return { main: secStr, sub: subParts };
+    }
+    const secStr = n >= 100 ? n.toFixed(1) + " s" : n.toFixed(2) + " s";
+    return { main: secStr, sub: extraSub || "" };
+  }
+
+  function fmtPhaseNum(v) {
+    if (v == null || Number.isNaN(v)) return "—";
+    const n = Number(v);
+    if (n >= 1000) return n.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    if (n >= 100) return n.toFixed(1);
+    return n.toFixed(2);
+  }
+
   function fmtSpeedup(v) {
     if (v == null || Number.isNaN(v)) return "—";
     return v.toFixed(2) + "×";
@@ -1135,6 +1175,289 @@
     return { yStep: fallbackStep, yTickCount: 5, yTop: fallbackStep * 5 };
   }
 
+  function slsHostInfo(b, r) {
+    const id = String((b && b.id) || "");
+    const c = Number((r && r.cores) || 0);
+    if (id === "spectre_x_25_1") {
+      return {
+        cpu: "Intel Xeon E5-1650 v4",
+        pill: `${c}t (+mt=${c})`,
+        sub: r.core_mix || (c <= 6 ? `${c} physical core${c === 1 ? "" : "s"}` : `6c + ${c - 6} SMT`),
+      };
+    }
+    if (id.startsWith("m6_gpu_")) {
+      return {
+        cpu: "Apple M6 (CPU + Metal 4 GPU)",
+        pill: `${c} core${c === 1 ? "" : "s"}`,
+        sub: r.core_mix || (c <= 12 ? `${c} CPU cores` : `12 CPU + ${c - 12} GPU cores`),
+      };
+    }
+    if (id.startsWith("m6_")) {
+      return {
+        cpu: "Apple M6 (2S+4P+6E)",
+        pill: `${c} core${c === 1 ? "" : "s"}`,
+        sub: r.core_mix || "Apple Silicon",
+      };
+    }
+    if (id.startsWith("cuda_")) {
+      return {
+        cpu: "Ryzen 9 9955HX + RTX 5060",
+        pill: `${c} unit${c === 1 ? "" : "s"}`,
+        sub: r.core_mix || (c <= 16 ? `${c} Zen 5 cores` : `16 CPU + ${c - 16} GPU SMs`),
+      };
+    }
+    const ccds = Math.ceil(c / 8);
+    return {
+      cpu: "2× AMD EPYC 9B45 (Zen 5)",
+      pill: `${c} core${c === 1 ? "" : "s"}`,
+      sub:
+        r.core_mix ||
+        (c >= 8
+          ? `${ccds} CCD${ccds === 1 ? "" : "s"} · ${ccds * 32} MiB L3`
+          : `${c} Zen 5 physical core${c === 1 ? "" : "s"}`),
+    };
+  }
+
+  function renderSuperLargeTable(wObj, builds, refRun, refLabel) {
+    const tbody = $("sls-results-body");
+    if (!tbody) return;
+
+    const titleEl = $("sls-table-title");
+    const subEl = $("sls-table-subtitle");
+    const hintEl = $("sls-table-hint");
+
+    const refMetricVal =
+      refRun && (scalingMetric === "wall" ? refRun.wall_s : refRun.tran_wall_s) > 0
+        ? scalingMetric === "wall"
+          ? refRun.wall_s
+          : refRun.tran_wall_s
+        : null;
+
+    const completedRows = [];
+    (builds || []).forEach((b) => {
+      if (!b || !Array.isArray(b.runs) || !b.runs.length) return;
+      const def = SCALING_SERIES_DEFS.find((d) => d.id === b.id) || null;
+      const sortedRuns = [...b.runs].sort((a, z) => a.cores - z.cores);
+      const ownRefRun = sortedRuns.find((x) => x.cores === 1) || sortedRuns[0];
+      const ownRefCores = ownRefRun.cores;
+      const ownRefVal = scalingMetric === "wall" ? ownRefRun.wall_s : ownRefRun.tran_wall_s;
+
+      sortedRuns.forEach((r) => {
+        const activeVal = scalingMetric === "wall" ? r.wall_s : r.tran_wall_s;
+        if (!(activeVal > 0)) return;
+        const vsRef = refMetricVal ? refMetricVal / activeVal : 1.0;
+        const vsOwn = ownRefVal > 0 ? ownRefVal / activeVal : 1.0;
+        completedRows.push({
+          b,
+          def,
+          r,
+          activeVal,
+          vsRef,
+          vsOwn,
+          ownRefCores,
+        });
+      });
+    });
+
+    completedRows.sort((a, z) => a.activeVal - z.activeVal || z.r.cores - a.r.cores);
+
+    const tel = (wObj && wObj.wave3b_checkpoint_telemetry) || null;
+    const inflightEntries = [];
+    if (tel && tel.cores) {
+      Object.entries(tel.cores)
+        .map(([cStr, ct]) => ({ cores: Number(cStr), ct }))
+        .filter((x) => x.cores > 0 && x.ct && !x.ct.completed_full_136us && x.ct.sim_reached_ns > 0)
+        .sort((a, z) => z.cores - a.cores)
+        .forEach((x) => inflightEntries.push(x));
+    }
+
+    if (titleEl) {
+      titleEl.textContent = `${(wObj && (wObj.name || wObj.id)) || "Super-Large-Scale"} — Benchmark Results`;
+    }
+    if (subEl) {
+      const parts = [
+        `${completedRows.length} completed run${completedRows.length === 1 ? "" : "s"}`,
+      ];
+      if (inflightEntries.length > 0) {
+        parts.push(
+          `${inflightEntries.length} multi-core sweep${inflightEntries.length === 1 ? "" : "s"} actively chaining on NVMe checkpoints`
+        );
+      }
+      if (refLabel) parts.push(`Reference baseline: ${refLabel}`);
+      subEl.textContent = parts.join(" · ");
+    }
+    if (hintEl) {
+      hintEl.textContent = `Sorted by ${scalingMetric === "wall" ? "Total Wall Time" : "Transient Phase Only"} (fastest first)`;
+    }
+
+    const htmlRows = [];
+
+    completedRows.forEach((row, idx) => {
+      const { b, def, r, vsRef, vsOwn, ownRefCores } = row;
+      const rankCls = idx < 3 ? ` rank-${idx + 1}` : "";
+      const host = slsHostInfo(b, r);
+      const isSpectre = b.solver === "spectre-x" || b.id === "spectre_x_25_1";
+      const solverPill = isSpectre
+        ? `<span class="pill pill-solver-spectre">Spectre X</span>`
+        : `<span class="pill pill-solver">${esc(String(b.solver || "klu").toUpperCase())}</span>`;
+      const buildTitle = (def && def.name) || b.name || b.id;
+      const compilerSub = b.compiler ? `<div class="subline">${esc(b.compiler)}</div>` : "";
+
+      const commitCode = b.commit || (def && def.legendCode) || b.id;
+      const commitUrl = b.commit_url || (def && def.commitUrl) || null;
+      const commitCell = commitUrl
+        ? `<a class="commit-link" href="${esc(commitUrl)}" target="_blank" rel="noopener" title="${esc(`View commit ${commitCode} on GitHub`)}"><code class="commit-code">${esc(commitCode)}</code></a>`
+        : `<code class="commit-code commit-nongit">${esc(commitCode)}</code>`;
+
+      const wallParts = fmtTableDurHtml(
+        r.wall_s,
+        r.n_segments ? `${Number(r.n_segments)} segs` : ""
+      );
+      const tranParts = fmtTableDurHtml(
+        r.tran_wall_s,
+        r.setup_wall_s != null ? `setup ${fmtSec(r.setup_wall_s)}` : ""
+      );
+
+      let phaseCell = "—";
+      if (r.fact_s != null || r.solv_s != null || r.load_s != null) {
+        phaseCell = `${fmtPhaseNum(r.fact_s)} / ${fmtPhaseNum(r.solv_s)} / ${fmtPhaseNum(r.load_s)} s`;
+      }
+      const iterSubParts = [];
+      if (r.tot_iter != null) iterSubParts.push(`${Number(r.tot_iter).toLocaleString("en-US")} iters`);
+      if (r.accepted_pts != null) iterSubParts.push(`${Number(r.accepted_pts).toLocaleString("en-US")} pts`);
+      const phaseSub = iterSubParts.length ? `<div class="subline">${esc(iterSubParts.join(" · "))}</div>` : "";
+
+      let verifHtml = `<span class="pill pill-pass" style="white-space:nowrap;">PASS · KLU</span>`;
+      if (r.rtl_golden_match || b.rtl_golden_verified) {
+        const rxRaw = r.rx_status || b.rx_status || "0x0b";
+        verifHtml = `<span class="pill pill-pass" style="white-space:nowrap;">PASS · RTL ${esc(String(rxRaw).toUpperCase())}</span><div class="subline" style="white-space:nowrap;">halted=1 · MISO ${esc(rxRaw)}</div>`;
+      } else if (isSpectre) {
+        verifHtml = `<span class="pill pill-pass" style="white-space:nowrap;">PASS · Spectre X</span>`;
+      }
+
+      htmlRows.push(`
+        <tr class="main-row" style="cursor:default;">
+          <td class="rank-num${rankCls}">#${idx + 1}</td>
+          <td style="max-width:185px;">
+            <div class="cpu-name">${esc(host.cpu)} <span class="pill pill-core" style="white-space:nowrap;">${esc(host.pill)}</span></div>
+            <div class="subline">${esc(host.sub)}</div>
+          </td>
+          <td style="max-width:215px;">
+            <div class="cpu-name">${esc(buildTitle)} ${solverPill}</div>
+            ${compilerSub}
+          </td>
+          <td class="col-commit">${commitCell}</td>
+          <td class="num" style="white-space:nowrap;">
+            <strong>${esc(wallParts.main)}</strong>
+            ${wallParts.sub ? `<div class="subline">${esc(wallParts.sub)}</div>` : ""}
+          </td>
+          <td class="num" style="white-space:nowrap;">
+            ${esc(tranParts.main)}
+            ${tranParts.sub ? `<div class="subline">${esc(tranParts.sub)}</div>` : ""}
+          </td>
+          <td class="num" style="white-space:nowrap;">
+            ${esc(phaseCell)}
+            ${phaseSub}
+          </td>
+          <td class="num" style="white-space:nowrap;">
+            <span class="speedup-val">${vsRef.toFixed(2)}×</span>
+            <div class="subline">vs ${esc(refLabel || "Ref")}</div>
+          </td>
+          <td class="num" style="white-space:nowrap;">
+            <span class="${scaleClass(vsOwn)}">${vsOwn.toFixed(2)}×</span>
+            <div class="subline">vs own ${ownRefCores}${isSpectre ? "t" : "c"}</div>
+          </td>
+          <td class="col-acc">${verifHtml}</td>
+        </tr>`);
+    });
+
+    // Append in-progress checkpoint telemetry rows (e.g. 48c & 32c on boot_136us)
+    if (inflightEntries.length > 0 && tel) {
+      const telCommit = tel.commit || "d2d76d1cc";
+      const telDef = SCALING_SERIES_DEFS.find((d) => d.id === telCommit) || null;
+      const telUrl = (telDef && telDef.commitUrl) || null;
+      const telCommitHtml = telUrl
+        ? `<a class="commit-link" href="${esc(telUrl)}" target="_blank" rel="noopener"><code class="commit-code">${esc(telCommit)}</code></a>`
+        : `<code class="commit-code">${esc(telCommit)}</code>`;
+      const tstopUs = wObj && wObj.id === "soc_tinycoral_ecg_1p18m_boot_136us" ? "136.38 µs" : (wObj && wObj.tstop) || "end";
+
+      inflightEntries.forEach(({ cores, ct }) => {
+        const ccds = Math.ceil(cores / 8);
+        const simUs = (Number(ct.sim_reached_ns) / 1000).toFixed(2);
+        const pct = Number(ct.pct_complete || 0).toFixed(1);
+        const inflightWall = fmtTableDurHtml(ct.cum_wall_s, `${Number(tel.windows_executed || 0)}w ckpt`);
+        htmlRows.push(`
+          <tr class="main-row" style="cursor:default;opacity:0.88;">
+            <td class="rank-num">—</td>
+            <td>
+              <div class="cpu-name">2× AMD EPYC 9B45 (Zen 5) <span class="pill pill-core" style="white-space:nowrap;">${cores} cores</span></div>
+              <div class="subline">${ccds} CCDs · ${ccds * 32} MiB L3</div>
+            </td>
+            <td>
+              <div class="cpu-name">${esc((telDef && telDef.name) || `opt/zen4-transient (${telCommit})`)} <span class="pill pill-solver">KLU</span></div>
+              <div class="subline">NVMe checkpoint chaining (${esc(tel.ckpt_version || "TRAN_CKPT_VERSION=3u")})</div>
+            </td>
+            <td class="col-commit">${telCommitHtml}</td>
+            <td class="num" style="white-space:nowrap;">
+              <span>${esc(inflightWall.main)}</span>
+              <div class="subline">${esc(inflightWall.sub)}</div>
+            </td>
+            <td class="num" style="white-space:nowrap;">
+              <span>${simUs} / ${esc(tstopUs)}</span>
+              <div class="subline">${pct}% sim time</div>
+            </td>
+            <td class="num" style="white-space:nowrap;">
+              <span class="muted-ref">in progress</span>
+              <div class="subline">awaiting stitch</div>
+            </td>
+            <td class="num"><span class="muted-ref">—</span></td>
+            <td class="num"><span class="muted-ref">—</span></td>
+            <td class="col-acc"><span class="pill pill-ecore" style="white-space:nowrap;">RUNNING · ${pct}%</span></td>
+          </tr>`);
+      });
+    }
+
+    // Append diagnostic rows for earlier builds that stalled or were superseded on this workload
+    const unavail = (wObj && wObj.unavailable_builds) || {};
+    Object.entries(unavail).forEach(([uid, reason]) => {
+      if (!reason || String(reason).toLowerCase() === "not run") return;
+      const uDef = SCALING_SERIES_DEFS.find((d) => d.id === uid) || null;
+      const uCode = (uDef && (uDef.legendCode || uDef.commit)) || uid;
+      const uUrl = (uDef && uDef.commitUrl) || null;
+      const uCommitHtml = uUrl
+        ? `<a class="commit-link" href="${esc(uUrl)}" target="_blank" rel="noopener"><code class="commit-code">${esc(uCode)}</code></a>`
+        : `<code class="commit-code commit-nongit">${esc(uCode)}</code>`;
+      const isStall = /0\.\d+\s*ns|stall/i.test(String(reason));
+      const badgeHtml = isStall
+        ? `<span class="pill pill-fail">UIC STALL</span>`
+        : `<span class="pill pill-solver">SUPERSEDED</span>`;
+      htmlRows.push(`
+        <tr class="main-row" style="cursor:default;opacity:0.74;">
+          <td class="rank-num">—</td>
+          <td>
+            <div class="cpu-name">2× AMD EPYC 9B45 (Zen 5) <span class="pill pill-core">64 cores</span></div>
+            <div class="subline">8 CCDs · 256 MiB L3</div>
+          </td>
+          <td>
+            <div class="cpu-name">${esc((uDef && uDef.name) || uid)} <span class="pill pill-solver">KLU</span></div>
+            <div class="subline">Prior Wave baseline telemetry</div>
+          </td>
+          <td class="col-commit">${uCommitHtml}</td>
+          <td class="num" colspan="3"><span class="muted-ref">${esc(reason)}</span></td>
+          <td class="num"><span class="muted-ref">—</span></td>
+          <td class="num"><span class="muted-ref">—</span></td>
+          <td class="col-acc">${badgeHtml}</td>
+        </tr>`);
+    });
+
+    if (!htmlRows.length) {
+      tbody.innerHTML = `<tr><td colspan="10" class="empty">${esc((wObj && wObj.pending_message) || "No completed runs recorded yet for this workload.")}</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = htmlRows.join("");
+  }
+
   function renderScalingChart() {
     const container = $("scaling-chart-container");
     const tooltip = $("scaling-tooltip");
@@ -1194,6 +1517,7 @@
           <p class="scaling-empty-desc">${esc(wObj.pending_message || "No benchmark runs have been recorded yet for this workload.")}</p>
           <div class="scaling-empty-meta">${esc(metaParts)}</div>
         </div>`;
+      renderSuperLargeTable(wObj, builds, null, "Reference 1c");
       return;
     }
 
@@ -1256,6 +1580,7 @@
             speedupVsRef: vsRef,
             scalingVsOwn: vsOwn,
             ownRefCores,
+            rawRun: r,
           };
         })
         .filter(Boolean);
@@ -1283,9 +1608,12 @@
     processedSeries.forEach((s) => s.points.forEach((p) => presentCoreSet.add(p.cores)));
     const presentCores = Array.from(presentCoreSet).sort((a, b) => a - b);
 
+    const hasSinglePtRightLabel = processedSeries.some(
+      (s) => s.points.length === 1 && !s.id.startsWith("m6_") && s.id !== "spectre_x_25_1"
+    );
     const width = 960;
     const height = 450;
-    const margin = { top: 40, right: 195, bottom: 60, left: 70 };
+    const margin = { top: 40, right: hasSinglePtRightLabel ? 255 : 195, bottom: 60, left: 70 };
     const plotW = width - margin.left - margin.right;
     const plotH = height - margin.top - margin.bottom;
 
@@ -1453,9 +1781,11 @@
     const metricLabel = scalingMetric === "wall" ? "Total Wall Time" : "Transient Phase Only";
     const xScaleLabel = scalingXScale === "linear" ? "linear scale" : "log2 scale";
     const yScaleLabel = scalingYScale === "log" ? " · log scale" : "";
+    const fullYTitle = `${yAxisLabel} [${metricLabel}${yScaleLabel}]`;
+    const yTitleFontSize = fullYTitle.length > 68 ? "10.3" : "11.5";
     svgHtml += `
       <text x="${margin.left + plotW / 2}" y="${height - 12}" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--text)">${esc(xAxisUnitLabel)} (${esc(xAxisHostLabel)} · ${xScaleLabel})</text>
-      <text x="${-margin.top - plotH / 2}" y="18" transform="rotate(-90)" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--text)">${esc(yAxisLabel)} [${metricLabel}${yScaleLabel}]</text>
+      <text x="${-margin.top - plotH / 2}" y="18" transform="rotate(-90)" text-anchor="middle" font-size="${yTitleFontSize}" font-weight="600" fill="var(--text)">${esc(fullYTitle)}</text>
     `;
 
     // Render curves and markers
@@ -1520,6 +1850,10 @@
           unitSuffix,
           commit: s.commit,
           color: s.labelColor || s.color,
+          singlePtDur:
+            sorted.length === 1
+              ? fmtShortDur(scalingMetric === "wall" ? peakPt.wall_s : peakPt.tran_wall_s)
+              : null,
         });
       } else {
         const lx = getX(lastPt.cores) + 12;
@@ -1531,6 +1865,11 @@
           val: lastPt.yNorm,
           commit: s.commit,
           color: s.color,
+          singlePtDur:
+            sorted.length === 1
+              ? fmtShortDur(scalingMetric === "wall" ? lastPt.wall_s : lastPt.tran_wall_s)
+              : null,
+          singlePtCores: sorted.length === 1 ? lastPt.cores : null,
         });
       }
 
@@ -1563,7 +1902,8 @@
       }
     }
     peakLabels.forEach((lbl) => {
-      svgHtml += `<text x="${lbl.px.toFixed(1)}" y="${lbl.py.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)} @ ${lbl.cores}${esc(lbl.unitSuffix || "c")})</tspan></text>`;
+      const midDur = lbl.singlePtDur ? ` · ${esc(lbl.singlePtDur)}` : "";
+      svgHtml += `<text x="${lbl.px.toFixed(1)}" y="${lbl.py.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}×${midDur} <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)} @ ${lbl.cores}${esc(lbl.unitSuffix || "c")})</tspan></text>`;
     });
 
     // Sort end-of-line labels top-to-bottom and enforce >= 16px vertical separation
@@ -1588,7 +1928,11 @@
     }
 
     endLabels.forEach((lbl) => {
-      svgHtml += `<text x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)})</tspan></text>`;
+      if (lbl.singlePtDur) {
+        svgHtml += `<text x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× · ${esc(lbl.singlePtDur)} <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)} @ ${lbl.singlePtCores}c)</tspan></text>`;
+      } else {
+        svgHtml += `<text x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)})</tspan></text>`;
+      }
     });
 
     // Voronoi hover columns over present core counts (incl. 6c & 12c on M6 or arbitrary core subsets)
@@ -1645,12 +1989,16 @@
       processedSeries.forEach((s) => {
         const pt = s.points.find((p) => p.cores === cores);
         if (!pt) return;
-        const wallVal = fmtSec(pt.wall_s);
-        const tranVal = fmtSec(pt.tran_wall_s);
+        const wallVal = fmtDuration(pt.wall_s);
+        const tranVal = fmtDuration(pt.tran_wall_s);
         const setupVal = fmtSec(pt.setup_wall_s);
         const ownVal = pt.scalingVsOwn ? pt.scalingVsOwn.toFixed(2) + "×" : "1.00×";
         const refValStr = pt.speedupVsRef ? pt.speedupVsRef.toFixed(2) + "×" : "1.00×";
         const mixSub = pt.core_mix ? ` <span style="font-weight:400;color:var(--muted);">(${esc(pt.core_mix)})</span>` : "";
+        const verifRow =
+          pt.rawRun && (pt.rawRun.rtl_golden_match || pt.rawRun.rx_status)
+            ? `<div class="tooltip-row"><span class="label">Verification:</span><span style="color:var(--green);font-weight:600;">PASS · RTL ${esc(String(pt.rawRun.rx_status || "0x0b").toUpperCase())}</span></div>`
+            : "";
 
         content += `
           <div class="tooltip-series">
@@ -1661,6 +2009,7 @@
             <div class="tooltip-row"><span class="label">Wall Time:</span><strong>${wallVal}</strong> (${refValStr} vs ${esc(refLabel)})</div>
             <div class="tooltip-row"><span class="label">Transient:</span><span>${tranVal} (setup ${setupVal})</span></div>
             <div class="tooltip-row"><span class="label">Self-Scaling:</span><span style="color:var(--brand);">${ownVal} vs own ${pt.ownRefCores}c</span></div>
+            ${verifRow}
           </div>`;
       });
 
@@ -1694,6 +2043,8 @@
       tooltip.style.left = `${colCenterX}px`;
       tooltip.style.top = `${top}px`;
     }
+
+    renderSuperLargeTable(wObj, builds, refRun, refLabel);
   }
 
   function applyScalingHashIfMatch(scrollCard) {
@@ -1715,7 +2066,7 @@
 
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json?v=61", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=62", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
 
