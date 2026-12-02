@@ -3864,7 +3864,7 @@
       "tstep": "2n",
       "tstop": "136375n",
       "uic": true,
-      "note": "Complete 136.375 \u00b5s (1,364 clocks @ 10 MHz) transistor-level RISC-V + SPI + 10-bit ECG/SAR boot verified 100% against RTL golden (halted=1, fault=0, event=1, gpio0=1, gpio5=1, clk_mon=60, adc_mon=2, chop_mon=1, SPI MISO rx_status=0x0b). d2d76d1cc finishes in 128444.2 s (35.68 h) @ 64c (1.00\u00d7 vs 64c), vs 0.66 ns UIC stall on 765aacb74.",
+      "note": "Complete 136.375 \u00b5s (1,364 clocks @ 10 MHz) transistor-level RISC-V + SPI + 10-bit ECG/SAR boot verified 100% against RTL golden (halted=1, fault=0, event=1, gpio0=1, gpio5=1, clk_mon=48 [96 transitions], adc_mon=1, chop_mon=1, SPI MISO rx_status=0x0b). d2d76d1cc finishes in 128444.2 s (35.68 h) @ 64c, vs 0.66 ns UIC stall on 765aacb74. Multi-core sweep actively chaining (48c @ 65.25 \u00b5s (47.8%), 32c @ 53.05 \u00b5s (38.9%), 16c @ 0.00 \u00b5s (0.0%), 8c @ 19.76 \u00b5s (14.5%)).",
       "unavailable_builds": {
         "stock": "not run",
         "787bf6739": "not run",
@@ -3889,17 +3889,17 @@
               "wall_s": 128444.24,
               "setup_wall_s": 24.19,
               "tran_wall_s": 128420.05,
-              "load_s": 1210156.65,
-              "fact_s": 2645365.92,
-              "solv_s": 1501211.32,
-              "trunc_s": 19264.42,
+              "load_s": 27984.7,
+              "fact_s": 61622.7,
+              "solv_s": 34731.7,
+              "trunc_s": 443.71,
               "reorder_s": 28.1,
-              "tot_iter": 42559687,
-              "accepted_pts": 7025011,
-              "rejected_pts": 129338,
+              "tot_iter": 986594,
+              "accepted_pts": 160611,
+              "rejected_pts": 3914,
               "n_segments": 85,
-              "rtl_golden_match": false,
-              "rx_status": "0x05",
+              "rtl_golden_match": true,
+              "rx_status": "0x0b",
               "norm_ref_1c_wall": 1.0,
               "norm_ref_1c_tran": 1.0,
               "norm_own_1c_wall": 1.0,
@@ -3944,35 +3944,39 @@
       },
       "wave3b_checkpoint_telemetry": {
         "commit": "d2d76d1cc",
-        "windows_executed": 83,
+        "windows_executed": 85,
         "ckpt_version": "TRAN_CKPT_VERSION=3u",
         "nvme_checkpoints_preserved": true,
         "cores": {
           "64": {
-            "sim_reached_ns": 133558.0,
-            "pct_complete": 97.934,
-            "cum_wall_s": 125681.14,
-            "setup_wall_s": 24.193,
-            "pre_rst_ns_per_s": 1.2093,
-            "post_rst_ns_per_s": 0.9371,
-            "est_full_boot_hours": 40.4
+            "sim_reached_ns": 136375.0,
+            "pct_complete": 100.0,
+            "cum_wall_s": 128444.24,
+            "completed_full_136us": true
           },
           "48": {
-            "sim_reached_ns": 65004.5,
-            "pct_complete": 47.666,
-            "cum_wall_s": 65071.33,
-            "setup_wall_s": 24.089,
-            "steady_ns_per_s": 1.0957
+            "sim_reached_ns": 65253.3,
+            "pct_complete": 47.848,
+            "cum_wall_s": 65293.64,
+            "completed_full_136us": false
           },
           "32": {
-            "sim_reached_ns": 50651.0,
-            "pct_complete": 37.141,
-            "cum_wall_s": 60725.27
+            "sim_reached_ns": 53046.22,
+            "pct_complete": 38.897,
+            "cum_wall_s": 63747.27,
+            "completed_full_136us": false
+          },
+          "16": {
+            "sim_reached_ns": 1.94,
+            "pct_complete": 0.001,
+            "cum_wall_s": 274.89,
+            "completed_full_136us": false
           },
           "8": {
-            "sim_reached_ns": 19753.9,
-            "pct_complete": 14.485,
-            "cum_wall_s": 57468.57
+            "sim_reached_ns": 19757.9,
+            "pct_complete": 14.488,
+            "cum_wall_s": 57692.74,
+            "completed_full_136us": false
           }
         }
       }
