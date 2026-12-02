@@ -2867,6 +2867,44 @@
           "solver": "klu",
           "runs": [
             {
+              "cores": 1,
+              "core_mix": "1 CPU (Zen 5) + 0 GPU SMs",
+              "wall_s": 354.53,
+              "setup_wall_s": 22.79,
+              "tran_wall_s": 331.74,
+              "load_s": 99.74,
+              "fact_s": 198.41,
+              "solv_s": 10.24,
+              "trunc_s": 0.4,
+              "reorder_s": 19.34,
+              "tot_iter": 213,
+              "accepted_pts": 66,
+              "rejected_pts": 1,
+              "norm_ref_1c_wall": 3.5334,
+              "norm_ref_1c_tran": 3.7029,
+              "norm_own_1c_wall": 1.0,
+              "norm_own_1c_tran": 1.0
+            },
+            {
+              "cores": 2,
+              "core_mix": "2 CPU (Zen 5) + 0 GPU SMs",
+              "wall_s": 175.57,
+              "setup_wall_s": 24.38,
+              "tran_wall_s": 151.19,
+              "load_s": 58.45,
+              "fact_s": 60.67,
+              "solv_s": 8.6,
+              "trunc_s": 0.29,
+              "reorder_s": 20.73,
+              "tot_iter": 207,
+              "accepted_pts": 66,
+              "rejected_pts": 1,
+              "norm_ref_1c_wall": 7.1349,
+              "norm_ref_1c_tran": 8.1249,
+              "norm_own_1c_wall": 2.0193,
+              "norm_own_1c_tran": 2.1942
+            },
+            {
               "cores": 4,
               "core_mix": "4 CPU (Zen 5) + 0 GPU SMs",
               "wall_s": 129.34,
@@ -2882,8 +2920,8 @@
               "rejected_pts": 1,
               "norm_ref_1c_wall": 9.6852,
               "norm_ref_1c_tran": 11.7225,
-              "norm_own_1c_wall": 1.0,
-              "norm_own_1c_tran": 1.0
+              "norm_own_1c_wall": 2.7411,
+              "norm_own_1c_tran": 3.1658
             },
             {
               "cores": 8,
@@ -2901,8 +2939,8 @@
               "rejected_pts": 1,
               "norm_ref_1c_wall": 12.0543,
               "norm_ref_1c_tran": 15.4496,
-              "norm_own_1c_wall": 1.2446,
-              "norm_own_1c_tran": 1.3179
+              "norm_own_1c_wall": 3.4116,
+              "norm_own_1c_tran": 4.1723
             },
             {
               "cores": 16,
@@ -2920,8 +2958,8 @@
               "rejected_pts": 1,
               "norm_ref_1c_wall": 13.2419,
               "norm_ref_1c_tran": 17.3699,
-              "norm_own_1c_wall": 1.3672,
-              "norm_own_1c_tran": 1.4818
+              "norm_own_1c_wall": 3.7477,
+              "norm_own_1c_tran": 4.6909
             },
             {
               "cores": 17,
@@ -2941,8 +2979,8 @@
               "gpu_lu_s": 0.957,
               "norm_ref_1c_wall": 14.5932,
               "norm_ref_1c_tran": 19.961,
-              "norm_own_1c_wall": 1.5068,
-              "norm_own_1c_tran": 1.7028
+              "norm_own_1c_wall": 4.1301,
+              "norm_own_1c_tran": 5.3906
             },
             {
               "cores": 18,
@@ -2962,8 +3000,8 @@
               "gpu_lu_s": 0.629,
               "norm_ref_1c_wall": 14.8387,
               "norm_ref_1c_tran": 20.5418,
-              "norm_own_1c_wall": 1.5321,
-              "norm_own_1c_tran": 1.7523
+              "norm_own_1c_wall": 4.1996,
+              "norm_own_1c_tran": 5.5475
             },
             {
               "cores": 20,
@@ -2983,8 +3021,8 @@
               "gpu_lu_s": 0.51,
               "norm_ref_1c_wall": 14.6307,
               "norm_ref_1c_tran": 20.2807,
-              "norm_own_1c_wall": 1.5106,
-              "norm_own_1c_tran": 1.7301
+              "norm_own_1c_wall": 4.1407,
+              "norm_own_1c_tran": 5.477
             },
             {
               "cores": 24,
@@ -3004,8 +3042,8 @@
               "gpu_lu_s": 0.448,
               "norm_ref_1c_wall": 15.0472,
               "norm_ref_1c_tran": 21.0703,
-              "norm_own_1c_wall": 1.5536,
-              "norm_own_1c_tran": 1.7974
+              "norm_own_1c_wall": 4.2586,
+              "norm_own_1c_tran": 5.6902
             },
             {
               "cores": 32,
@@ -3025,8 +3063,8 @@
               "gpu_lu_s": 0.446,
               "norm_ref_1c_wall": 14.5306,
               "norm_ref_1c_tran": 20.194,
-              "norm_own_1c_wall": 1.5003,
-              "norm_own_1c_tran": 1.7227
+              "norm_own_1c_wall": 4.1124,
+              "norm_own_1c_tran": 5.4536
             },
             {
               "cores": 42,
@@ -3046,8 +3084,8 @@
               "gpu_lu_s": 0.451,
               "norm_ref_1c_wall": 14.2593,
               "norm_ref_1c_tran": 19.5543,
-              "norm_own_1c_wall": 1.4723,
-              "norm_own_1c_tran": 1.6681
+              "norm_own_1c_wall": 4.0356,
+              "norm_own_1c_tran": 5.2808
             }
           ]
         }
