@@ -218,42 +218,424 @@
     }
   }
 
+  let mtBaseline = "stock";
+  let mtXScale = "log";
+  let mtYScale = "linear";
+
+  function mtSeriesStyle(e) {
+    const isSpectre = isSpectreEntry(e);
+    const solver = String(e.solver || "").toLowerCase();
+    const isSparse = solver === "sparse";
+    const commit = String(e.short_commit || "").toLowerCase();
+    const cpu = String((e.host && e.host.cpu_model) || "").toLowerCase();
+    const bname = String((e.build && e.build.name) || "").toLowerCase();
+
+    if (isSpectre) {
+      return { color: "#7c3aed", markerType: "triangle", markerRadius: 5.2, strokeWidth: 3.0, dashed: false };
+    }
+    if (bname.includes("cuda")) {
+      return { color: "#76b900", markerType: "square", markerRadius: 5.0, strokeWidth: 3.1, dashed: false };
+    }
+    if (cpu.includes("apple") || /\bm[1-9]\b/.test(cpu)) {
+      return {
+        color: isSparse ? "#94a3b8" : "#374151",
+        markerType: "diamond",
+        markerRadius: 5.2,
+        strokeWidth: isSparse ? 2.2 : 3.1,
+        dashed: isSparse,
+      };
+    }
+    if (cpu.includes("amd") || cpu.includes("ryzen") || cpu.includes("epyc")) {
+      const amdMap = {
+        d2d76d1cc: { color: "#b91c1c", markerType: "circle", r: 5.2 },
+        "759fafb64": { color: "#dc2626", markerType: "square", r: 4.8 },
+        "765aacb74": { color: "#ef4444", markerType: "circle", r: 5.0 },
+        ca8271f90: { color: "#ea580c", markerType: "square", r: 4.6 },
+        "787bf6739": { color: "#f97316", markerType: "diamond", r: 4.8 },
+        a80f6e3e9: { color: "#fb923c", markerType: "circle", r: 4.4 },
+      };
+      const hit = amdMap[commit] || { color: "#dc2626", markerType: "circle", r: 4.8 };
+      return {
+        color: hit.color,
+        markerType: hit.markerType,
+        markerRadius: isSparse ? Math.max(4.0, hit.r - 0.5) : hit.r,
+        strokeWidth: isSparse ? 2.2 : 3.0,
+        dashed: isSparse,
+      };
+    }
+    return {
+      color: isSparse ? "#60a5fa" : "#2563eb",
+      markerType: "circle",
+      markerRadius: 4.8,
+      strokeWidth: isSparse ? 2.2 : 3.0,
+      dashed: isSparse,
+    };
+  }
+
   function renderBarChart(rows, workload) {
-    const chart = $("bar-chart");
-    $("chart-title").textContent = `Multi-Thread Wall Time — ${workload} (Lower is Faster)`;
+    const container = $("mt-scaling-chart-container");
+    const legendEl = $("mt-scaling-legend");
+    const tooltip = $("mt-scaling-tooltip");
+    if (!container) return;
+
+    const wLabel =
+      workload === "probe_geomean"
+        ? "Probe Suite Geomean"
+        : workload === "tran_probe_geomean"
+        ? "Transient-Only Probe Geomean"
+        : workload;
+    const titleEl = $("chart-title");
+    if (titleEl) titleEl.textContent = `Multi-Thread Scaling — ${wLabel}`;
 
     if (!rows.length) {
-      chart.innerHTML = `<div class="empty">No matching multi-thread entries for the current filters.</div>`;
+      if (legendEl) legendEl.innerHTML = "";
+      container.innerHTML = `<div class="empty">No matching multi-thread entries for the current filters.</div>`;
       return;
     }
 
-    const bc = window.NgspiceBarChart;
-    const items = rows.map(({ e, m }) => {
-      const isSpectre = isSpectreEntry(e);
-      const isStock = (e.build.name || "").toLowerCase().includes("stock");
-      const cpuBase = bc.compactCpuName(e.host.cpu_model);
-      const label = `${cpuBase} · ${e.num_threads}t`;
-      const algo = formatSolverLabel(e.solver);
-      const presetMatch = isSpectre && (e.build.name || "").match(/preset=([a-z0-9]+)/i);
-      const commitTag = !isSpectre && e.short_commit ? ` ${e.short_commit.slice(0, 7)}` : "";
-      const sublabel = isSpectre
-        ? (presetMatch ? `Spectre X ${presetMatch[1]}` : "Spectre X")
-        : `${algo}${isStock ? " Stock" : ""}${commitTag}`;
-      return {
+    // Group filtered rows into series by CPU + Build + Commit + Solver
+    const groupMap = new Map();
+    rows.forEach(({ e, m }) => {
+      const yVal = mtBaseline === "own" ? m.scaling : m.speedup;
+      if (yVal == null || Number.isNaN(yVal) || yVal <= 0) return;
+      const key = `${e.host.cpu_model}||${e.build.name}||${e.short_commit || ""}||${e.solver}`;
+      if (!groupMap.has(key)) {
+        const style = mtSeriesStyle(e);
+        const cpuShort = shortCpuName(e.host.cpu_model);
+        const solverLbl = formatSolverLabel(e.solver);
+        const isSpectre = isSpectreEntry(e);
+        const code = isSpectre ? (e.short_commit || "25.1") : (e.short_commit || "N/A");
+        const label = isSpectre
+          ? `${cpuShort} · Spectre X`
+          : `${cpuShort} · ${solverLbl}`;
+        const commitTag = isSpectre ? "Spectre X" : `${code} ${solverLbl}`;
+        groupMap.set(key, {
+          id: `mt_${groupMap.size}`,
+          key,
+          label,
+          code,
+          commit: commitTag,
+          commitUrl: e.commit_url || null,
+          cpuModel: e.host.cpu_model,
+          buildName: e.build.name,
+          solverLabel: solverLbl,
+          ...style,
+          points: [],
+        });
+      }
+      groupMap.get(key).points.push({
+        cores: Number(e.num_threads) || 1,
+        yNorm: yVal,
         wall: m.wall,
         speedup: m.speedup,
         scaling: m.scaling,
-        label,
-        sublabel,
-        vendor: bc.classifyVendor(e),
-        tooltipTitle: `${e.host.cpu_model} [${e.num_threads}t]`,
-        tooltipBuild: `${e.build.name} · ${algo}${e.short_commit ? ` (${e.short_commit})` : ""}`,
-      };
+        pass: m.pass,
+        accText: m.accText,
+      });
     });
 
-    bc.render(chart, items, {
-      maxBars: 16,
-      emptyText: "No matching multi-thread entries for the current filters.",
+    const seriesList = Array.from(groupMap.values()).filter((s) => s.points.length > 0);
+    if (!seriesList.length) {
+      if (legendEl) legendEl.innerHTML = "";
+      container.innerHTML = `<div class="empty">No ${mtBaseline === "own" ? "same-CPU 1t scaling" : "speedup"} points available for the current filters.</div>`;
+      return;
+    }
+
+    // Populate legend
+    if (legendEl) {
+      legendEl.innerHTML = seriesList
+        .map((s) => {
+          const markerSvg = renderLegendMarkerSvg(s);
+          const dashNote = s.dashed ? " · dashed" : "";
+          const inner = `<span class="legend-marker">${markerSvg}</span><strong>${esc(s.label)}</strong> (<code>${esc(s.code)}</code>${dashNote})`;
+          if (s.commitUrl) {
+            return `<a class="legend-item" href="${esc(s.commitUrl)}" target="_blank" rel="noopener" title="${esc(`${s.cpuModel} — ${s.buildName}`)}">${inner}</a>`;
+          }
+          return `<span class="legend-item legend-static" title="${esc(`${s.cpuModel} — ${s.buildName}`)}">${inner}</span>`;
+        })
+        .join("");
+    }
+
+    const presentCoreSet = new Set();
+    seriesList.forEach((s) => s.points.forEach((p) => presentCoreSet.add(p.cores)));
+    const presentCores = Array.from(presentCoreSet).sort((a, b) => a - b);
+
+    const width = 960;
+    const height = 430;
+    const margin = { top: 38, right: 195, bottom: 58, left: 70 };
+    const plotW = width - margin.left - margin.right;
+    const plotH = height - margin.top - margin.bottom;
+
+    const minAxisCore = Math.min(1, ...presentCores);
+    const maxAxisCore = Math.max(64, ...presentCores);
+    let getX;
+    let axisCores;
+    if (mtXScale === "linear") {
+      const minCoreLin = 1;
+      const spanLin = Math.max(1, maxAxisCore - minCoreLin);
+      getX = (cores) => margin.left + ((Math.max(1, cores) - minCoreLin) / spanLin) * plotW;
+      const linStep = maxAxisCore <= 64 ? 8 : 16;
+      axisCores = [1];
+      for (let c = linStep; c <= maxAxisCore; c += linStep) axisCores.push(c);
+      if (axisCores[axisCores.length - 1] !== maxAxisCore) axisCores.push(maxAxisCore);
+    } else {
+      const minLog = Math.log2(Math.max(1, minAxisCore));
+      const maxLog = Math.log2(maxAxisCore);
+      getX = (cores) => {
+        const logVal = Math.log2(Math.max(1, cores));
+        return margin.left + ((logVal - minLog) / Math.max(maxLog - minLog, 1e-6)) * plotW;
+      };
+      const baseSteps = [1, 2, 4, 8, 16, 32, 48, 64];
+      axisCores = [...baseSteps];
+      presentCores.forEach((c) => {
+        if (!axisCores.includes(c)) {
+          const cx = getX(c);
+          if (axisCores.every((ac) => Math.abs(getX(ac) - cx) >= 24)) axisCores.push(c);
+        }
+      });
+      axisCores.sort((a, b) => a - b);
+    }
+
+    let maxY = 1.0;
+    let minPosY = Infinity;
+    seriesList.forEach((s) => {
+      s.points.forEach((p) => {
+        if (p.yNorm > maxY) maxY = p.yNorm;
+        if (p.yNorm > 0 && p.yNorm < minPosY) minPosY = p.yNorm;
+      });
+    });
+    if (!Number.isFinite(minPosY)) minPosY = 0.5;
+
+    let getY;
+    let yTicks;
+    let yTop;
+    if (mtYScale === "log") {
+      const mults = [1, 2, 5];
+      const floorTarget = Math.min(minPosY * 0.85, 1.0);
+      const eLo = Math.floor(Math.log10(Math.max(floorTarget, 1e-3)));
+      const loCands = [
+        ...mults.map((m) => m * Math.pow(10, eLo - 1)),
+        ...mults.map((m) => m * Math.pow(10, eLo)),
+        ...mults.map((m) => m * Math.pow(10, eLo + 1)),
+      ];
+      let yBottomLog = loCands[0];
+      for (let i = 0; i < loCands.length; i++) {
+        if (loCands[i] <= floorTarget * 1.0001) yBottomLog = loCands[i];
+      }
+      const ceilTarget = Math.max(maxY * 1.15, yBottomLog * 2);
+      const eHi = Math.floor(Math.log10(ceilTarget));
+      const hiCands = [
+        ...mults.map((m) => m * Math.pow(10, eHi)),
+        ...mults.map((m) => m * Math.pow(10, eHi + 1)),
+      ];
+      let yTopLog = hiCands[hiCands.length - 1];
+      for (let i = 0; i < hiCands.length; i++) {
+        if (hiCands[i] >= ceilTarget * 0.9999) {
+          yTopLog = hiCands[i];
+          break;
+        }
+      }
+      yTop = yTopLog;
+      const logMinY = Math.log10(yBottomLog);
+      const logMaxY = Math.log10(yTopLog);
+      const logSpanY = Math.max(logMaxY - logMinY, 1e-6);
+      getY = (val) => {
+        const clamped = Math.max(val, yBottomLog);
+        const frac = (Math.log10(clamped) - logMinY) / logSpanY;
+        return margin.top + plotH - Math.max(0, Math.min(1, frac)) * plotH;
+      };
+      yTicks = [];
+      for (let e = Math.floor(logMinY) - 1; e <= Math.ceil(logMaxY) + 1; e++) {
+        const base = Math.pow(10, e);
+        mults.forEach((m) => {
+          const v = Number((m * base).toPrecision(6));
+          if (v >= yBottomLog * 0.999 && v <= yTopLog * 1.001) yTicks.push(v);
+        });
+      }
+    } else {
+      const { yStep, yTickCount, yTop: linTop } = chooseNiceYStep(maxY);
+      yTop = linTop;
+      getY = (val) => margin.top + plotH - (val / yTop) * plotH;
+      yTicks = [];
+      for (let i = 0; i <= yTickCount; i++) {
+        yTicks.push(Number((i * yStep).toFixed(2)));
+      }
+    }
+
+    let svgHtml = `<svg class="scaling-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet">`;
+
+    // Horizontal grid lines
+    let drewUnitLine = false;
+    yTicks.forEach((tick) => {
+      const yPos = getY(tick);
+      const isBase = Math.abs(tick - 1.0) < 0.02;
+      if (isBase) drewUnitLine = true;
+      const strokeCol = isBase ? "var(--brand)" : "var(--border)";
+      const strokeDash = isBase ? "none" : "3,3";
+      const strokeW = isBase ? 1.5 : 1;
+      const opacity = isBase ? 0.55 : 0.7;
+      const tickStr = Number.isInteger(tick) ? tick.toFixed(1) : String(tick);
+      svgHtml += `<line x1="${margin.left}" y1="${yPos.toFixed(2)}" x2="${margin.left + plotW}" y2="${yPos.toFixed(2)}" stroke="${strokeCol}" stroke-dasharray="${strokeDash}" stroke-width="${strokeW}" opacity="${opacity}" />`;
+      svgHtml += `<text x="${margin.left - 12}" y="${(yPos + 4).toFixed(2)}" text-anchor="end" font-size="11" font-family="var(--mono)" fill="var(--muted)">${tickStr}×</text>`;
+    });
+
+    if (!drewUnitLine && yTop > 1.0) {
+      const y1 = getY(1.0);
+      svgHtml += `<line x1="${margin.left}" y1="${y1.toFixed(2)}" x2="${margin.left + plotW}" y2="${y1.toFixed(2)}" stroke="var(--brand)" stroke-dasharray="5,3" stroke-width="1.2" opacity="0.45" />`;
+    }
+
+    // 1 CCD vertical marker (8 cores)
+    const x8 = getX(8);
+    svgHtml += `
+      <line x1="${x8.toFixed(2)}" y1="${margin.top}" x2="${x8.toFixed(2)}" y2="${margin.top + plotH}" stroke="var(--muted)" stroke-dasharray="4,4" stroke-width="1.2" opacity="0.6" />
+      <text x="${x8.toFixed(2)}" y="${margin.top - 12}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--muted)">1 CCD (8 threads)</text>
+    `;
+
+    // X axis ticks and labels
+    axisCores.forEach((c) => {
+      const xPos = getX(c);
+      const hasPt = presentCoreSet.has(c);
+      const labelFill = hasPt ? "var(--text)" : "var(--muted)";
+      const labelOpacity = hasPt ? "1" : "0.55";
+      svgHtml += `
+        <line x1="${xPos.toFixed(2)}" y1="${margin.top + plotH}" x2="${xPos.toFixed(2)}" y2="${margin.top + plotH + 6}" stroke="var(--border)" stroke-width="1.5" />
+        <text x="${xPos.toFixed(2)}" y="${margin.top + plotH + 22}" text-anchor="middle" font-size="11.5" font-family="var(--mono)" font-weight="600" fill="${labelFill}" opacity="${labelOpacity}">${c}t</text>
+      `;
+    });
+
+    // Axis titles
+    const xScaleLabel = mtXScale === "linear" ? "linear scale" : "log2 scale";
+    const yScaleLabel = mtYScale === "log" ? " · log scale" : "";
+    const yAxisLabel =
+      mtBaseline === "stock"
+        ? `Speedup vs Stock Sparse 1c — Higher is Faster`
+        : `Parallel Scaling vs Same-CPU 1t — Higher is Faster`;
+    svgHtml += `
+      <text x="${margin.left + plotW / 2}" y="${height - 12}" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--text)">Number of Threads (${xScaleLabel})</text>
+      <text x="${-margin.top - plotH / 2}" y="18" transform="rotate(-90)" text-anchor="middle" font-size="11.5" font-weight="600" fill="var(--text)">${esc(yAxisLabel)}${yScaleLabel}</text>
+    `;
+
+    // Curves, markers, and right-edge labels
+    const endLabels = [];
+    seriesList.forEach((s) => {
+      const sorted = [...s.points].sort((a, b) => a.cores - b.cores);
+      if (sorted.length >= 2) {
+        const pathD = sorted
+          .map((p, idx) => `${idx === 0 ? "M" : "L"} ${getX(p.cores).toFixed(2)} ${getY(p.yNorm).toFixed(2)}`)
+          .join(" ");
+        const dashAttr = s.dashed ? ' stroke-dasharray="6,4"' : "";
+        svgHtml += `<path d="${pathD}" fill="none" stroke="${s.color}" stroke-width="${s.strokeWidth}"${dashAttr} stroke-linecap="round" stroke-linejoin="round" />`;
+      } else {
+        const onlyPt = sorted[0];
+        svgHtml += `<circle cx="${getX(onlyPt.cores).toFixed(2)}" cy="${getY(onlyPt.yNorm).toFixed(2)}" r="${(s.markerRadius + 4.5).toFixed(1)}" fill="${s.color}" opacity="0.18" />`;
+      }
+
+      // Draw markers
+      sorted.forEach((p) => {
+        const x = getX(p.cores);
+        const y = getY(p.yNorm);
+        const r = s.markerRadius;
+        if (s.markerType === "triangle") {
+          const pts = `${x.toFixed(2)},${(y - r - 1.2).toFixed(2)} ${(x + r + 0.8).toFixed(2)},${(y + r * 0.85).toFixed(2)} ${(x - r - 0.8).toFixed(2)},${(y + r * 0.85).toFixed(2)}`;
+          svgHtml += `<polygon points="${pts}" fill="${s.color}" stroke="var(--surface)" stroke-width="1.6" />`;
+        } else if (s.markerType === "diamond") {
+          const side = r * 1.45;
+          svgHtml += `<rect x="${(x - side / 2).toFixed(2)}" y="${(y - side / 2).toFixed(2)}" width="${side.toFixed(2)}" height="${side.toFixed(2)}" transform="rotate(45 ${x.toFixed(2)} ${y.toFixed(2)})" fill="${s.color}" stroke="var(--surface)" stroke-width="1.6" />`;
+        } else if (s.markerType === "square") {
+          const side = r * 1.65;
+          svgHtml += `<rect x="${(x - side / 2).toFixed(2)}" y="${(y - side / 2).toFixed(2)}" width="${side.toFixed(2)}" height="${side.toFixed(2)}" rx="1.5" fill="${s.color}" stroke="var(--surface)" stroke-width="1.6" />`;
+        } else {
+          svgHtml += `<circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="${r.toFixed(1)}" fill="${s.color}" stroke="var(--surface)" stroke-width="1.8" />`;
+        }
+      });
+
+      const lastPt = sorted[sorted.length - 1];
+      if (sorted.length >= 2) {
+        endLabels.push({
+          lx: getX(lastPt.cores) + 10,
+          ly: getY(lastPt.yNorm) + 4,
+          val: lastPt.yNorm,
+          commit: s.commit,
+          color: s.color,
+        });
+      }
+    });
+
+    // Collision-avoid end labels
+    endLabels.sort((a, b) => a.ly - b.ly);
+    const minLabelGap = 15;
+    for (let i = 1; i < endLabels.length; i++) {
+      if (endLabels[i].ly - endLabels[i - 1].ly < minLabelGap) {
+        endLabels[i].ly = endLabels[i - 1].ly + minLabelGap;
+      }
+    }
+    endLabels.forEach((lbl) => {
+      svgHtml += `<text x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="10.5" font-family="var(--mono)" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× (${esc(lbl.commit)})</text>`;
+    });
+
+    // Hover crosshair & interactive columns
+    svgHtml += `<line id="mt-hover-line" x1="0" y1="${margin.top}" x2="0" y2="${margin.top + plotH}" stroke="var(--text)" stroke-dasharray="3,3" stroke-width="1.2" opacity="0" pointer-events="none" />`;
+
+    presentCores.forEach((c, idx) => {
+      const cx = getX(c);
+      const prevX = idx === 0 ? margin.left : (getX(presentCores[idx - 1]) + cx) / 2;
+      const nextX = idx === presentCores.length - 1 ? margin.left + plotW : (cx + getX(presentCores[idx + 1])) / 2;
+      const hitX = Math.max(margin.left, prevX);
+      const hitW = Math.max(12, Math.min(margin.left + plotW, nextX) - hitX);
+      svgHtml += `<rect class="mt-hover-col" data-cores="${c}" x="${hitX.toFixed(1)}" y="${margin.top}" width="${hitW.toFixed(1)}" height="${plotH}" fill="transparent" style="cursor:crosshair" />`;
+    });
+
+    svgHtml += `</svg>`;
+    container.innerHTML = svgHtml;
+
+    // Bind hover tooltip
+    const hoverLine = container.querySelector("#mt-hover-line");
+    const chartBody = container.closest(".scaling-chart-body");
+    container.querySelectorAll(".mt-hover-col").forEach((col) => {
+      const c = Number(col.getAttribute("data-cores"));
+      col.addEventListener("mouseenter", () => {
+        if (hoverLine) {
+          hoverLine.setAttribute("x1", getX(c).toFixed(2));
+          hoverLine.setAttribute("x2", getX(c).toFixed(2));
+          hoverLine.setAttribute("opacity", "0.45");
+        }
+        if (!tooltip || !chartBody) return;
+        const rowsAtC = [];
+        seriesList.forEach((s) => {
+          const pt = s.points.find((p) => p.cores === c);
+          if (pt) rowsAtC.push({ s, pt });
+        });
+        rowsAtC.sort((a, b) => b.pt.yNorm - a.pt.yNorm);
+        if (!rowsAtC.length) return;
+
+        tooltip.innerHTML =
+          `<div class="tooltip-title"><span>${c} Threads</span><span>${esc(wLabel)}</span></div>` +
+          rowsAtC
+            .map(
+              ({ s, pt }) =>
+                `<div class="tooltip-series">` +
+                  `<div class="tooltip-header"><span class="legend-marker">${renderLegendMarkerSvg(s)}</span>${esc(s.label)} <code>${esc(s.code)}</code></div>` +
+                  `<div class="tooltip-row"><span class="label">Wall Time</span><strong>${fmtSec(pt.wall)}</strong></div>` +
+                  `<div class="tooltip-row"><span class="label">vs Stock 1c</span><strong style="color:var(--green)">${fmtSpeedup(pt.speedup)}</strong></div>` +
+                  (pt.scaling != null ? `<div class="tooltip-row"><span class="label">vs Same-CPU 1t</span><strong>${fmtSpeedup(pt.scaling)}</strong></div>` : "") +
+                `</div>`
+            )
+            .join("");
+
+        tooltip.style.display = "block";
+        const svgEl = container.querySelector("svg");
+        const svgRect = svgEl.getBoundingClientRect();
+        const bodyRect = chartBody.getBoundingClientRect();
+        const relX = (getX(c) / width) * svgRect.width + (svgRect.left - bodyRect.left);
+        const halfW = (tooltip.offsetWidth || 250) / 2;
+        const clampedX = Math.max(halfW + 8, Math.min(bodyRect.width - halfW - 8, relX));
+        tooltip.style.left = clampedX.toFixed(1) + "px";
+        tooltip.style.top = (margin.top + 28) + "px";
+      });
+      col.addEventListener("mouseleave", () => {
+        if (hoverLine) hoverLine.setAttribute("opacity", "0");
+        if (tooltip) tooltip.style.display = "none";
+      });
     });
   }
 
@@ -1422,6 +1804,38 @@
         $(id).addEventListener("change", render)
       );
       $("search-input").addEventListener("input", render);
+
+      const mtBaseBtns = document.querySelectorAll("#mt-baseline-toggles .toggle-btn");
+      mtBaseBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          mtBaseBtns.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          mtBaseline = btn.getAttribute("data-baseline");
+          render();
+        });
+      });
+
+      const mtXBtns = document.querySelectorAll("#mt-xscale-toggles .toggle-btn");
+      mtXBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          mtXBtns.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          mtXScale = btn.getAttribute("data-xscale");
+          render();
+        });
+      });
+
+      const mtYBtns = document.querySelectorAll("#mt-yscale-toggles .toggle-btn");
+      mtYBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          mtYBtns.forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          mtYScale = btn.getAttribute("data-yscale");
+          render();
+        });
+      });
+
+      window.addEventListener("resize", render);
       document.querySelectorAll("th.sortable").forEach((th) => {
         th.addEventListener("click", () => {
           const col = th.getAttribute("data-sort");

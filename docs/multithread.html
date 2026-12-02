@@ -95,12 +95,39 @@
 
     <section class="card workload-banner" id="workload-banner"></section>
 
-    <section class="card chart-card">
-      <div class="card-header">
-        <h2 id="chart-title">Multi-Thread Wall Time Comparison (Lower is Faster)</h2>
-        <span class="hint">Click any table row below to expand full compile flags, CPU pinning, and per-deck scaling breakdowns</span>
+    <section class="card scaling-card" id="mt-scaling-card">
+      <div class="scaling-header">
+        <div class="scaling-title-group">
+          <h2 id="chart-title">Multi-Thread Scaling — Probe Suite Geomean</h2>
+          <p class="scaling-subtitle" id="mt-chart-subtitle">
+            Higher is faster &middot; Grouped by processor, build commit, and solver across thread counts
+          </p>
+        </div>
+        <div class="scaling-controls">
+          <div class="toggle-group" id="mt-baseline-toggles" role="group" aria-label="Y-axis speedup baseline">
+            <button class="toggle-btn active" data-baseline="stock" title="Speedup vs Stock ngspice-47 Sparse 1-Core">vs Stock 1c = 1.0&times;</button>
+            <button class="toggle-btn" data-baseline="own" title="Parallel scaling vs same-CPU 1-thread run">vs Same-CPU 1t = 1.0&times;</button>
+          </div>
+          <div class="toggle-group" id="mt-xscale-toggles" role="group" aria-label="X-axis scale">
+            <button class="toggle-btn" data-xscale="linear" title="Linear thread-count X axis">X: Linear</button>
+            <button class="toggle-btn active" data-xscale="log" title="Logarithmic (log2) thread-count X axis">X: Log</button>
+          </div>
+          <div class="toggle-group" id="mt-yscale-toggles" role="group" aria-label="Y-axis scale">
+            <button class="toggle-btn active" data-yscale="linear" title="Linear speedup Y axis">Y: Linear</button>
+            <button class="toggle-btn" data-yscale="log" title="Logarithmic speedup Y axis">Y: Log</button>
+          </div>
+        </div>
       </div>
-      <div id="bar-chart" class="bar-chart"></div>
+      <div class="scaling-legend-wrap">
+        <div class="scaling-legend" id="mt-scaling-legend"></div>
+        <span class="hint">Higher is Faster &middot; Hover points for detailed breakdown &middot; Click any table row below for full flags</span>
+      </div>
+      <div class="scaling-chart-body">
+        <div class="scaling-svg-wrap" id="mt-scaling-chart-container">
+          <div class="empty">Loading multi-thread scaling chart...</div>
+        </div>
+        <div class="chart-tooltip" id="mt-scaling-tooltip"></div>
+      </div>
     </section>
 
     <section class="card table-card">
@@ -161,7 +188,6 @@
     </div>
   </footer>
 
-  <script src="barchart.js?v=2"></script>
-  <script src="multithread.js?v=42"></script>
+  <script src="multithread.js?v=43"></script>
 </body>
 </html>
