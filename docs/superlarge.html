@@ -5,7 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>ngspice-bench — Super-Large-Scale Multi-Thread Scaling</title>
   <meta name="description" content="Super-large-scale full-chip mixed-signal SoC (735K–1.18M BSIM4 MOSFETs) multi-core CPU & GPU scaling curves for ngspice." />
-  <link rel="stylesheet" href="style.css?v=21" />
+  <meta name="theme-color" content="#d9423a" />
+  <link rel="stylesheet" href="style.css?v=22" />
+  <style>
+    #sls-results-table { font-size: 11.8px; }
+    #sls-results-table thead th { font-size: 10.5px; letter-spacing: 0.03em; }
+    #sls-results-table .subline { font-size: 11px; }
+    #sls-results-table th, #sls-results-table td { padding: 8px 5px; }
+    #sls-results-table th:first-child, #sls-results-table td:first-child { padding-left: 12px; }
+    #sls-results-table th:last-child, #sls-results-table td:last-child { padding-right: 12px; }
+    #sls-results-table td:nth-child(2) { max-width: 155px; }
+    #sls-results-table td:nth-child(3) { max-width: 175px; overflow-wrap: anywhere; }
+  </style>
+  <script>try{var t=localStorage.getItem('ngspice-bench-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
 <body>
   <header class="site-header">
@@ -120,6 +132,37 @@
         <div class="chart-tooltip" id="scaling-tooltip"></div>
       </div>
     </section>
+
+    <section class="card table-card" id="sls-table-card">
+      <div class="card-header scaling-card-header">
+        <div class="scaling-title-block">
+          <h2 id="sls-table-title">Super-Large-Scale Benchmark Results</h2>
+          <div class="subtitle" id="sls-table-subtitle">Completed multi-core &amp; GPU runs ranked fastest-first for the selected workload</div>
+        </div>
+        <span class="hint" id="sls-table-hint">Sorted by Total Wall Time (fastest first)</span>
+      </div>
+      <div class="table-wrap">
+        <table id="sls-results-table" style="font-size:12.5px;">
+          <thead>
+            <tr>
+              <th class="col-rank">#</th>
+              <th>Processor &amp; Cores</th>
+              <th>Simulator / Build</th>
+              <th class="col-commit">Commit</th>
+              <th class="num">Wall Time</th>
+              <th class="num">Transient (Setup)</th>
+              <th class="num">Factor / Solve / Load</th>
+              <th class="num">vs Ref</th>
+              <th class="num">Self-Scaling</th>
+              <th class="col-acc">Verification</th>
+            </tr>
+          </thead>
+          <tbody id="sls-results-body">
+            <tr><td colspan="10" class="empty">Loading super-large-scale benchmark results...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </main>
 
   <footer class="site-footer">
@@ -129,6 +172,6 @@
     </div>
   </footer>
 
-  <script src="multithread.js?v=47"></script>
+  <script src="multithread.js?v=66"></script>
 </body>
 </html>
