@@ -1307,7 +1307,12 @@
 
   async function init() {
     initThemeToggle();
-    initScalingChart();
+    if ($("scaling-curve-card")) {
+      initScalingChart();
+    }
+    if (!$("leaderboard-body")) {
+      return;
+    }
     try {
       const resp = await fetch("data/leaderboard_mt.json?v=5", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
