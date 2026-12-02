@@ -461,6 +461,14 @@ h1 .brand-mark {
 .bar-fill.stock { background: linear-gradient(90deg, var(--bar-stock-a), var(--bar-stock-b)); }
 .bar-fill.spectre, .bar-fill.spectre-x { background: linear-gradient(90deg, var(--bar-spectre-a), var(--bar-spectre-b)); }
 
+.btn-multiline {
+  line-height: 1.15;
+  text-align: center;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  font-size: 12px;
+}
+
 .bar-metric {
   font-family: var(--mono);
   text-align: right;
@@ -918,7 +926,15 @@ code {
 
 @media (max-width: 760px) {
   .bar-row { grid-template-columns: 1fr; gap: 4px; }
-  .bar-metric { text-align: left; }
+  .btn-multiline {
+  line-height: 1.15;
+  text-align: center;
+  padding-top: 4px;
+  padding-bottom: 4px;
+  font-size: 12px;
+}
+
+.bar-metric { text-align: left; }
 }
 
 .pill-threads {
