@@ -198,8 +198,35 @@
     return flags.length ? flags.join(" + ") : "Stock";
   }
 
+  function barVendorClass(e, isSpectre, isStock) {
+    if (isSpectre) return "vendor-spectre";
+    const bname = String((e.build && e.build.name) || "").toLowerCase();
+    const gref = String((e.build && e.build.git_ref) || "").toLowerCase();
+    if (bname.includes("cuda") || gref.includes("cuda")) return "vendor-cuda";
+    const cpu = String((e.host && e.host.cpu_model) || "").toLowerCase();
+    if (cpu.includes("apple") || /\bm[1-9]\b/.test(cpu)) {
+      return (isStock || e.solver === "sparse") ? "vendor-apple-muted" : "vendor-apple";
+    }
+    if (cpu.includes("amd") || cpu.includes("ryzen") || cpu.includes("epyc")) {
+      return (isStock || e.solver === "sparse") ? "vendor-amd-muted" : "vendor-amd";
+    }
+    return (isStock || e.solver === "sparse") ? "vendor-intel-muted" : "vendor-intel";
+  }
+
+  function compactCpuTag(cpu, coreLabel) {
+    const s = shortCpuName(cpu)
+      .replace(/^AMD\s+/i, "")
+      .replace(/^Intel\(R\)\s+Core\(TM\)\s+/i, "")
+      .replace(/^Intel\(R\)\s+Xeon\(R\)\s+/i, "Xeon ")
+      .replace(/^Apple\s+/i, "Apple ")
+      .trim();
+    const core = String(coreLabel || "").replace(/Homogeneous/i, "").trim();
+    return core ? `${s} (${core})` : s;
+  }
+
   function renderBarChart(rows, workload) {
     const chart = $("bar-chart");
+    chart.classList.add("bar-chart-vertical");
     $("chart-title").textContent =
       workload === "probe_geomean"
         ? "Single-Core Probe Geomean Wall Time (Lower is Faster)"
@@ -213,39 +240,50 @@
     const visible = rows.slice(0, 14);
     const maxWall = Math.max(...visible.map((r) => r.m.wall || 0), 0.01);
 
-    chart.innerHTML = visible
+    const legendHtml = `
+      <div class="vbar-legend">
+        <span class="vbar-leg-item"><i class="vbar-swatch vendor-amd"></i>AMD (opt KLU)</span>
+        <span class="vbar-leg-item"><i class="vbar-swatch vendor-amd-muted"></i>AMD (Sparse/Stock)</span>
+        <span class="vbar-leg-item"><i class="vbar-swatch vendor-apple"></i>Apple Silicon</span>
+        <span class="vbar-leg-item"><i class="vbar-swatch vendor-spectre"></i>Spectre X</span>
+        <span class="vbar-leg-item"><i class="vbar-swatch vendor-intel"></i>Intel</span>
+      </div>`;
+
+    const colsHtml = visible
       .map(({ e, m }) => {
-        const pct = Math.max(2, ((m.wall || 0) / maxWall) * 100);
+        const pct = Math.max(4, ((m.wall || 0) / maxWall) * 100);
         const isStock = (e.build.name || "").toLowerCase().includes("stock");
         const isSpectre = e.solver === "spectrex" || e.build.simulator === "spectre";
-        let cls = "klu-std";
-        if (isSpectre) cls = "spectre";
-        else if (isStock) cls = "stock";
-        else if (e.solver === "sparse") cls = "sparse";
-        else if (e.build.pdk_mode === "precompiled_uselib") cls = "klu-uselib";
-        const cpuTier = `${shortCpuName(e.host.cpu_model)} · ${e.core_class.label}`;
+        const cls = barVendorClass(e, isSpectre, isStock);
+        const cpuTag = compactCpuTag(e.host.cpu_model, e.core_class.label);
         const optFlags = enabledOptFlagsLabel(e.build);
         const algo = e.solver === "klu" ? "KLU" : e.solver === "sparse" ? "Sparse" : e.solver === "spectrex" ? "Spectre X" : e.solver.toUpperCase();
         const pdkTag =
           e.build.pdk_mode === "precompiled_uselib"
             ? " · .uselib"
             : e.build.pdk_mode === "commercial_spectre"
-            ? " · Comm. PDK"
+            ? " · Comm."
             : "";
-        const line2 = isSpectre ? `${optFlags}${pdkTag}` : `${optFlags} · ${algo}${pdkTag}`;
+        const subTag = isSpectre ? `${optFlags}` : `${algo}${isStock ? " Stock" : ""}${pdkTag}`;
+        const fullTitle = `${e.host.cpu_model} [${e.core_class.label}] — ${e.build.name} (${algo}${e.commit ? `, ${e.short_commit || e.commit}` : ""}) | ${fmtSec(m.wall)} (${fmtSpeedup(m.speedup)})`;
         return `
-          <div class="bar-row">
-            <div class="bar-label" title="${esc(e.host.cpu_model)} [${esc(e.core_class.label)}] — ${esc(e.build.name)} (${e.solver}${e.commit ? `, ${esc(e.short_commit || e.commit)}` : ""})">
-              <div class="bar-label-main">${esc(cpuTier)}</div>
-              <div class="bar-label-sub">${esc(line2)}</div>
+          <div class="vbar-col" title="${esc(fullTitle)}">
+            <div class="vbar-val">
+              <div class="vbar-sec">${fmtSec(m.wall)}</div>
+              <div class="vbar-spd">${fmtSpeedup(m.speedup)}</div>
             </div>
-            <div class="bar-track">
-              <div class="bar-fill ${cls}" style="width:${pct.toFixed(1)}%"></div>
+            <div class="vbar-track">
+              <div class="vbar-fill ${cls}" style="height:${pct.toFixed(1)}%"></div>
             </div>
-            <div class="bar-metric">${fmtSec(m.wall)} <span style="color:var(--green)">(${fmtSpeedup(m.speedup)})</span></div>
+            <div class="vbar-label">
+              <div class="vbar-label-main">${esc(cpuTag)}</div>
+              <div class="vbar-label-sub">${esc(subTag)}</div>
+            </div>
           </div>`;
       })
       .join("");
+
+    chart.innerHTML = `${legendHtml}<div class="vbar-grid">${colsHtml}</div>`;
   }
 
   function renderDetailRow(e) {
