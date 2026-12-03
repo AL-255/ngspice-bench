@@ -3864,7 +3864,7 @@
       "tstep": "2n",
       "tstop": "136375n",
       "uic": true,
-      "note": "Complete 136.375 \u00b5s (1,364 clocks @ 10 MHz) transistor-level RISC-V + SPI + 10-bit ECG/SAR boot verified 100% against RTL golden (halted=1, fault=0, event=1, gpio0=1, gpio5=1, clk_mon=48 [96 transitions], adc_mon=1, chop_mon=1, SPI MISO rx_status=0x0b). d2d76d1cc finishes in 128444.2 s (35.68 h) @ 64c (1.12\u00d7 vs 48c), vs 0.66 ns UIC stall on 765aacb74. Active 32c\u201364c multi-core sweep chaining (32c @ 119.85 \u00b5s (87.9%)).",
+      "note": "Complete 136.375 \u00b5s (1,364 clocks @ 10 MHz) transistor-level RISC-V + SPI + 10-bit ECG/SAR boot verified 100% against RTL golden (halted=1, fault=0, event=1, gpio0=1, gpio5=1, clk_mon=48 [96 transitions], adc_mon=1, chop_mon=1, SPI MISO rx_status=0x0b). d2d76d1cc finishes in 128444.2 s (35.68 h) @ 64c (1.12\u00d7 vs 48c), vs 0.66 ns UIC stall on 765aacb74. Active 32c\u201364c multi-core sweep chaining (32c @ 123.38 \u00b5s (90.5%)).",
       "unavailable_builds": {
         "stock": "not run",
         "787bf6739": "not run",
@@ -3965,7 +3965,7 @@
       },
       "wave3b_checkpoint_telemetry": {
         "commit": "d2d76d1cc",
-        "windows_executed": 143,
+        "windows_executed": 146,
         "ckpt_version": "TRAN_CKPT_VERSION=3u",
         "nvme_checkpoints_preserved": true,
         "cores": {
@@ -3982,9 +3982,9 @@
             "completed_full_136us": true
           },
           "32": {
-            "sim_reached_ns": 119854.0,
-            "pct_complete": 87.886,
-            "cum_wall_s": 151770.95,
+            "sim_reached_ns": 123380.43,
+            "pct_complete": 90.471,
+            "cum_wall_s": 156320.0,
             "completed_full_136us": false
           }
         }
