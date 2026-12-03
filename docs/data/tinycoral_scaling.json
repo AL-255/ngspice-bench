@@ -3864,7 +3864,7 @@
       "tstep": "2n",
       "tstop": "136375n",
       "uic": true,
-      "note": "Complete 136.375 \u00b5s (1,364 clocks @ 10 MHz) transistor-level RISC-V + SPI + 10-bit ECG/SAR boot verified 100% against RTL golden (halted=1, fault=0, event=1, gpio0=1, gpio5=1, clk_mon=48 [96 transitions], adc_mon=1, chop_mon=1, SPI MISO rx_status=0x0b). d2d76d1cc finishes in 128444.2 s (35.68 h) @ 64c, vs 0.66 ns UIC stall on 765aacb74. Active 32c\u201364c multi-core sweep chaining (48c @ 124.35 \u00b5s (91.2%), 32c @ 102.99 \u00b5s (75.5%)).",
+      "note": "Complete 136.375 \u00b5s (1,364 clocks @ 10 MHz) transistor-level RISC-V + SPI + 10-bit ECG/SAR boot verified 100% against RTL golden (halted=1, fault=0, event=1, gpio0=1, gpio5=1, clk_mon=48 [96 transitions], adc_mon=1, chop_mon=1, SPI MISO rx_status=0x0b). d2d76d1cc finishes in 128444.2 s (35.68 h) @ 64c, vs 0.66 ns UIC stall on 765aacb74. Active 32c\u201364c multi-core sweep chaining (48c @ 128.40 \u00b5s (94.2%), 32c @ 106.36 \u00b5s (78.0%)).",
       "unavailable_builds": {
         "stock": "not run",
         "787bf6739": "not run",
@@ -3944,7 +3944,7 @@
       },
       "wave3b_checkpoint_telemetry": {
         "commit": "d2d76d1cc",
-        "windows_executed": 128,
+        "windows_executed": 131,
         "ckpt_version": "TRAN_CKPT_VERSION=3u",
         "nvme_checkpoints_preserved": true,
         "cores": {
@@ -3955,15 +3955,15 @@
             "completed_full_136us": true
           },
           "48": {
-            "sim_reached_ns": 124352.05,
-            "pct_complete": 91.184,
-            "cum_wall_s": 130505.04,
+            "sim_reached_ns": 128404.1,
+            "pct_complete": 94.155,
+            "cum_wall_s": 135053.16,
             "completed_full_136us": false
           },
           "32": {
-            "sim_reached_ns": 102992.43,
-            "pct_complete": 75.521,
-            "cum_wall_s": 129013.9,
+            "sim_reached_ns": 106356.25,
+            "pct_complete": 77.988,
+            "cum_wall_s": 133557.56,
             "completed_full_136us": false
           }
         }
