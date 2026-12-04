@@ -2111,7 +2111,7 @@
 
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json?v=89", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=90", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
 
