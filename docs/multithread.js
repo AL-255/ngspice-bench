@@ -287,6 +287,7 @@
     }
     if (cpu.includes("amd") || cpu.includes("ryzen") || cpu.includes("epyc")) {
       const amdMap = {
+        "7a6b463b1": { color: "#7f1d1d", markerType: "circle", r: 5.5 },
         d2d76d1cc: { color: "#b91c1c", markerType: "circle", r: 5.2 },
         "759fafb64": { color: "#dc2626", markerType: "square", r: 4.8 },
         "765aacb74": { color: "#ef4444", markerType: "circle", r: 5.0 },
@@ -1005,6 +1006,19 @@
       markerRadius: 5.2,
     },
     {
+      id: "7a6b463b1",
+      shortLabel: "opt/zen4-transient",
+      legendCode: "7a6b463b1",
+      badgeSub: " · Uncapped 96c KLU + Schur Delta",
+      name: "opt/zen4-transient (7a6b463b1 · Uncapped 96c KLU + Schur Delta)",
+      commit: "7a6b463b1",
+      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/7a6b463b1f085cdc9e2be48a85edb45f7708be39",
+      color: "#7f1d1d",
+      strokeWidth: 3.4,
+      markerType: "circle",
+      markerRadius: 5.5,
+    },
+    {
       id: "m6_56614c131",
       shortLabel: "Apple M6 · opt/apple-silicon",
       legendCode: "56614c131",
@@ -1120,8 +1134,8 @@
       }
       return `<svg width="14" height="14" viewBox="0 0 14 14"><rect x="2.5" y="2.5" width="9" height="9" rx="1.5" fill="${def.color}" stroke="var(--surface)" stroke-width="1.6"/></svg>`;
     }
-    const strokeCol = (def.id === "d2d76d1cc" || def.id === "765aacb74") ? "#fff" : "var(--surface)";
-    const r = def.id === "d2d76d1cc" ? 5.2 : (def.id === "765aacb74" ? 4.8 : 4.5);
+    const strokeCol = (def.id === "7a6b463b1" || def.id === "d2d76d1cc" || def.id === "765aacb74") ? "#fff" : "var(--surface)";
+    const r = def.id === "7a6b463b1" ? 5.4 : (def.id === "d2d76d1cc" ? 5.2 : (def.id === "765aacb74" ? 4.8 : 4.5));
     return `<svg width="14" height="14" viewBox="0 0 14 14"><circle cx="7" cy="7" r="${r}" fill="${def.color}" stroke="${strokeCol}" stroke-width="2"/></svg>`;
   }
 
@@ -1303,8 +1317,8 @@
       const buildTitle = (def && def.name) || b.name || b.id;
       const compilerSub = b.compiler ? `<div class="subline">${esc(b.compiler)}</div>` : "";
 
-      const commitCode = b.commit || (def && def.legendCode) || b.id;
-      const commitUrl = b.commit_url || (def && def.commitUrl) || null;
+      const commitCode = r.commit || b.commit || (def && def.legendCode) || b.id;
+      const commitUrl = r.commit_url || b.commit_url || (def && def.commitUrl) || null;
       const commitCell = commitUrl
         ? `<a class="commit-link" href="${esc(commitUrl)}" target="_blank" rel="noopener" title="${esc(`View commit ${commitCode} on GitHub`)}"><code class="commit-code">${esc(commitCode)}</code></a>`
         : `<code class="commit-code commit-nongit">${esc(commitCode)}</code>`;
@@ -1611,13 +1625,13 @@
     const hasSinglePtRightLabel = processedSeries.some(
       (s) => s.points.length === 1 && !s.id.startsWith("m6_") && s.id !== "spectre_x_25_1"
     );
+    const maxAxisCore = Math.max(64, ...presentCores);
     const width = 960;
     const height = 450;
-    const margin = { top: 40, right: hasSinglePtRightLabel ? 255 : 195, bottom: 60, left: 70 };
+    const rightMargin = hasSinglePtRightLabel ? 255 : maxAxisCore > 64 ? 225 : 195;
+    const margin = { top: 40, right: rightMargin, bottom: 60, left: 70 };
     const plotW = width - margin.left - margin.right;
     const plotH = height - margin.top - margin.bottom;
-
-    const maxAxisCore = Math.max(64, ...presentCores);
     let getX;
     let axisCores;
     if (scalingXScale === "linear") {
@@ -1832,16 +1846,21 @@
         svgHtml += `<circle cx="${ox.toFixed(2)}" cy="${oy.toFixed(2)}" r="${(s.markerRadius + 4.5).toFixed(1)}" fill="${s.color}" opacity="0.18" />`;
       }
 
-      // Collect end-of-line label (separate right-edge vs narrower core-count hosts like Apple M6 12c & Spectre X 12t)
+      // Collect end-of-line label (separate right-edge Zen 5 series vs narrower/hybrid hosts like M6, Spectre X, and 42u CUDA)
       const lastPt = sorted[sorted.length - 1];
-      if (s.id.startsWith("m6_") || s.id === "spectre_x_25_1" || (lastPt.cores < 32 && sorted.length >= 2)) {
+      if (
+        s.id.startsWith("m6_") ||
+        s.id === "spectre_x_25_1" ||
+        (lastPt.cores < 32 && sorted.length >= 2)
+      ) {
         let peakPt = sorted[0];
         sorted.forEach((p) => {
           if (p.yNorm > peakPt.yNorm) peakPt = p;
         });
-        const px = getX(peakPt.cores);
+        const rawPx = getX(peakPt.cores);
+        const px = Math.max(margin.left + 62, Math.min(margin.left + plotW - 95, rawPx));
         const py = Math.max(margin.top + 14, getY(peakPt.yNorm) - 12);
-        const unitSuffix = s.id === "spectre_x_25_1" ? "t" : "c";
+        const unitSuffix = s.id === "spectre_x_25_1" ? "t" : s.id.startsWith("cuda_") ? "u" : "c";
         peakLabels.push({
           px,
           py,
@@ -1856,12 +1875,18 @@
               : null,
         });
       } else {
-        const lx = getX(lastPt.cores) + 12;
-        const rawY = getY(lastPt.yNorm) + 4;
+        const lx = margin.left + plotW + 12;
+        const endX = getX(lastPt.cores);
+        const endY = getY(lastPt.yNorm);
+        const rawY = endY + 4;
         endLabels.push({
           series: s,
           lx,
           ly: rawY,
+          endX,
+          endY,
+          endCores: lastPt.cores,
+          markerR: s.markerRadius,
           val: lastPt.yNorm,
           commit: s.commit,
           color: s.color,
@@ -1892,21 +1917,26 @@
       });
     });
 
-    // Separate nearby narrow-host peak labels (e.g., Apple M6 & Spectre X 12t) vertically
+    // Separate nearby narrow-host peak labels (e.g., Apple M6, Spectre X 12t, CUDA 42u) vertically across all overlapping pairs
     peakLabels.sort((a, b) => a.py - b.py);
-    for (let i = peakLabels.length - 2; i >= 0; i--) {
-      const upper = peakLabels[i];
-      const lower = peakLabels[i + 1];
-      if (Math.abs(upper.px - lower.px) < 190 && lower.py - upper.py < 16) {
-        upper.py = Math.max(margin.top + 12, lower.py - 16);
+    for (let pass = 0; pass < 3; pass++) {
+      for (let i = peakLabels.length - 2; i >= 0; i--) {
+        for (let j = i + 1; j < peakLabels.length; j++) {
+          const upper = peakLabels[i];
+          const lower = peakLabels[j];
+          if (Math.abs(upper.px - lower.px) < 205 && lower.py - upper.py < 16) {
+            upper.py = Math.max(margin.top + 12, lower.py - 16);
+          }
+        }
       }
+      peakLabels.sort((a, b) => a.py - b.py);
     }
     peakLabels.forEach((lbl) => {
       const midDur = lbl.singlePtDur ? ` · ${esc(lbl.singlePtDur)}` : "";
       svgHtml += `<text x="${lbl.px.toFixed(1)}" y="${lbl.py.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}×${midDur} <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)} @ ${lbl.cores}${esc(lbl.unitSuffix || "c")})</tspan></text>`;
     });
 
-    // Sort end-of-line labels top-to-bottom and enforce >= 16px vertical separation
+    // Sort right-gutter end-of-line labels top-to-bottom and enforce >= 16px vertical separation
     const minSep = 16;
     endLabels.sort((a, b) => a.ly - b.ly);
     if (endLabels.length > 0 && endLabels[0].ly < margin.top + 8) {
@@ -1928,8 +1958,19 @@
     }
 
     endLabels.forEach((lbl) => {
+      const targetY = lbl.ly - 4;
+      if (lbl.endCores < maxAxisCore || Math.abs(targetY - lbl.endY) > 6) {
+        const x1 = lbl.endX + (lbl.markerR || 5) + 3;
+        const x2 = lbl.lx - 4;
+        if (x2 > x1 + 3) {
+          svgHtml += `<line x1="${x1.toFixed(1)}" y1="${lbl.endY.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${targetY.toFixed(1)}" stroke="${lbl.color}" stroke-dasharray="2.5,2.5" stroke-width="1.1" opacity="0.45" />`;
+        }
+      }
+      const endUnit = lbl.series && lbl.series.id && lbl.series.id.startsWith("cuda_") ? "u" : "c";
       if (lbl.singlePtDur) {
-        svgHtml += `<text x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× · ${esc(lbl.singlePtDur)} <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)} @ ${lbl.singlePtCores}c)</tspan></text>`;
+        svgHtml += `<text x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× · ${esc(lbl.singlePtDur)} <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)} @ ${lbl.singlePtCores}${endUnit})</tspan></text>`;
+      } else if (lbl.endCores < maxAxisCore) {
+        svgHtml += `<text x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)} @ ${lbl.endCores}${endUnit})</tspan></text>`;
       } else {
         svgHtml += `<text x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)})</tspan></text>`;
       }
@@ -2000,11 +2041,15 @@
             ? `<div class="tooltip-row"><span class="label">Verification:</span><span style="color:var(--green);font-weight:600;">PASS · RTL ${esc(String(pt.rawRun.rx_status || "0x0b").toUpperCase())}</span></div>`
             : "";
 
+        const ptCommitNote =
+          pt.rawRun && pt.rawRun.commit && pt.rawRun.commit !== (s.legendCode || s.commit)
+            ? ` <code style="font-size:10.5px;">${esc(pt.rawRun.commit)}</code>`
+            : "";
         content += `
           <div class="tooltip-series">
             <div class="tooltip-header" style="color:${s.color};">
               <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${s.color};"></span>
-              <strong>${esc(s.name)}</strong>${mixSub}
+              <strong>${esc(s.name)}</strong>${ptCommitNote}${mixSub}
             </div>
             <div class="tooltip-row"><span class="label">Wall Time:</span><strong>${wallVal}</strong> (${refValStr} vs ${esc(refLabel)})</div>
             <div class="tooltip-row"><span class="label">Transient:</span><span>${tranVal} (setup ${setupVal})</span></div>
@@ -2066,7 +2111,7 @@
 
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json?v=80", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=82", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
 
@@ -2087,6 +2132,14 @@
             history.replaceState(null, "", `#${scalingWorkload}`);
           } catch (_) {}
           renderScalingChart();
+        });
+      }
+
+      const qParams = new URLSearchParams(window.location.search);
+      if (qParams.get("xscale") === "linear" || qParams.get("xscale") === "log") {
+        scalingXScale = qParams.get("xscale");
+        document.querySelectorAll("#scaling-xscale-toggles .toggle-btn").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-xscale") === scalingXScale);
         });
       }
 
