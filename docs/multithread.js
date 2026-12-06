@@ -1314,7 +1314,9 @@
       const solverPill = isSpectre
         ? `<span class="pill pill-solver-spectre">Spectre X</span>`
         : `<span class="pill pill-solver">${esc(String(b.solver || "klu").toUpperCase())}</span>`;
-      const buildTitle = (def && def.name) || b.name || b.id;
+      const runDef =
+        (r.commit && SCALING_SERIES_DEFS.find((d) => d.id === r.commit || d.commit === r.commit)) || def;
+      const buildTitle = (runDef && runDef.name) || b.name || b.id;
       const compilerSub = b.compiler ? `<div class="subline">${esc(b.compiler)}</div>` : "";
 
       const commitCode = r.commit || b.commit || (def && def.legendCode) || b.id;
@@ -2041,15 +2043,20 @@
             ? `<div class="tooltip-row"><span class="label">Verification:</span><span style="color:var(--green);font-weight:600;">PASS · RTL ${esc(String(pt.rawRun.rx_status || "0x0b").toUpperCase())}</span></div>`
             : "";
 
+        const ptRunDef =
+          pt.rawRun && pt.rawRun.commit
+            ? SCALING_SERIES_DEFS.find((d) => d.id === pt.rawRun.commit || d.commit === pt.rawRun.commit)
+            : null;
+        const ptSeriesName = (ptRunDef && ptRunDef.name) || s.name;
         const ptCommitNote =
-          pt.rawRun && pt.rawRun.commit && pt.rawRun.commit !== (s.legendCode || s.commit)
+          pt.rawRun && pt.rawRun.commit && !ptRunDef && pt.rawRun.commit !== (s.legendCode || s.commit)
             ? ` <code style="font-size:10.5px;">${esc(pt.rawRun.commit)}</code>`
             : "";
         content += `
           <div class="tooltip-series">
             <div class="tooltip-header" style="color:${s.color};">
               <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${s.color};"></span>
-              <strong>${esc(s.name)}</strong>${ptCommitNote}${mixSub}
+              <strong>${esc(ptSeriesName)}</strong>${ptCommitNote}${mixSub}
             </div>
             <div class="tooltip-row"><span class="label">Wall Time:</span><strong>${wallVal}</strong> (${refValStr} vs ${esc(refLabel)})</div>
             <div class="tooltip-row"><span class="label">Transient:</span><span>${tranVal} (setup ${setupVal})</span></div>
