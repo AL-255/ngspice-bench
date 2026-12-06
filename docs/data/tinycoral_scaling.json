@@ -3948,7 +3948,7 @@
       "tstep": "2n",
       "tstop": "136375n",
       "uic": true,
-      "note": "Complete 136.375 \u00b5s (1,364 clocks @ 10 MHz) transistor-level RISC-V + SPI + 10-bit ECG/SAR boot verified 100% against RTL golden (halted=1, fault=0, event=1, gpio0=1, gpio5=1, clk_mon=48 [96 transitions], adc_mon=1, chop_mon=1, SPI MISO rx_status=0x0b). 7a6b463b1 finishes in 128444.2 s (35.68 h) @ 64c (1.36\u00d7 vs 32c), vs 0.66 ns UIC stall on 765aacb74. Active 32c\u201396c multi-core sweep chaining (96c @ 133.70 \u00b5s (98.0%)).",
+      "note": "Complete 136.375 \u00b5s (1,364 clocks @ 10 MHz) transistor-level RISC-V + SPI + 10-bit ECG/SAR boot verified 100% against RTL golden (halted=1, fault=0, event=1, gpio0=1, gpio5=1, clk_mon=48 [96 transitions], adc_mon=1, chop_mon=1, SPI MISO rx_status=0x0b). 7a6b463b1 finishes in 115677.4 s (32.13 h) @ 96c (1.51\u00d7 vs 32c), vs 0.66 ns UIC stall on 765aacb74.",
       "unavailable_builds": {
         "stock": "not run",
         "787bf6739": "not run",
@@ -4036,6 +4036,29 @@
               "norm_ref_1c_tran": 1.3556,
               "norm_own_1c_wall": 1.3556,
               "norm_own_1c_tran": 1.3556
+            },
+            {
+              "cores": 96,
+              "wall_s": 115677.45,
+              "setup_wall_s": 23.44,
+              "tran_wall_s": 115654.01,
+              "load_s": 26950.1,
+              "fact_s": 50162.8,
+              "solv_s": 34375.9,
+              "trunc_s": 452.5,
+              "reorder_s": 25.5,
+              "tot_iter": 979763,
+              "accepted_pts": 160485,
+              "rejected_pts": 3836,
+              "n_segments": 77,
+              "rtl_golden_match": true,
+              "rx_status": "0x0b",
+              "commit": "7a6b463b1",
+              "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/7a6b463b1f085cdc9e2be48a85edb45f7708be39",
+              "norm_ref_1c_wall": 1.5052,
+              "norm_ref_1c_tran": 1.5053,
+              "norm_own_1c_wall": 1.5052,
+              "norm_own_1c_tran": 1.5053
             }
           ]
         }
@@ -4076,15 +4099,15 @@
       },
       "wave3b_checkpoint_telemetry": {
         "commit": "7a6b463b1",
-        "windows_executed": 233,
+        "windows_executed": 235,
         "ckpt_version": "TRAN_CKPT_VERSION=3u",
-        "nvme_checkpoints_preserved": true,
+        "nvme_checkpoints_preserved": false,
         "cores": {
           "96": {
-            "sim_reached_ns": 133704.0,
-            "pct_complete": 98.041,
-            "cum_wall_s": 113294.94,
-            "completed_full_136us": false
+            "sim_reached_ns": 136375.0,
+            "pct_complete": 100.0,
+            "cum_wall_s": 115677.45,
+            "completed_full_136us": true
           },
           "64": {
             "sim_reached_ns": 136375.0,
