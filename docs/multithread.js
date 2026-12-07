@@ -85,8 +85,16 @@
     );
   }
 
+  function isXyceEntry(e) {
+    return Boolean(
+      e && (e.solver === "xyce-klu" || e.solver === "shylu-basker" || (e.build && e.build.simulator === "xyce"))
+    );
+  }
+
   function formatSolverLabel(solver) {
     if (solver === "spectre-x" || solver === "spectrex") return "Spectre X";
+    if (solver === "shylu-basker") return "Xyce ShyLU_Basker";
+    if (solver === "xyce-klu") return "Xyce MPI KLU";
     if (solver === "sparse") return "Sparse";
     return String(solver || "").toUpperCase();
   }
@@ -123,6 +131,9 @@
   function enabledOptFlagsLabel(build) {
     if (build && build.simulator === "spectre") {
       return build.preset_label || "Spectre X +preset=mx";
+    }
+    if (build && build.simulator === "xyce") {
+      return build.preset_label || "Xyce 7.10";
     }
     const ff = (build && build.feature_flags) || {};
     const flags = [];
@@ -264,6 +275,7 @@
 
   function mtSeriesStyle(e) {
     const isSpectre = isSpectreEntry(e);
+    const isXyce = isXyceEntry(e);
     const solver = String(e.solver || "").toLowerCase();
     const isSparse = solver === "sparse";
     const commit = String(e.short_commit || "").toLowerCase();
@@ -272,6 +284,17 @@
 
     if (isSpectre) {
       return { color: "#7c3aed", markerType: "triangle", markerRadius: 5.2, strokeWidth: 3.0, dashed: false };
+    }
+    if (isXyce) {
+      const isMpiKlu = solver === "xyce-klu";
+      const isAdaptive = bname.includes("adaptive");
+      return {
+        color: isMpiKlu ? "#14b8a6" : isAdaptive ? "#0891b2" : "#0f766e",
+        markerType: isMpiKlu ? "square" : "diamond",
+        markerRadius: isMpiKlu ? 4.6 : 5.2,
+        strokeWidth: isMpiKlu ? 2.3 : 3.0,
+        dashed: isMpiKlu || isAdaptive,
+      };
     }
     if (bname.includes("cuda")) {
       return { color: "#76b900", markerType: "square", markerRadius: 5.0, strokeWidth: 3.1, dashed: false };
@@ -345,11 +368,13 @@
         const cpuShort = shortCpuName(e.host.cpu_model);
         const solverLbl = formatSolverLabel(e.solver);
         const isSpectre = isSpectreEntry(e);
+        const isXyce = isXyceEntry(e);
         const code = isSpectre ? (e.short_commit || "25.1") : (e.short_commit || "N/A");
+        const xyceSuffix = isXyce && String(e.build.name || "").toLowerCase().includes("adaptive") ? " (Adaptive)" : "";
         const label = isSpectre
           ? `${cpuShort} · Spectre X`
-          : `${cpuShort} · ${solverLbl}`;
-        const commitTag = isSpectre ? "Spectre X" : `${code} ${solverLbl}`;
+          : `${cpuShort} · ${solverLbl}${xyceSuffix}`;
+        const commitTag = isSpectre ? "Spectre X" : isXyce ? `Xyce 7.10 · ${solverLbl}${xyceSuffix}` : `${code} ${solverLbl}`;
         groupMap.set(key, {
           id: `mt_${groupMap.size}`,
           key,
@@ -682,12 +707,13 @@
 
   function renderDetailRow(e) {
     const isSpectre = isSpectreEntry(e);
+    const isXyce = isXyceEntry(e);
     const ff = (e.build && e.build.feature_flags) || {};
     const optGen = ff.NGSPICE_OPT_GENERAL == null ? "n/a" : String(ff.NGSPICE_OPT_GENERAL);
     const optZen4 = ff.NGSPICE_OPT_ZEN4 == null ? "n/a" : String(ff.NGSPICE_OPT_ZEN4);
     const optApple = ff.NGSPICE_OPT_APPLE == null ? null : String(ff.NGSPICE_OPT_APPLE);
-    const ffStr = isSpectre
-      ? Object.entries(ff).map(([k, v]) => `${k}=${v}`).join(", ") || "SPECTRE_X_PRESET=mx"
+    const ffStr = isSpectre || isXyce
+      ? Object.entries(ff).map(([k, v]) => `${k}=${v}`).join(", ") || (isXyce ? "Sandia Xyce 7.10" : "SPECTRE_X_PRESET=mx")
       : `NGSPICE_OPT_GENERAL=${optGen}, NGSPICE_OPT_ZEN4=${optZen4}` + (optApple != null ? `, NGSPICE_OPT_APPLE=${optApple}` : "");
     const isa = (e.host.isa_features || []).join(", ") || "—";
     const deckOrder = [DATA.hero_deck, ...DATA.probe_decks, ...(DATA.scaling_decks || [])];
@@ -852,9 +878,11 @@
         const rank = idx + 1;
         const rankCls = rank <= 3 ? `rank-${rank}` : "";
         const isSpectre = isSpectreEntry(e);
+        const isXyce = isXyceEntry(e);
         const ff = (e.build && e.build.feature_flags) || {};
         const pills = [];
         if (isSpectre) pills.push(`<span class="pill pill-spectre">${esc(e.build.preset_label || "Spectre X +preset=mx")}</span>`);
+        if (isXyce) pills.push(`<span class="pill pill-xyce">${esc(e.build.preset_label || "Xyce 7.10")}</span>`);
         if (ff.NGSPICE_OPT_GENERAL === 1) pills.push(`<span class="pill pill-opt">OPT_GENERAL</span>`);
         if (ff.NGSPICE_OPT_ZEN4 === 1) pills.push(`<span class="pill pill-opt">OPT_ZEN4</span>`);
         if (ff.NGSPICE_OPT_APPLE === 1) pills.push(`<span class="pill pill-opt">OPT_APPLE</span>`);
@@ -879,7 +907,7 @@
               <div class="subline">${pills.join("")}${esc(e.build.compiler || "")}</div>
             </td>
             <td class="col-commit">${renderCommitBadge(e, false)}</td>
-            <td><span class="pill pill-solver ${isSpectre ? "pill-solver-spectre" : ""}">${esc(isSpectre ? "Spectre X" : e.solver)}</span></td>
+            <td><span class="pill pill-solver ${isSpectre ? "pill-solver-spectre" : isXyce ? "pill-solver-xyce" : ""}">${esc(formatSolverLabel(e.solver))}</span></td>
             <td class="num"><strong>${fmtSec(m.wall)}</strong></td>
             <td class="num speedup-val">${fmtSpeedup(m.speedup)}</td>
             <td class="num ${scaleClass(m.scaling)}">${fmtSpeedup(m.scaling)}</td>

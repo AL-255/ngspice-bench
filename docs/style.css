@@ -18,6 +18,8 @@
   --amber-bg: #fef3c7;
   --purple: #6d28d9;
   --purple-bg: #ede9fe;
+  --teal: #0f766e;
+  --teal-bg: #ccfbf1;
   --red: #991b1b;
   --red-bg: #fee2e2;
   --bar-uselib-a: #c2410c;
@@ -58,6 +60,8 @@
     --amber-bg: #3a2e0d;
     --purple: #d8b4fe;
     --purple-bg: #311d42;
+    --teal: #5eead4;
+    --teal-bg: #113330;
     --red: #fca5a5;
     --red-bg: #3b1515;
     --bar-uselib-a: #c2410c;
@@ -96,6 +100,8 @@
   --amber-bg: #3a2e0d;
   --purple: #d8b4fe;
   --purple-bg: #311d42;
+  --teal: #5eead4;
+  --teal-bg: #113330;
   --red: #fca5a5;
   --red-bg: #3b1515;
   --bar-uselib-a: #c2410c;
@@ -624,8 +630,10 @@ tbody td {
 .pill-uselib { background: var(--green-bg); color: var(--green); }
 .pill-commercial { background: var(--amber-bg); color: var(--amber); }
 .pill-spectre { background: var(--purple-bg); color: var(--purple); }
+.pill-xyce { background: var(--teal-bg); color: var(--teal); }
 .pill-solver { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); text-transform: uppercase; }
 .pill-solver-spectre { background: var(--purple-bg); color: var(--purple); border: 1px solid var(--purple); text-transform: none; font-weight: 700; }
+.pill-solver-xyce { background: var(--teal-bg); color: var(--teal); border: 1px solid var(--teal); text-transform: none; font-weight: 700; }
 .pill-pass { background: var(--green-bg); color: var(--green); }
 .pill-fail { background: var(--red-bg); color: var(--red); }
 
