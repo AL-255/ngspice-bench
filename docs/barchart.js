@@ -7,6 +7,7 @@
     apple: { label: "Apple Silicon (opt KLU)", top: "#4b5563", bottom: "#1f2937" },
     "apple-muted": { label: "Apple Silicon (Sparse / Stock)", top: "#94a3b8", bottom: "#64748b" },
     spectre: { label: "Spectre X", top: "#9333ea", bottom: "#6d28d9" },
+    xyce: { label: "Sandia Xyce", top: "#14b8a6", bottom: "#0f766e" },
     cuda: { label: "CUDA", top: "#84cc16", bottom: "#65a30d" },
     intel: { label: "Intel (opt KLU)", top: "#3b82f6", bottom: "#1d4ed8" },
     "intel-muted": { label: "Intel (Sparse / Stock)", top: "#93c5fd", bottom: "#60a5fa" },
@@ -18,6 +19,7 @@
     "apple",
     "apple-muted",
     "spectre",
+    "xyce",
     "cuda",
     "intel",
     "intel-muted",
@@ -67,6 +69,11 @@
       solver === "spectre-x" ||
       build.simulator === "spectre";
     if (isSpectre) return "spectre";
+    const isXyce =
+      solver === "xyce-klu" ||
+      solver === "shylu-basker" ||
+      build.simulator === "xyce";
+    if (isXyce) return "xyce";
     if (bname.includes("cuda") || gref.includes("cuda")) return "cuda";
     const isMuted = bname.includes("stock") || solver === "sparse";
     const cpu = String((e && e.host && e.host.cpu_model) || "").toLowerCase();

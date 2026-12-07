@@ -237,7 +237,7 @@ def _build_entry(
         ru = r.get("rusage", {})
         ac = r.get("accuracy", {})
         ref_s = REFERENCE_BASELINE_WALL_S.get(dname)
-        b1_wall = base_decks.get(dname, {}).get("wall_s")
+        b1_wall = r.get("baseline_1t_wall_s") or base_decks.get(dname, {}).get("wall_s")
         scale_1t = (
             round(b1_wall / r["wall_s"], 3)
             if (b1_wall and b1_wall > 0 and r["wall_s"] > 0)
@@ -355,6 +355,19 @@ def build() -> None:
         key = (e["host"].get("cpu_model"), e["build"].get("name"), e["solver"])
         if key not in baseline_1t_map:
             baseline_1t_map[key] = e
+
+    # Also allow multi_thread 1t reference submissions (e.g. external simulators) to seed baseline_1t_map
+    for sub in mt_raw_subs:
+        commit_info = extract_commit_info(sub)
+        by_1t: Dict[str, Dict[str, Dict[str, Any]]] = {}
+        for r in sub.get("runs", []):
+            nt = int(r.get("num_threads") or sub.get("num_threads") or 1)
+            if nt == 1:
+                by_1t.setdefault(r["solver"], {})[r["deck"]] = r
+        for solver, deck_map in sorted(by_1t.items()):
+            key = (sub["host"].get("cpu_model"), sub["build"].get("name"), solver)
+            if key not in baseline_1t_map:
+                baseline_1t_map[key] = _build_entry(sub, commit_info, solver, 1, deck_map)
 
     # Build multi-thread entries separately (never mixed into leaderboard.json)
     entries_mt: List[Dict[str, Any]] = []

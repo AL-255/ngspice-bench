@@ -190,6 +190,9 @@
     if (build && build.simulator === "spectre") {
       return build.preset_label || "Spectre X";
     }
+    if (build && build.simulator === "xyce") {
+      return build.preset_label || "Sandia Xyce";
+    }
     const ff = (build && build.feature_flags) || {};
     const flags = [];
     if (ff.NGSPICE_OPT_GENERAL === 1) flags.push("OPT_GENERAL");
@@ -209,6 +212,7 @@
     const items = rows.map(({ e, m }) => {
       const isStock = (e.build.name || "").toLowerCase().includes("stock");
       const isSpectre = e.solver === "spectrex" || e.build.simulator === "spectre";
+      const isXyce = e.build && e.build.simulator === "xyce";
       const cpuBase = bc.compactCpuName(e.host.cpu_model);
       const core = String((e.core_class && e.core_class.label) || "").replace(/Homogeneous/i, "").trim();
       const label = core ? `${cpuBase} (${core})` : cpuBase;
@@ -223,6 +227,8 @@
       const presetMatch = isSpectre && (e.build.name || "").match(/preset=([a-z0-9]+)/i);
       const sublabel = isSpectre
         ? (presetMatch ? `Spectre X ${presetMatch[1]}` : "Spectre X")
+        : isXyce
+        ? `${e.build.preset_label || "Xyce"} ${algo}`
         : `${algo}${isStock ? " Stock" : ""}`;
       return {
         wall: m.wall,
@@ -236,19 +242,20 @@
     });
 
     bc.render(chart, items, {
-      maxBars: 16,
+      maxBars: 24,
       emptyText: "No matching single-core entries for the current filters.",
     });
   }
 
   function renderDetailRow(e) {
     const isSpectre = e.solver === "spectrex" || e.build.simulator === "spectre";
+    const isXyce = e.build && e.build.simulator === "xyce";
     const ff = (e.build && e.build.feature_flags) || {};
     const optGen = ff.NGSPICE_OPT_GENERAL == null ? "n/a" : String(ff.NGSPICE_OPT_GENERAL);
     const optZen4 = ff.NGSPICE_OPT_ZEN4 == null ? "n/a" : String(ff.NGSPICE_OPT_ZEN4);
     const optApple = ff.NGSPICE_OPT_APPLE == null ? null : String(ff.NGSPICE_OPT_APPLE);
-    const ffStr = isSpectre
-      ? Object.entries(ff).map(([k, v]) => `${k}=${v}`).join(", ") || "Commercial binary"
+    const ffStr = isSpectre || isXyce
+      ? Object.entries(ff).map(([k, v]) => `${k}=${v}`).join(", ") || (isXyce ? "Sandia Xyce" : "Commercial binary")
       : `NGSPICE_OPT_GENERAL=${optGen}, NGSPICE_OPT_ZEN4=${optZen4}` + (optApple != null ? `, NGSPICE_OPT_APPLE=${optApple}` : "");
     const isa = (e.host.isa_features || []).join(", ") || "—";
     const deckOrder = [DATA.hero_deck, ...DATA.probe_decks, ...(DATA.scaling_decks || [])];
@@ -417,6 +424,7 @@
         const ff = (e.build && e.build.feature_flags) || {};
         const pills = [];
         if (e.build.simulator === "spectre") pills.push(`<span class="pill pill-spectre">${esc(e.build.preset_label || "Spectre X")}</span>`);
+        if (e.build.simulator === "xyce") pills.push(`<span class="pill pill-xyce">${esc(e.build.preset_label || "Xyce 7.10")}</span>`);
         if (e.build.pdk_mode === "commercial_spectre") pills.push(`<span class="pill pill-commercial">Commercial GF180 PDK</span>`);
         if (ff.NGSPICE_OPT_GENERAL === 1) pills.push(`<span class="pill pill-opt">OPT_GENERAL</span>`);
         if (ff.NGSPICE_OPT_ZEN4 === 1) pills.push(`<span class="pill pill-opt">OPT_ZEN4</span>`);
@@ -444,7 +452,7 @@
               <div class="subline">${pills.join("")}${esc(e.build.compiler || "")}</div>
             </td>
             <td class="col-commit">${renderCommitBadge(e, false)}</td>
-            <td><span class="pill pill-solver">${esc(e.solver)}</span></td>
+            <td><span class="pill pill-solver ${e.build.simulator === "spectre" ? "pill-solver-spectre" : e.build.simulator === "xyce" ? "pill-solver-xyce" : ""}">${esc(e.build.simulator === "xyce" ? "Xyce KLU" : e.solver)}</span></td>
             <td class="num"><strong>${fmtSec(m.wall)}</strong></td>
             <td class="num speedup-val">${fmtSpeedup(m.speedup)}</td>
             <td class="num" style="color:var(--muted);font-size:12px">${esc(m.secondary)}</td>

@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "submission_id": "epyc9b45_xyce_shylu_basker_adaptive_mt_8t",
+  "timestamp_utc": "2026-12-07T01:06:00Z",
+  "mode": "multi_thread",
+  "num_threads": 8,
+  "all_ok": true,
+  "host": {
+    "os": "Linux 6.12.117+deb13-cloud-amd64",
+    "arch": "x86_64",
+    "platform": "2x AMD EPYC 9B45 (Zen 5)",
+    "machine_model": "AMD EPYC 9B45 Server",
+    "cpu_model": "AMD EPYC 9B45",
+    "logical_cpus": 192,
+    "physical_cores": 192,
+    "l1d_cache": "48K",
+    "l2_cache": "1024K",
+    "l3_cache": "32768K",
+    "ram_gb": 533.0,
+    "memory": "533 GiB DDR5",
+    "storage": "1 TB NVMe",
+    "isa_features": [
+      "avx512f",
+      "avx512dq",
+      "avx512vl",
+      "avx512bw",
+      "avx2",
+      "fma",
+      "sse4_2"
+    ],
+    "is_hybrid": false,
+    "detected_core_classes": [
+      "Homogeneous"
+    ]
+  },
+  "core_class": {
+    "class_id": "homogeneous",
+    "label": "Homogeneous",
+    "hybrid": false,
+    "pin_cpu": null,
+    "pin_cpus": "128,129,130,131,132,133,134,135",
+    "max_freq_mhz": null,
+    "l1d_cache": "48K",
+    "l2_cache": "1024K",
+    "capacity": null,
+    "arm_part": null
+  },
+  "build": {
+    "name": "Sandia Xyce 7.10.0 (CCD-Hybrid ShyLU_Basker, Native Adaptive LTE)",
+    "simulator": "xyce",
+    "preset_label": "Xyce 7.10 Adaptive",
+    "ngspice_version": "Xyce Release 7.10.0-opensource (Trilinos 16.2.1, OpenMPI 5.0.7)",
+    "repo": "https://github.com/Xyce/Xyce",
+    "git_ref": "Release-7.10.0@a592a42ae7472151d1c8e3bca0ca62d27476f2f3",
+    "compiler": "GCC 14.2.0 + OpenMPI 5.0.7",
+    "configure_flags": "mpirun -np 1 (OMP_NUM_THREADS=8) -linsolv shylu-basker",
+    "cflags": "-O3 -march=znver5 -mtune=znver5 -DNDEBUG",
+    "ldflags": "-O3 -march=znver5 -mtune=znver5",
+    "feature_flags": {
+      "SIMULATOR": "Sandia Xyce 7.10.0",
+      "TRILINOS": "16.2.1",
+      "MPI_RANKS": 1,
+      "OMP_THREADS_PER_RANK": 8,
+      "SOLVER": "shylu-basker"
+    },
+    "pdk_mode": "standard",
+    "pdk_precompile_s": null,
+    "notes": "OpenMPI 5.0.7 (1 MPI rank per 8-core Zen 5 CCD) x OpenMP Kokkos ShyLU_NodeBasker BTF block-parallel LU (unclamped Xyce native predictor-corrector LTE) on 2x AMD EPYC 9B45 (Zen 5, Socket 1, 1r x 8t = 8 cores). Verified 3/3 cycle-exact RV32I cycles."
+  },
+  "runs": [
+    {
+      "deck": "riscv_picorv32_120ns",
+      "solver": "shylu-basker",
+      "num_threads": 8,
+      "rc": 0,
+      "wall_s": 629.294,
+      "baseline_1t_wall_s": 1042.663,
+      "rusage": {
+        "total_elapsed_s": 629.294,
+        "setup_s": 13.601,
+        "tran_analysis_s": 615.693,
+        "tran_load_s": 377.048,
+        "tran_factor_s": 230.929,
+        "tran_solve_s": 0.0,
+        "tot_iter": 3981,
+        "accepted_pts": 692,
+        "rejected_pts": 19,
+        "eqns": 51670,
+        "peak_mem_mb": 1784.2
+      },
+      "accuracy": {
+        "pass": true,
+        "exact_grid": false,
+        "npts_ref": 806,
+        "npts_cand": 693,
+        "t_end_rel_diff": 0.0,
+        "worst_rel_rms": 0.00491495,
+        "worst_vec": "v(mem_valid)",
+        "sar_codes_ref": [],
+        "sar_codes_cand": [],
+        "sar_codes_match": true,
+        "eoc_max_dt_ps": 0.0,
+        "sdm_bits_count": 0,
+        "sdm_bits_match": true,
+        "sdm_pdm_max_dt_ps": 0.0,
+        "sdm_dac_corr": null,
+        "pll_code_ref": null,
+        "pll_code_cand": null,
+        "pll_code_match": true,
+        "pll_fout_mhz": null,
+        "pll_vc_final_v": null,
+        "pll_vc_err_mv": null,
+        "riscv_cycles_count": 3,
+        "riscv_cycles_match": true
+      }
+    }
+  ]
+}
