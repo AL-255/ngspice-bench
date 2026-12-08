@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "submission_id": "epyc9b45-opt-experiment-std-8t-3166b7ab6",
-  "timestamp_utc": "2026-12-08T14:38:23Z",
+  "submission_id": "epyc9b45-opt-experiment-mt-std-8t-08e20640c",
+  "timestamp_utc": "2026-12-08T19:32:21Z",
   "mode": "multi_thread",
   "num_threads": 8,
   "all_ok": true,
@@ -46,10 +46,10 @@
     "arm_part": null
   },
   "build": {
-    "name": "ngspice-47 opt/experiment (default)",
+    "name": "ngspice-47 opt/experiment-MT (default)",
     "ngspice_version": "ngspice-47 : Circuit level simulation program",
     "repo": "https://github.com/AL-255/ngspice-sf-mirror",
-    "git_ref": "opt/experiment@3166b7ab6",
+    "git_ref": "opt/experiment-MT@08e20640c",
     "compiler": "GCC 14.2.0",
     "configure_flags": "--without-x --with-readline=no --disable-debug --enable-xspice --enable-cider --enable-openmp --enable-klu --enable-osdi --enable-opt-general --enable-opt-zen4",
     "cflags": "-O3 -march=znver5 -mtune=znver5 -fno-math-errno -fno-trapping-math -fno-semantic-interposition -flto=16 -g1",
@@ -61,8 +61,8 @@
     },
     "pdk_mode": "standard",
     "pdk_precompile_s": null,
-    "notes": "opt/experiment@3166b7ab6 (default mode, 8t KLU OpenMP on AMD EPYC 9B45; thread-safe LUT2D prebuild + unified OMP evalAvxRangeList + parallel CKTloadRhsOnly)",
-    "git_commit": "3166b7ab6"
+    "notes": "opt/experiment-MT@08e20640c (default mode, 8t KLU OpenMP on AMD EPYC 9B45; Zero-TLS direct atomic+rail stamping + parallel CSR SpMV + parallel latent freezing + 1-CCD zero-RHS SpTRSV + quasi-Newton incremental refactor)",
+    "git_commit": "08e20640c"
   },
   "runs": [
     {
@@ -70,7 +70,7 @@
       "solver": "klu",
       "num_threads": 8,
       "rc": 0,
-      "wall_s": 3.7163,
+      "wall_s": 3.6788,
       "rusage": {},
       "accuracy": {
         "pass": true,
@@ -104,22 +104,22 @@
       "solver": "klu",
       "num_threads": 8,
       "rc": 0,
-      "wall_s": 12.0658,
+      "wall_s": 12.2779,
       "rusage": {
-        "iters": 69482,
-        "accepted_pts": 10862,
-        "rejected_pts": 2728,
+        "iters": 69780,
+        "accepted_pts": 10864,
+        "rejected_pts": 2732,
         "eqns": 5330,
-        "tot_iter": 69482,
-        "tran_iter": 69482
+        "tot_iter": 69780,
+        "tran_iter": 69780
       },
       "accuracy": {
         "pass": true,
         "exact_grid": false,
         "npts_ref": 10901,
-        "npts_cand": 10862,
+        "npts_cand": 10864,
         "t_end_rel_diff": 0.0,
-        "worst_rel_rms": 0.005438759647051673,
+        "worst_rel_rms": 0.004798890737386281,
         "worst_vec": "v(xdut.vout2_n)",
         "sar_codes_ref": [],
         "sar_codes_cand": [],
@@ -127,7 +127,7 @@
         "eoc_max_dt_ps": 0.0,
         "sdm_bits_count": 115,
         "sdm_bits_match": true,
-        "sdm_pdm_max_dt_ps": 244.6923985251182,
+        "sdm_pdm_max_dt_ps": 350.1247636577469,
         "sdm_dac_corr": 0.99932,
         "pll_code_ref": null,
         "pll_code_cand": null,
@@ -144,22 +144,22 @@
       "solver": "klu",
       "num_threads": 8,
       "rc": 0,
-      "wall_s": 7.4073,
+      "wall_s": 7.8536,
       "rusage": {
-        "iters": 143704,
-        "accepted_pts": 30373,
-        "rejected_pts": 2635,
+        "iters": 143792,
+        "accepted_pts": 30372,
+        "rejected_pts": 2641,
         "eqns": 1015,
-        "tot_iter": 143704,
-        "tran_iter": 143704
+        "tot_iter": 143792,
+        "tran_iter": 143792
       },
       "accuracy": {
         "pass": true,
         "exact_grid": false,
         "npts_ref": 30588,
-        "npts_cand": 30372,
+        "npts_cand": 30371,
         "t_end_rel_diff": 0.0,
-        "worst_rel_rms": 0.001405723859219601,
+        "worst_rel_rms": 0.0013721214034481876,
         "worst_vec": "v(vc)",
         "sar_codes_ref": [],
         "sar_codes_cand": [],
@@ -173,8 +173,8 @@
         "pll_code_cand": 31,
         "pll_code_match": true,
         "pll_fout_mhz": 153.258,
-        "pll_vc_final_v": 0.9543,
-        "pll_vc_err_mv": 1.524,
+        "pll_vc_final_v": 0.9544,
+        "pll_vc_err_mv": 1.632,
         "riscv_cycles_count": 0,
         "riscv_cycles_match": true
       }
@@ -184,22 +184,22 @@
       "solver": "klu",
       "num_threads": 8,
       "rc": 0,
-      "wall_s": 12.0265,
+      "wall_s": 8.8656,
       "rusage": {
-        "iters": 23040,
-        "accepted_pts": 6301,
-        "rejected_pts": 170,
+        "iters": 25953,
+        "accepted_pts": 6305,
+        "rejected_pts": 161,
         "eqns": 7219,
-        "tot_iter": 23040,
-        "tran_iter": 23040
+        "tot_iter": 25953,
+        "tran_iter": 25953
       },
       "accuracy": {
         "pass": true,
         "exact_grid": false,
         "npts_ref": 6299,
-        "npts_cand": 6300,
+        "npts_cand": 6304,
         "t_end_rel_diff": 0.0,
-        "worst_rel_rms": 5.118630958586798e-07,
+        "worst_rel_rms": 5.55950345752141e-06,
         "worst_vec": "v(phi_s)",
         "sar_codes_ref": [],
         "sar_codes_cand": [],
@@ -224,14 +224,14 @@
       "solver": "klu",
       "num_threads": 8,
       "rc": 0,
-      "wall_s": 2.2508,
+      "wall_s": 2.2824,
       "rusage": {
-        "iters": 25026,
+        "iters": 25016,
         "accepted_pts": 6068,
-        "rejected_pts": 605,
+        "rejected_pts": 604,
         "eqns": 1557,
-        "tot_iter": 25026,
-        "tran_iter": 25026
+        "tot_iter": 25016,
+        "tran_iter": 25016
       },
       "accuracy": {
         "pass": true,
@@ -239,7 +239,7 @@
         "npts_ref": 6072,
         "npts_cand": 6068,
         "t_end_rel_diff": 0.0,
-        "worst_rel_rms": 0.02256211846642523,
+        "worst_rel_rms": 0.02256698328062345,
         "worst_vec": "v(bit_0)",
         "sar_codes_ref": [
           17579,
@@ -250,7 +250,7 @@
           22903
         ],
         "sar_codes_match": true,
-        "eoc_max_dt_ps": 78.1810755386668,
+        "eoc_max_dt_ps": 78.18505017359149,
         "sdm_bits_count": 0,
         "sdm_bits_match": true,
         "sdm_pdm_max_dt_ps": 0.0,
@@ -270,22 +270,22 @@
       "solver": "klu",
       "num_threads": 8,
       "rc": 0,
-      "wall_s": 16.7949,
+      "wall_s": 18.2351,
       "rusage": {
-        "iters": 198585,
-        "accepted_pts": 48472,
-        "rejected_pts": 4816,
+        "iters": 198388,
+        "accepted_pts": 48473,
+        "rejected_pts": 4799,
         "eqns": 1557,
-        "tot_iter": 198585,
-        "tran_iter": 198585
+        "tot_iter": 198388,
+        "tran_iter": 198388
       },
       "accuracy": {
         "pass": true,
         "exact_grid": false,
         "npts_ref": 48478,
-        "npts_cand": 48472,
+        "npts_cand": 48473,
         "t_end_rel_diff": 0.0,
-        "worst_rel_rms": 0.01863307871122624,
+        "worst_rel_rms": 0.01825032003558442,
         "worst_vec": "v(bit_0)",
         "sar_codes_ref": [
           17579,
@@ -324,7 +324,7 @@
           10326
         ],
         "sar_codes_match": true,
-        "eoc_max_dt_ps": 175.78190849422774,
+        "eoc_max_dt_ps": 175.85957412423133,
         "sdm_bits_count": 0,
         "sdm_bits_match": true,
         "sdm_pdm_max_dt_ps": 0.0,
@@ -344,23 +344,23 @@
       "solver": "klu",
       "num_threads": 8,
       "rc": 0,
-      "wall_s": 45.6695,
+      "wall_s": 47.9573,
       "rusage": {
-        "iters": 5025,
-        "accepted_pts": 846,
+        "iters": 5100,
+        "accepted_pts": 849,
         "rejected_pts": 49,
         "eqns": 51668,
-        "tot_iter": 5025,
-        "tran_iter": 5025
+        "tot_iter": 5100,
+        "tran_iter": 5100
       },
       "accuracy": {
         "pass": true,
         "exact_grid": false,
         "npts_ref": 806,
-        "npts_cand": 845,
+        "npts_cand": 848,
         "t_end_rel_diff": 0.0,
-        "worst_rel_rms": 0.0026041367792312433,
-        "worst_vec": "v(mem_valid)",
+        "worst_rel_rms": 0.0022789658908105867,
+        "worst_vec": "v(mem_instr)",
         "sar_codes_ref": [],
         "sar_codes_cand": [],
         "sar_codes_match": true,
