@@ -627,6 +627,8 @@ tbody td {
 .pill-pcore { background: var(--green-bg); color: var(--green); }
 .pill-ecore { background: var(--amber-bg); color: var(--amber); }
 .pill-opt { background: var(--purple-bg); color: var(--purple); }
+.pill-exp { background: var(--green-bg); color: var(--green); border: 1px solid var(--green); }
+.pill-exp-fast { background: var(--green); color: #ffffff; font-weight: 700; }
 .pill-uselib { background: var(--green-bg); color: var(--green); }
 .pill-commercial { background: var(--amber-bg); color: var(--amber); }
 .pill-spectre { background: var(--purple-bg); color: var(--purple); }
