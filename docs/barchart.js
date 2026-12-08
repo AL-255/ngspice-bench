@@ -3,6 +3,7 @@
 
   const VENDOR_PALETTE = {
     amd: { label: "AMD (opt KLU)", top: "#ef4444", bottom: "#b91c1c" },
+    experiment: { label: "AMD (opt/experiment)", top: "#10b981", bottom: "#047857" },
     "amd-muted": { label: "AMD (Sparse / Stock)", top: "#fb923c", bottom: "#ea580c" },
     apple: { label: "Apple Silicon (opt KLU)", top: "#4b5563", bottom: "#1f2937" },
     "apple-muted": { label: "Apple Silicon (Sparse / Stock)", top: "#94a3b8", bottom: "#64748b" },
@@ -14,6 +15,7 @@
   };
 
   const LEGEND_ORDER = [
+    "experiment",
     "amd",
     "amd-muted",
     "apple",
@@ -75,6 +77,7 @@
       build.simulator === "xyce";
     if (isXyce) return "xyce";
     if (bname.includes("cuda") || gref.includes("cuda")) return "cuda";
+    if (bname.includes("opt/experiment") || gref.includes("opt/experiment")) return "experiment";
     const isMuted = bname.includes("stock") || solver === "sparse";
     const cpu = String((e && e.host && e.host.cpu_model) || "").toLowerCase();
     if (cpu.includes("apple") || /\bm[1-9]\b/.test(cpu)) {

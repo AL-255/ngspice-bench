@@ -198,6 +198,8 @@
     if (ff.NGSPICE_OPT_GENERAL === 1) flags.push("OPT_GENERAL");
     if (ff.NGSPICE_OPT_ZEN4 === 1) flags.push("OPT_ZEN4");
     if (ff.NGSPICE_OPT_APPLE === 1) flags.push("OPT_APPLE");
+    if (ff.NGSPICE_OPT_EXPERIMENT === 1) flags.push("OPT_EXPERIMENT");
+    if (ff.NGSPICE_EXP_FAST === 1) flags.push("EXP_FAST");
     return flags.length ? flags.join(" + ") : "Stock";
   }
 
@@ -225,10 +227,16 @@
           ? "Spectre X"
           : String(e.solver || "").toUpperCase();
       const presetMatch = isSpectre && (e.build.name || "").match(/preset=([a-z0-9]+)/i);
+      const isExpFast = !!(e.build && e.build.feature_flags && e.build.feature_flags.NGSPICE_EXP_FAST === 1);
+      const isExp = !!(e.build && e.build.feature_flags && e.build.feature_flags.NGSPICE_OPT_EXPERIMENT === 1);
       const sublabel = isSpectre
         ? (presetMatch ? `Spectre X ${presetMatch[1]}` : "Spectre X")
         : isXyce
         ? `${e.build.preset_label || "Xyce"} ${algo}`
+        : isExpFast
+        ? `${algo} exp_fast`
+        : isExp
+        ? `${algo} exp`
         : `${algo}${isStock ? " Stock" : ""}`;
       return {
         wall: m.wall,
@@ -254,9 +262,14 @@
     const optGen = ff.NGSPICE_OPT_GENERAL == null ? "n/a" : String(ff.NGSPICE_OPT_GENERAL);
     const optZen4 = ff.NGSPICE_OPT_ZEN4 == null ? "n/a" : String(ff.NGSPICE_OPT_ZEN4);
     const optApple = ff.NGSPICE_OPT_APPLE == null ? null : String(ff.NGSPICE_OPT_APPLE);
+    const optExp = ff.NGSPICE_OPT_EXPERIMENT == null ? null : String(ff.NGSPICE_OPT_EXPERIMENT);
+    const expFast = ff.NGSPICE_EXP_FAST == null ? null : String(ff.NGSPICE_EXP_FAST);
     const ffStr = isSpectre || isXyce
       ? Object.entries(ff).map(([k, v]) => `${k}=${v}`).join(", ") || (isXyce ? "Sandia Xyce" : "Commercial binary")
-      : `NGSPICE_OPT_GENERAL=${optGen}, NGSPICE_OPT_ZEN4=${optZen4}` + (optApple != null ? `, NGSPICE_OPT_APPLE=${optApple}` : "");
+      : `NGSPICE_OPT_GENERAL=${optGen}, NGSPICE_OPT_ZEN4=${optZen4}` +
+        (optApple != null ? `, NGSPICE_OPT_APPLE=${optApple}` : "") +
+        (optExp != null ? `, NGSPICE_OPT_EXPERIMENT=${optExp}` : "") +
+        (expFast != null ? `, NGSPICE_EXP_FAST=${expFast}` : "");
     const isa = (e.host.isa_features || []).join(", ") || "—";
     const deckOrder = [DATA.hero_deck, ...DATA.probe_decks, ...(DATA.scaling_decks || [])];
     const deckRows = deckOrder
@@ -429,6 +442,8 @@
         if (ff.NGSPICE_OPT_GENERAL === 1) pills.push(`<span class="pill pill-opt">OPT_GENERAL</span>`);
         if (ff.NGSPICE_OPT_ZEN4 === 1) pills.push(`<span class="pill pill-opt">OPT_ZEN4</span>`);
         if (ff.NGSPICE_OPT_APPLE === 1) pills.push(`<span class="pill pill-opt">OPT_APPLE</span>`);
+        if (ff.NGSPICE_OPT_EXPERIMENT === 1) pills.push(`<span class="pill pill-exp">opt/experiment</span>`);
+        if (ff.NGSPICE_EXP_FAST === 1) pills.push(`<span class="pill pill-exp-fast">exp_fast</span>`);
         if (e.build.pdk_mode === "precompiled_uselib") pills.push(`<span class="pill pill-uselib">.uselib</span>`);
 
         const subMeta = [
