@@ -4811,6 +4811,60 @@
           "solver": "klu",
           "runs": [
             {
+              "cores": 16,
+              "wall_s": 711.0,
+              "setup_wall_s": 26.6,
+              "tran_wall_s": 684.4,
+              "load_s": 91.07,
+              "fact_s": 469.01,
+              "solv_s": 95.66,
+              "trunc_s": 1.21,
+              "reorder_s": 25.92,
+              "tot_iter": 2471,
+              "accepted_pts": 274,
+              "rejected_pts": 7,
+              "norm_ref_1c_wall": 3.7736,
+              "norm_ref_1c_tran": 3.8899,
+              "norm_own_1c_wall": 1.0,
+              "norm_own_1c_tran": 1.0
+            },
+            {
+              "cores": 32,
+              "wall_s": 500.55,
+              "setup_wall_s": 26.11,
+              "tran_wall_s": 474.44,
+              "load_s": 76.92,
+              "fact_s": 274.25,
+              "solv_s": 94.97,
+              "trunc_s": 0.74,
+              "reorder_s": 25.75,
+              "tot_iter": 2414,
+              "accepted_pts": 274,
+              "rejected_pts": 7,
+              "norm_ref_1c_wall": 5.3601,
+              "norm_ref_1c_tran": 5.6114,
+              "norm_own_1c_wall": 1.4204,
+              "norm_own_1c_tran": 1.4425
+            },
+            {
+              "cores": 48,
+              "wall_s": 436.2,
+              "setup_wall_s": 26.16,
+              "tran_wall_s": 410.04,
+              "load_s": 74.8,
+              "fact_s": 207.52,
+              "solv_s": 99.11,
+              "trunc_s": 0.86,
+              "reorder_s": 25.79,
+              "tot_iter": 2499,
+              "accepted_pts": 279,
+              "rejected_pts": 12,
+              "norm_ref_1c_wall": 6.1508,
+              "norm_ref_1c_tran": 6.4927,
+              "norm_own_1c_wall": 1.63,
+              "norm_own_1c_tran": 1.6691
+            },
+            {
               "cores": 64,
               "wall_s": 392.82,
               "setup_wall_s": 26.49,
@@ -4825,8 +4879,8 @@
               "rejected_pts": 8,
               "norm_ref_1c_wall": 6.8301,
               "norm_ref_1c_tran": 7.2674,
-              "norm_own_1c_wall": 1.0,
-              "norm_own_1c_tran": 1.0
+              "norm_own_1c_wall": 1.81,
+              "norm_own_1c_tran": 1.8683
             },
             {
               "cores": 96,
@@ -4843,8 +4897,8 @@
               "rejected_pts": 9,
               "norm_ref_1c_wall": 7.2864,
               "norm_ref_1c_tran": 7.7885,
-              "norm_own_1c_wall": 1.0668,
-              "norm_own_1c_tran": 1.0717
+              "norm_own_1c_wall": 1.9309,
+              "norm_own_1c_tran": 2.0022
             }
           ]
         },
