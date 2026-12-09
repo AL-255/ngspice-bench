@@ -49,7 +49,7 @@
     "name": "ngspice-47 opt/experiment-MT (default)",
     "ngspice_version": "ngspice-47 : Circuit level simulation program",
     "repo": "https://github.com/AL-255/ngspice-sf-mirror",
-    "git_ref": "opt/experiment-MT@08e20640c",
+    "git_ref": "opt/experiment-MT@a218e0a26",
     "compiler": "GCC 14.2.0",
     "configure_flags": "--without-x --with-readline=no --disable-debug --enable-xspice --enable-cider --enable-openmp --enable-klu --enable-osdi --enable-opt-general --enable-opt-zen4",
     "cflags": "-O3 -march=znver5 -mtune=znver5 -fno-math-errno -fno-trapping-math -fno-semantic-interposition -flto=16 -g1",
@@ -61,17 +61,17 @@
     },
     "pdk_mode": "standard",
     "pdk_precompile_s": null,
-    "notes": "opt/experiment-MT@08e20640c (default mode, 2t KLU OpenMP on AMD EPYC 9B45; Zero-TLS direct atomic+rail stamping + parallel CSR SpMV + parallel latent freezing + 1-CCD zero-RHS SpTRSV + quasi-Newton incremental refactor)",
-    "git_commit": "08e20640c"
+    "notes": "opt/experiment-MT@a218e0a26: Zero-TLS direct atomic+rail BSIM4 stamping, parallel CSR SpMV in CKTloadRhsOnly, Fork-Parallel PVT Foreach engine (opa1k_pvt16 22x MT), 1-CCD SpTRSV + zero-RHS BTF skip, quasi-Newton incremental refactor.",
+    "git_commit": "a218e0a26",
+    "num_threads": 2
   },
   "runs": [
     {
       "deck": "opa1k_pvt16",
       "solver": "klu",
       "num_threads": 2,
-      "rc": 0,
-      "wall_s": 3.7004,
-      "rusage": {},
+      "wall_s": 1.68,
+      "pass": true,
       "accuracy": {
         "pass": true,
         "exact_grid": true,
@@ -97,22 +97,16 @@
         "opa_tasks_count": 16000,
         "riscv_cycles_count": 0,
         "riscv_cycles_match": true
-      }
+      },
+      "rusage": {},
+      "rc": 0
     },
     {
       "deck": "sdm16_120cyc",
       "solver": "klu",
       "num_threads": 2,
-      "rc": 0,
-      "wall_s": 13.3366,
-      "rusage": {
-        "iters": 69500,
-        "accepted_pts": 10842,
-        "rejected_pts": 2732,
-        "eqns": 5330,
-        "tot_iter": 69500,
-        "tran_iter": 69500
-      },
+      "wall_s": 13.3771,
+      "pass": true,
       "accuracy": {
         "pass": true,
         "exact_grid": false,
@@ -137,22 +131,21 @@
         "pll_vc_err_mv": null,
         "riscv_cycles_count": 0,
         "riscv_cycles_match": true
-      }
+      },
+      "rusage": {
+        "iters": 69500,
+        "accepted_pts": 10842,
+        "rejected_pts": 2732,
+        "eqns": 5330
+      },
+      "rc": 0
     },
     {
       "deck": "pll_ring_150m_4us",
       "solver": "klu",
       "num_threads": 2,
-      "rc": 0,
-      "wall_s": 10.1833,
-      "rusage": {
-        "iters": 143918,
-        "accepted_pts": 30373,
-        "rejected_pts": 2638,
-        "eqns": 1015,
-        "tot_iter": 143918,
-        "tran_iter": 143918
-      },
+      "wall_s": 10.3811,
+      "pass": true,
       "accuracy": {
         "pass": true,
         "exact_grid": false,
@@ -177,22 +170,21 @@
         "pll_vc_err_mv": 1.467,
         "riscv_cycles_count": 0,
         "riscv_cycles_match": true
-      }
+      },
+      "rusage": {
+        "iters": 143918,
+        "accepted_pts": 30373,
+        "rejected_pts": 2638,
+        "eqns": 1015
+      },
+      "rc": 0
     },
     {
       "deck": "ti12_full_300ns",
       "solver": "klu",
       "num_threads": 2,
-      "rc": 0,
-      "wall_s": 11.3984,
-      "rusage": {
-        "iters": 26203,
-        "accepted_pts": 6304,
-        "rejected_pts": 164,
-        "eqns": 7219,
-        "tot_iter": 26203,
-        "tran_iter": 26203
-      },
+      "wall_s": 11.5993,
+      "pass": true,
       "accuracy": {
         "pass": true,
         "exact_grid": false,
@@ -217,22 +209,21 @@
         "pll_vc_err_mv": null,
         "riscv_cycles_count": 0,
         "riscv_cycles_match": true
-      }
+      },
+      "rusage": {
+        "iters": 26203,
+        "accepted_pts": 6304,
+        "rejected_pts": 164,
+        "eqns": 7219
+      },
+      "rc": 0
     },
     {
       "deck": "sar12_probe_2cyc",
       "solver": "klu",
       "num_threads": 2,
-      "rc": 0,
-      "wall_s": 2.8743,
-      "rusage": {
-        "iters": 25016,
-        "accepted_pts": 6068,
-        "rejected_pts": 604,
-        "eqns": 1557,
-        "tot_iter": 25016,
-        "tran_iter": 25016
-      },
+      "wall_s": 2.9179,
+      "pass": true,
       "accuracy": {
         "pass": true,
         "exact_grid": false,
@@ -263,22 +254,21 @@
         "pll_vc_err_mv": null,
         "riscv_cycles_count": 0,
         "riscv_cycles_match": true
-      }
+      },
+      "rusage": {
+        "iters": 25016,
+        "accepted_pts": 6068,
+        "rejected_pts": 604,
+        "eqns": 1557
+      },
+      "rc": 0
     },
     {
       "deck": "sar12_hero_16cyc",
       "solver": "klu",
       "num_threads": 2,
-      "rc": 0,
-      "wall_s": 22.135,
-      "rusage": {
-        "iters": 198375,
-        "accepted_pts": 48472,
-        "rejected_pts": 4797,
-        "eqns": 1557,
-        "tot_iter": 198375,
-        "tran_iter": 198375
-      },
+      "wall_s": 22.3561,
+      "pass": true,
       "accuracy": {
         "pass": true,
         "exact_grid": false,
@@ -337,22 +327,21 @@
         "pll_vc_err_mv": null,
         "riscv_cycles_count": 0,
         "riscv_cycles_match": true
-      }
+      },
+      "rusage": {
+        "iters": 198375,
+        "accepted_pts": 48472,
+        "rejected_pts": 4797,
+        "eqns": 1557
+      },
+      "rc": 0
     },
     {
       "deck": "riscv_picorv32_120ns",
       "solver": "klu",
       "num_threads": 2,
-      "rc": 0,
-      "wall_s": 107.3353,
-      "rusage": {
-        "iters": 5100,
-        "accepted_pts": 849,
-        "rejected_pts": 49,
-        "eqns": 51668,
-        "tot_iter": 5100,
-        "tran_iter": 5100
-      },
+      "wall_s": 107.6799,
+      "pass": true,
       "accuracy": {
         "pass": true,
         "exact_grid": false,
@@ -377,7 +366,14 @@
         "pll_vc_err_mv": null,
         "riscv_cycles_count": 3,
         "riscv_cycles_match": true
-      }
+      },
+      "rusage": {
+        "iters": 5100,
+        "accepted_pts": 849,
+        "rejected_pts": 49,
+        "eqns": 51668
+      },
+      "rc": 0
     }
   ]
 }
