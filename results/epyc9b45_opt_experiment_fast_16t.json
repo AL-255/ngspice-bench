@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "submission_id": "epyc9b45-opt-experiment-fast-16t-3166b7ab6",
+  "submission_id": "epyc9b45-opt-experiment-mt-fast-16t-a218e0a26",
   "timestamp_utc": "2026-12-08T14:38:23Z",
   "mode": "multi_thread",
   "num_threads": 16,

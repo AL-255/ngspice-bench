@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-09T04:12:41Z",
+  "generated_utc": "2026-12-09T06:43:54Z",
   "mode": "single_core",
   "reference_baseline": {
     "description": "Stock ngspice-47 (Sparse 1-core) on AMD Ryzen 9 7940HX (Zen 4)",
@@ -153,7 +153,7 @@
         "name": "ngspice-47 opt/experiment (exp_fast)",
         "ngspice_version": "ngspice-47 : Circuit level simulation program",
         "repo": "https://github.com/AL-255/ngspice-sf-mirror",
-        "git_ref": "opt/experiment-MT@a218e0a26",
+        "git_ref": "opt/experiment@ba4560943",
         "compiler": "GCC 14.2.0",
         "configure_flags": "--without-x --with-readline=no --disable-debug --enable-xspice --enable-cider --enable-openmp --enable-klu --enable-osdi --enable-opt-general --enable-opt-zen4",
         "cflags": "-O3 -march=znver5 -mtune=znver5 -fno-math-errno -fno-trapping-math -fno-semantic-interposition -flto=16 -g1",
@@ -166,13 +166,12 @@
         },
         "pdk_mode": "standard",
         "pdk_precompile_s": null,
-        "notes": "Google Compute Engine (2x AMD EPYC 9B45 Zen 5 Turin, 192 physical cores / 0 SMT, 24x 32 MiB L3 = 768 MiB, 708 GiB RAM), Debian 13 (GLIBC 2.41), native GCC 14.2.0 -march=znver5 -mtune=znver5, audit-hardened opt/experiment@ba4560943 exp_fast mode (.option exp_fast / NGSPICE_EXP_FAST=1: Liberty-calibrated XSPICE digital partitioner, A-stable BDF2, bounded mrLatent re-anchoring, analog-FP64 BSIM4, validated caches, 9.610x 5-probe geomean vs opt/zen4-transient, 20/20 tests/regression PASS).",
-        "git_commit": "a218e0a26"
+        "notes": "Google Compute Engine (2x AMD EPYC 9B45 Zen 5 Turin, 192 physical cores / 0 SMT, 24x 32 MiB L3 = 768 MiB, 708 GiB RAM), Debian 13 (GLIBC 2.41), native GCC 14.2.0 -march=znver5 -mtune=znver5, audit-hardened opt/experiment@ba4560943 exp_fast mode (.option exp_fast / NGSPICE_EXP_FAST=1: Liberty-calibrated XSPICE digital partitioner, A-stable BDF2, bounded mrLatent re-anchoring, analog-FP64 BSIM4, validated caches, 9.610x 5-probe geomean vs opt/zen4-transient, 20/20 tests/regression PASS)."
       },
-      "commit": "a218e0a26",
-      "short_commit": "a218e0a26",
-      "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/a218e0a26",
-      "git_branch": "opt/experiment-MT",
+      "commit": "ba4560943",
+      "short_commit": "ba4560943",
+      "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/ba4560943",
+      "git_branch": "opt/experiment",
       "probe_total_s": 12.7471,
       "probe_geomean_s": 2.3027,
       "probe_geomean_speedup": 104.258,

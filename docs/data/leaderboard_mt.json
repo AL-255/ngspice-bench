@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-09T04:12:41Z",
+  "generated_utc": "2026-12-09T06:43:54Z",
   "mode": "multi_thread",
   "reference_baseline": {
     "description": "Stock ngspice-47 (Sparse 1-core) on AMD Ryzen 9 7940HX (Zen 4)",
@@ -109,8 +109,8 @@
   "entry_count": 77,
   "entries": [
     {
-      "entry_id": "epyc9b45-opt-experiment-fast-32t-3166b7ab6__klu__32t",
-      "submission_id": "epyc9b45-opt-experiment-fast-32t-3166b7ab6",
+      "entry_id": "epyc9b45-opt-experiment-mt-fast-32t-a218e0a26__klu__32t",
+      "submission_id": "epyc9b45-opt-experiment-mt-fast-32t-a218e0a26",
       "timestamp_utc": "2026-12-08T14:38:23Z",
       "solver": "klu",
       "num_threads": 32,
@@ -406,8 +406,8 @@
       "hero_scaling_vs_1t": 1.265
     },
     {
-      "entry_id": "epyc9b45-opt-experiment-fast-8t-3166b7ab6__klu__8t",
-      "submission_id": "epyc9b45-opt-experiment-fast-8t-3166b7ab6",
+      "entry_id": "epyc9b45-opt-experiment-mt-fast-8t-a218e0a26__klu__8t",
+      "submission_id": "epyc9b45-opt-experiment-mt-fast-8t-a218e0a26",
       "timestamp_utc": "2026-12-08T14:38:23Z",
       "solver": "klu",
       "num_threads": 8,
@@ -703,8 +703,8 @@
       "hero_scaling_vs_1t": 1.253
     },
     {
-      "entry_id": "epyc9b45-opt-experiment-fast-64t-3166b7ab6__klu__64t",
-      "submission_id": "epyc9b45-opt-experiment-fast-64t-3166b7ab6",
+      "entry_id": "epyc9b45-opt-experiment-mt-fast-64t-a218e0a26__klu__64t",
+      "submission_id": "epyc9b45-opt-experiment-mt-fast-64t-a218e0a26",
       "timestamp_utc": "2026-12-08T14:38:23Z",
       "solver": "klu",
       "num_threads": 64,
@@ -1000,8 +1000,8 @@
       "hero_scaling_vs_1t": 1.248
     },
     {
-      "entry_id": "epyc9b45-opt-experiment-fast-16t-3166b7ab6__klu__16t",
-      "submission_id": "epyc9b45-opt-experiment-fast-16t-3166b7ab6",
+      "entry_id": "epyc9b45-opt-experiment-mt-fast-16t-a218e0a26__klu__16t",
+      "submission_id": "epyc9b45-opt-experiment-mt-fast-16t-a218e0a26",
       "timestamp_utc": "2026-12-08T14:38:23Z",
       "solver": "klu",
       "num_threads": 16,
@@ -1297,8 +1297,8 @@
       "hero_scaling_vs_1t": 1.245
     },
     {
-      "entry_id": "epyc9b45-opt-experiment-fast-48t-3166b7ab6__klu__48t",
-      "submission_id": "epyc9b45-opt-experiment-fast-48t-3166b7ab6",
+      "entry_id": "epyc9b45-opt-experiment-mt-fast-48t-a218e0a26__klu__48t",
+      "submission_id": "epyc9b45-opt-experiment-mt-fast-48t-a218e0a26",
       "timestamp_utc": "2026-12-08T14:38:23Z",
       "solver": "klu",
       "num_threads": 48,
@@ -1594,8 +1594,8 @@
       "hero_scaling_vs_1t": 1.244
     },
     {
-      "entry_id": "epyc9b45-opt-experiment-fast-4t-3166b7ab6__klu__4t",
-      "submission_id": "epyc9b45-opt-experiment-fast-4t-3166b7ab6",
+      "entry_id": "epyc9b45-opt-experiment-mt-fast-4t-a218e0a26__klu__4t",
+      "submission_id": "epyc9b45-opt-experiment-mt-fast-4t-a218e0a26",
       "timestamp_utc": "2026-12-08T14:38:23Z",
       "solver": "klu",
       "num_threads": 4,
@@ -1891,8 +1891,8 @@
       "hero_scaling_vs_1t": 1.228
     },
     {
-      "entry_id": "epyc9b45_opt_experiment_fast_2t__klu__2t",
-      "submission_id": "epyc9b45_opt_experiment_fast_2t",
+      "entry_id": "epyc9b45-opt-experiment-mt-fast-2t-a218e0a26__klu__2t",
+      "submission_id": "epyc9b45-opt-experiment-mt-fast-2t-a218e0a26",
       "timestamp_utc": "2026-12-08T14:38:23Z",
       "solver": "klu",
       "num_threads": 2,
@@ -2188,8 +2188,8 @@
       "hero_scaling_vs_1t": 1.104
     },
     {
-      "entry_id": "epyc9b45-opt-experiment-mt-std-32t-08e20640c__klu__32t",
-      "submission_id": "epyc9b45-opt-experiment-mt-std-32t-08e20640c",
+      "entry_id": "epyc9b45-opt-experiment-mt-std-32t-a218e0a26__klu__32t",
+      "submission_id": "epyc9b45-opt-experiment-mt-std-32t-a218e0a26",
       "timestamp_utc": "2026-12-08T19:32:21Z",
       "solver": "klu",
       "num_threads": 32,
@@ -2236,7 +2236,7 @@
         "arm_part": null
       },
       "build": {
-        "name": "ngspice-47 opt/experiment-MT (default)",
+        "name": "ngspice-47 opt/experiment (default)",
         "ngspice_version": "ngspice-47 : Circuit level simulation program",
         "repo": "https://github.com/AL-255/ngspice-sf-mirror",
         "git_ref": "opt/experiment-MT@a218e0a26",
@@ -2268,8 +2268,8 @@
         "opa1k_pvt16": {
           "wall_s": 0.2259,
           "speedup_vs_ref": 2773.218,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 3.7217,
+          "scaling_vs_1t": 16.475,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -2298,8 +2298,8 @@
         "sdm16_120cyc": {
           "wall_s": 12.3039,
           "speedup_vs_ref": 11.778,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 14.7368,
+          "scaling_vs_1t": 1.198,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -2328,8 +2328,8 @@
         "pll_ring_150m_4us": {
           "wall_s": 7.8084,
           "speedup_vs_ref": 29.73,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 12.5332,
+          "scaling_vs_1t": 1.605,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -2358,8 +2358,8 @@
         "ti12_full_300ns": {
           "wall_s": 8.6586,
           "speedup_vs_ref": 53.647,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 12.3929,
+          "scaling_vs_1t": 1.431,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -2388,8 +2388,8 @@
         "sar12_probe_2cyc": {
           "wall_s": 2.322,
           "speedup_vs_ref": 35.082,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 3.5208,
+          "scaling_vs_1t": 1.516,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -2418,8 +2418,8 @@
         "sar12_hero_16cyc": {
           "wall_s": 17.2133,
           "speedup_vs_ref": 36.411,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 26.7523,
+          "scaling_vs_1t": 1.554,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -2448,8 +2448,8 @@
         "riscv_picorv32_120ns": {
           "wall_s": 35.7754,
           "speedup_vs_ref": 26.181,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 134.3431,
+          "scaling_vs_1t": 3.755,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -2478,14 +2478,14 @@
       },
       "tran_probe_geomean_s": 6.6295,
       "tran_probe_geomean_speedup": 28.492,
-      "baseline_1t_entry_id": null,
-      "probe_geomean_scaling_vs_1t": null,
-      "tran_probe_geomean_scaling_vs_1t": null,
-      "hero_scaling_vs_1t": null
+      "baseline_1t_entry_id": "epyc9b45_opt_experiment_std__klu",
+      "probe_geomean_scaling_vs_1t": 2.33,
+      "tran_probe_geomean_scaling_vs_1t": 1.429,
+      "hero_scaling_vs_1t": 1.554
     },
     {
-      "entry_id": "epyc9b45-opt-experiment-mt-std-64t-08e20640c__klu__64t",
-      "submission_id": "epyc9b45-opt-experiment-mt-std-64t-08e20640c",
+      "entry_id": "epyc9b45-opt-experiment-mt-std-64t-a218e0a26__klu__64t",
+      "submission_id": "epyc9b45-opt-experiment-mt-std-64t-a218e0a26",
       "timestamp_utc": "2026-12-08T19:32:21Z",
       "solver": "klu",
       "num_threads": 64,
@@ -2532,7 +2532,7 @@
         "arm_part": null
       },
       "build": {
-        "name": "ngspice-47 opt/experiment-MT (default)",
+        "name": "ngspice-47 opt/experiment (default)",
         "ngspice_version": "ngspice-47 : Circuit level simulation program",
         "repo": "https://github.com/AL-255/ngspice-sf-mirror",
         "git_ref": "opt/experiment-MT@a218e0a26",
@@ -2564,8 +2564,8 @@
         "opa1k_pvt16": {
           "wall_s": 0.1668,
           "speedup_vs_ref": 3755.815,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 3.7217,
+          "scaling_vs_1t": 22.312,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -2594,8 +2594,8 @@
         "sdm16_120cyc": {
           "wall_s": 12.3654,
           "speedup_vs_ref": 11.72,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 14.7368,
+          "scaling_vs_1t": 1.192,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -2624,8 +2624,8 @@
         "pll_ring_150m_4us": {
           "wall_s": 7.8507,
           "speedup_vs_ref": 29.569,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 12.5332,
+          "scaling_vs_1t": 1.596,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -2654,8 +2654,8 @@
         "ti12_full_300ns": {
           "wall_s": 8.9613,
           "speedup_vs_ref": 51.835,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 12.3929,
+          "scaling_vs_1t": 1.383,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -2684,8 +2684,8 @@
         "sar12_probe_2cyc": {
           "wall_s": 2.3744,
           "speedup_vs_ref": 34.308,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 3.5208,
+          "scaling_vs_1t": 1.483,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -2714,8 +2714,8 @@
         "sar12_hero_16cyc": {
           "wall_s": 17.4839,
           "speedup_vs_ref": 35.847,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 26.7523,
+          "scaling_vs_1t": 1.53,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -2744,8 +2744,8 @@
         "riscv_picorv32_120ns": {
           "wall_s": 35.7225,
           "speedup_vs_ref": 26.219,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 134.3431,
+          "scaling_vs_1t": 3.761,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -2774,14 +2774,14 @@
       },
       "tran_probe_geomean_s": 6.7416,
       "tran_probe_geomean_speedup": 28.018,
-      "baseline_1t_entry_id": null,
-      "probe_geomean_scaling_vs_1t": null,
-      "tran_probe_geomean_scaling_vs_1t": null,
-      "hero_scaling_vs_1t": null
+      "baseline_1t_entry_id": "epyc9b45_opt_experiment_std__klu",
+      "probe_geomean_scaling_vs_1t": 2.443,
+      "tran_probe_geomean_scaling_vs_1t": 1.405,
+      "hero_scaling_vs_1t": 1.53
     },
     {
-      "entry_id": "epyc9b45-opt-experiment-mt-std-16t-08e20640c__klu__16t",
-      "submission_id": "epyc9b45-opt-experiment-mt-std-16t-08e20640c",
+      "entry_id": "epyc9b45-opt-experiment-mt-std-16t-a218e0a26__klu__16t",
+      "submission_id": "epyc9b45-opt-experiment-mt-std-16t-a218e0a26",
       "timestamp_utc": "2026-12-08T19:32:21Z",
       "solver": "klu",
       "num_threads": 16,
@@ -2828,7 +2828,7 @@
         "arm_part": null
       },
       "build": {
-        "name": "ngspice-47 opt/experiment-MT (default)",
+        "name": "ngspice-47 opt/experiment (default)",
         "ngspice_version": "ngspice-47 : Circuit level simulation program",
         "repo": "https://github.com/AL-255/ngspice-sf-mirror",
         "git_ref": "opt/experiment-MT@a218e0a26",
@@ -2860,8 +2860,8 @@
         "opa1k_pvt16": {
           "wall_s": 0.3945,
           "speedup_vs_ref": 1588.01,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 3.7217,
+          "scaling_vs_1t": 9.434,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -2890,8 +2890,8 @@
         "sdm16_120cyc": {
           "wall_s": 12.2082,
           "speedup_vs_ref": 11.871,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 14.7368,
+          "scaling_vs_1t": 1.207,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -2920,8 +2920,8 @@
         "pll_ring_150m_4us": {
           "wall_s": 7.9619,
           "speedup_vs_ref": 29.156,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 12.5332,
+          "scaling_vs_1t": 1.574,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -2950,8 +2950,8 @@
         "ti12_full_300ns": {
           "wall_s": 8.6495,
           "speedup_vs_ref": 53.704,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 12.3929,
+          "scaling_vs_1t": 1.433,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -2980,8 +2980,8 @@
         "sar12_probe_2cyc": {
           "wall_s": 2.3446,
           "speedup_vs_ref": 34.744,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 3.5208,
+          "scaling_vs_1t": 1.502,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3010,8 +3010,8 @@
         "sar12_hero_16cyc": {
           "wall_s": 17.7331,
           "speedup_vs_ref": 35.344,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 26.7523,
+          "scaling_vs_1t": 1.509,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3040,8 +3040,8 @@
         "riscv_picorv32_120ns": {
           "wall_s": 34.7858,
           "speedup_vs_ref": 26.925,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 134.3431,
+          "scaling_vs_1t": 3.862,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3070,14 +3070,14 @@
       },
       "tran_probe_geomean_s": 6.6632,
       "tran_probe_geomean_speedup": 28.348,
-      "baseline_1t_entry_id": null,
-      "probe_geomean_scaling_vs_1t": null,
-      "tran_probe_geomean_scaling_vs_1t": null,
-      "hero_scaling_vs_1t": null
+      "baseline_1t_entry_id": "epyc9b45_opt_experiment_std__klu",
+      "probe_geomean_scaling_vs_1t": 2.076,
+      "tran_probe_geomean_scaling_vs_1t": 1.422,
+      "hero_scaling_vs_1t": 1.509
     },
     {
-      "entry_id": "epyc9b45-opt-experiment-mt-std-48t-08e20640c__klu__48t",
-      "submission_id": "epyc9b45-opt-experiment-mt-std-48t-08e20640c",
+      "entry_id": "epyc9b45-opt-experiment-mt-std-48t-a218e0a26__klu__48t",
+      "submission_id": "epyc9b45-opt-experiment-mt-std-48t-a218e0a26",
       "timestamp_utc": "2026-12-08T19:32:21Z",
       "solver": "klu",
       "num_threads": 48,
@@ -3124,7 +3124,7 @@
         "arm_part": null
       },
       "build": {
-        "name": "ngspice-47 opt/experiment-MT (default)",
+        "name": "ngspice-47 opt/experiment (default)",
         "ngspice_version": "ngspice-47 : Circuit level simulation program",
         "repo": "https://github.com/AL-255/ngspice-sf-mirror",
         "git_ref": "opt/experiment-MT@a218e0a26",
@@ -3156,8 +3156,8 @@
         "opa1k_pvt16": {
           "wall_s": 0.1792,
           "speedup_vs_ref": 3495.926,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 3.7217,
+          "scaling_vs_1t": 20.768,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3186,8 +3186,8 @@
         "sdm16_120cyc": {
           "wall_s": 12.2858,
           "speedup_vs_ref": 11.796,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 14.7368,
+          "scaling_vs_1t": 1.199,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3216,8 +3216,8 @@
         "pll_ring_150m_4us": {
           "wall_s": 7.8545,
           "speedup_vs_ref": 29.555,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 12.5332,
+          "scaling_vs_1t": 1.596,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3246,8 +3246,8 @@
         "ti12_full_300ns": {
           "wall_s": 8.9186,
           "speedup_vs_ref": 52.083,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 12.3929,
+          "scaling_vs_1t": 1.39,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3276,8 +3276,8 @@
         "sar12_probe_2cyc": {
           "wall_s": 2.3254,
           "speedup_vs_ref": 35.031,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 3.5208,
+          "scaling_vs_1t": 1.514,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3306,8 +3306,8 @@
         "sar12_hero_16cyc": {
           "wall_s": 17.7347,
           "speedup_vs_ref": 35.34,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 26.7523,
+          "scaling_vs_1t": 1.508,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3336,8 +3336,8 @@
         "riscv_picorv32_120ns": {
           "wall_s": 35.5318,
           "speedup_vs_ref": 26.36,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 134.3431,
+          "scaling_vs_1t": 3.781,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3366,14 +3366,14 @@
       },
       "tran_probe_geomean_s": 6.6885,
       "tran_probe_geomean_speedup": 28.241,
-      "baseline_1t_entry_id": null,
-      "probe_geomean_scaling_vs_1t": null,
-      "tran_probe_geomean_scaling_vs_1t": null,
-      "hero_scaling_vs_1t": null
+      "baseline_1t_entry_id": "epyc9b45_opt_experiment_std__klu",
+      "probe_geomean_scaling_vs_1t": 2.424,
+      "tran_probe_geomean_scaling_vs_1t": 1.417,
+      "hero_scaling_vs_1t": 1.508
     },
     {
-      "entry_id": "epyc9b45-opt-experiment-mt-std-8t-08e20640c__klu__8t",
-      "submission_id": "epyc9b45-opt-experiment-mt-std-8t-08e20640c",
+      "entry_id": "epyc9b45-opt-experiment-mt-std-8t-a218e0a26__klu__8t",
+      "submission_id": "epyc9b45-opt-experiment-mt-std-8t-a218e0a26",
       "timestamp_utc": "2026-12-08T19:32:21Z",
       "solver": "klu",
       "num_threads": 8,
@@ -3420,7 +3420,7 @@
         "arm_part": null
       },
       "build": {
-        "name": "ngspice-47 opt/experiment-MT (default)",
+        "name": "ngspice-47 opt/experiment (default)",
         "ngspice_version": "ngspice-47 : Circuit level simulation program",
         "repo": "https://github.com/AL-255/ngspice-sf-mirror",
         "git_ref": "opt/experiment-MT@a218e0a26",
@@ -3452,8 +3452,8 @@
         "opa1k_pvt16": {
           "wall_s": 0.6611,
           "speedup_vs_ref": 947.618,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 3.7217,
+          "scaling_vs_1t": 5.63,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3482,8 +3482,8 @@
         "sdm16_120cyc": {
           "wall_s": 12.3959,
           "speedup_vs_ref": 11.691,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 14.7368,
+          "scaling_vs_1t": 1.189,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3512,8 +3512,8 @@
         "pll_ring_150m_4us": {
           "wall_s": 7.8562,
           "speedup_vs_ref": 29.549,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 12.5332,
+          "scaling_vs_1t": 1.595,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3542,8 +3542,8 @@
         "ti12_full_300ns": {
           "wall_s": 8.7672,
           "speedup_vs_ref": 52.983,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 12.3929,
+          "scaling_vs_1t": 1.414,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3572,8 +3572,8 @@
         "sar12_probe_2cyc": {
           "wall_s": 2.3043,
           "speedup_vs_ref": 35.351,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 3.5208,
+          "scaling_vs_1t": 1.528,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3602,8 +3602,8 @@
         "sar12_hero_16cyc": {
           "wall_s": 17.7444,
           "speedup_vs_ref": 35.321,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 26.7523,
+          "scaling_vs_1t": 1.508,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3632,8 +3632,8 @@
         "riscv_picorv32_120ns": {
           "wall_s": 47.8623,
           "speedup_vs_ref": 19.569,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 134.3431,
+          "scaling_vs_1t": 2.807,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3662,14 +3662,14 @@
       },
       "tran_probe_geomean_s": 6.66,
       "tran_probe_geomean_speedup": 28.362,
-      "baseline_1t_entry_id": null,
-      "probe_geomean_scaling_vs_1t": null,
-      "tran_probe_geomean_scaling_vs_1t": null,
-      "hero_scaling_vs_1t": null
+      "baseline_1t_entry_id": "epyc9b45_opt_experiment_std__klu",
+      "probe_geomean_scaling_vs_1t": 1.873,
+      "tran_probe_geomean_scaling_vs_1t": 1.423,
+      "hero_scaling_vs_1t": 1.508
     },
     {
-      "entry_id": "epyc9b45-opt-experiment-mt-std-4t-08e20640c__klu__4t",
-      "submission_id": "epyc9b45-opt-experiment-mt-std-4t-08e20640c",
+      "entry_id": "epyc9b45-opt-experiment-mt-std-4t-a218e0a26__klu__4t",
+      "submission_id": "epyc9b45-opt-experiment-mt-std-4t-a218e0a26",
       "timestamp_utc": "2026-12-08T19:32:21Z",
       "solver": "klu",
       "num_threads": 4,
@@ -3716,7 +3716,7 @@
         "arm_part": null
       },
       "build": {
-        "name": "ngspice-47 opt/experiment-MT (default)",
+        "name": "ngspice-47 opt/experiment (default)",
         "ngspice_version": "ngspice-47 : Circuit level simulation program",
         "repo": "https://github.com/AL-255/ngspice-sf-mirror",
         "git_ref": "opt/experiment-MT@a218e0a26",
@@ -3748,8 +3748,8 @@
         "opa1k_pvt16": {
           "wall_s": 1.0215,
           "speedup_vs_ref": 613.284,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 3.7217,
+          "scaling_vs_1t": 3.643,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3778,8 +3778,8 @@
         "sdm16_120cyc": {
           "wall_s": 12.4475,
           "speedup_vs_ref": 11.642,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 14.7368,
+          "scaling_vs_1t": 1.184,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3808,8 +3808,8 @@
         "pll_ring_150m_4us": {
           "wall_s": 8.4092,
           "speedup_vs_ref": 27.605,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 12.5332,
+          "scaling_vs_1t": 1.49,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3838,8 +3838,8 @@
         "ti12_full_300ns": {
           "wall_s": 9.2852,
           "speedup_vs_ref": 50.027,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 12.3929,
+          "scaling_vs_1t": 1.335,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3868,8 +3868,8 @@
         "sar12_probe_2cyc": {
           "wall_s": 2.4381,
           "speedup_vs_ref": 33.411,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 3.5208,
+          "scaling_vs_1t": 1.444,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3898,8 +3898,8 @@
         "sar12_hero_16cyc": {
           "wall_s": 18.8256,
           "speedup_vs_ref": 33.292,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 26.7523,
+          "scaling_vs_1t": 1.421,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3928,8 +3928,8 @@
         "riscv_picorv32_120ns": {
           "wall_s": 65.5456,
           "speedup_vs_ref": 14.29,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 134.3431,
+          "scaling_vs_1t": 2.05,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -3958,10 +3958,10 @@
       },
       "tran_probe_geomean_s": 6.977,
       "tran_probe_geomean_speedup": 27.073,
-      "baseline_1t_entry_id": null,
-      "probe_geomean_scaling_vs_1t": null,
-      "tran_probe_geomean_scaling_vs_1t": null,
-      "hero_scaling_vs_1t": null
+      "baseline_1t_entry_id": "epyc9b45_opt_experiment_std__klu",
+      "probe_geomean_scaling_vs_1t": 1.654,
+      "tran_probe_geomean_scaling_vs_1t": 1.358,
+      "hero_scaling_vs_1t": 1.421
     },
     {
       "entry_id": "r9_9955hx_opt_zen4_mc_v4_32t__klu__32t",
@@ -4843,8 +4843,8 @@
       "hero_scaling_vs_1t": 2.309
     },
     {
-      "entry_id": "epyc9b45-opt-experiment-mt-std-2t-08e20640c__klu__2t",
-      "submission_id": "epyc9b45-opt-experiment-mt-std-2t-08e20640c",
+      "entry_id": "epyc9b45-opt-experiment-mt-std-2t-a218e0a26__klu__2t",
+      "submission_id": "epyc9b45-opt-experiment-mt-std-2t-a218e0a26",
       "timestamp_utc": "2026-12-08T19:32:21Z",
       "solver": "klu",
       "num_threads": 2,
@@ -4891,7 +4891,7 @@
         "arm_part": null
       },
       "build": {
-        "name": "ngspice-47 opt/experiment-MT (default)",
+        "name": "ngspice-47 opt/experiment (default)",
         "ngspice_version": "ngspice-47 : Circuit level simulation program",
         "repo": "https://github.com/AL-255/ngspice-sf-mirror",
         "git_ref": "opt/experiment-MT@a218e0a26",
@@ -4923,8 +4923,8 @@
         "opa1k_pvt16": {
           "wall_s": 1.68,
           "speedup_vs_ref": 372.899,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 3.7217,
+          "scaling_vs_1t": 2.215,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -4953,8 +4953,8 @@
         "sdm16_120cyc": {
           "wall_s": 13.3771,
           "speedup_vs_ref": 10.833,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 14.7368,
+          "scaling_vs_1t": 1.102,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -4983,8 +4983,8 @@
         "pll_ring_150m_4us": {
           "wall_s": 10.3811,
           "speedup_vs_ref": 22.362,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 12.5332,
+          "scaling_vs_1t": 1.207,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -5013,8 +5013,8 @@
         "ti12_full_300ns": {
           "wall_s": 11.5993,
           "speedup_vs_ref": 40.046,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 12.3929,
+          "scaling_vs_1t": 1.068,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -5043,8 +5043,8 @@
         "sar12_probe_2cyc": {
           "wall_s": 2.9179,
           "speedup_vs_ref": 27.917,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 3.5208,
+          "scaling_vs_1t": 1.207,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -5073,8 +5073,8 @@
         "sar12_hero_16cyc": {
           "wall_s": 22.3561,
           "speedup_vs_ref": 28.035,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 26.7523,
+          "scaling_vs_1t": 1.197,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -5103,8 +5103,8 @@
         "riscv_picorv32_120ns": {
           "wall_s": 107.6799,
           "speedup_vs_ref": 8.698,
-          "baseline_1t_wall_s": null,
-          "scaling_vs_1t": null,
+          "baseline_1t_wall_s": 134.3431,
+          "scaling_vs_1t": 1.248,
           "tran_s": null,
           "load_s": null,
           "factor_s": null,
@@ -5133,10 +5133,10 @@
       },
       "tran_probe_geomean_s": 8.2799,
       "tran_probe_geomean_speedup": 22.813,
-      "baseline_1t_entry_id": null,
-      "probe_geomean_scaling_vs_1t": null,
-      "tran_probe_geomean_scaling_vs_1t": null,
-      "hero_scaling_vs_1t": null
+      "baseline_1t_entry_id": "epyc9b45_opt_experiment_std__klu",
+      "probe_geomean_scaling_vs_1t": 1.306,
+      "tran_probe_geomean_scaling_vs_1t": 1.144,
+      "hero_scaling_vs_1t": 1.197
     },
     {
       "entry_id": "r9_9955hx_opt_zen4_mc_v4_4t__klu__4t",
