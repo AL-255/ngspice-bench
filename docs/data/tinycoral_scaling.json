@@ -1528,6 +1528,24 @@
           "norm_stock_1c_tran": 5.4569,
           "norm_own_1c_wall": 0.8516,
           "norm_own_1c_tran": 0.8321
+        },
+        {
+          "cores": 128,
+          "wall_s": 161.46,
+          "setup_wall_s": 13.23,
+          "tran_wall_s": 148.23,
+          "load_s": 12.8,
+          "fact_s": 1.13,
+          "solv_s": 132.09,
+          "trunc_s": 0.0,
+          "reorder_s": 0.48,
+          "tot_iter": 775,
+          "accepted_pts": 224,
+          "rejected_pts": 1,
+          "norm_stock_1c_wall": 5.1524,
+          "norm_stock_1c_tran": 4.1143,
+          "norm_own_1c_wall": 0.658,
+          "norm_own_1c_tran": 0.6273
         }
       ]
     }
@@ -3053,6 +3071,24 @@
               "norm_stock_1c_tran": 5.4569,
               "norm_own_1c_wall": 0.8516,
               "norm_own_1c_tran": 0.8321
+            },
+            {
+              "cores": 128,
+              "wall_s": 161.46,
+              "setup_wall_s": 13.23,
+              "tran_wall_s": 148.23,
+              "load_s": 12.8,
+              "fact_s": 1.13,
+              "solv_s": 132.09,
+              "trunc_s": 0.0,
+              "reorder_s": 0.48,
+              "tot_iter": 775,
+              "accepted_pts": 224,
+              "rejected_pts": 1,
+              "norm_stock_1c_wall": 5.1524,
+              "norm_stock_1c_tran": 4.1143,
+              "norm_own_1c_wall": 0.658,
+              "norm_own_1c_tran": 0.6273
             }
           ]
         }
