@@ -336,6 +336,9 @@
     };
   }
 
+  const mtHiddenSeries = new Set();
+  const slsHiddenSeries = new Set();
+
   function renderBarChart(rows, workload) {
     const container = $("mt-scaling-chart-container");
     const legendEl = $("mt-scaling-legend");
@@ -400,26 +403,47 @@
       });
     });
 
-    const seriesList = Array.from(groupMap.values()).filter((s) => s.points.length > 0);
-    if (!seriesList.length) {
+    const allSeriesList = Array.from(groupMap.values()).filter((s) => s.points.length > 0);
+    if (!allSeriesList.length) {
       if (legendEl) legendEl.innerHTML = "";
       container.innerHTML = `<div class="empty">No ${mtBaseline === "own" ? "same-CPU 1t scaling" : "speedup"} points available for the current filters.</div>`;
       return;
     }
 
-    // Populate legend
+    // Populate compact aligned clickable legend (click to toggle visible/invisible)
     if (legendEl) {
-      legendEl.innerHTML = seriesList
+      legendEl.innerHTML = allSeriesList
         .map((s) => {
           const markerSvg = renderLegendMarkerSvg(s);
-          const dashNote = s.dashed ? " · dashed" : "";
-          const inner = `<span class="legend-marker">${markerSvg}</span><strong>${esc(s.label)}</strong> (<code>${esc(s.code)}</code>${dashNote})`;
-          if (s.commitUrl) {
-            return `<a class="legend-item" href="${esc(s.commitUrl)}" target="_blank" rel="noopener" title="${esc(`${s.cpuModel} — ${s.buildName}`)}">${inner}</a>`;
-          }
-          return `<span class="legend-item legend-static" title="${esc(`${s.cpuModel} — ${s.buildName}`)}">${inner}</span>`;
+          const hidden = mtHiddenSeries.has(s.key);
+          const codeStr = s.dashed ? `${s.code} · dashed` : s.code;
+          return (
+            `<button type="button" class="legend-item legend-toggle${hidden ? " is-hidden" : ""}" ` +
+              `data-series-key="${esc(s.key)}" aria-pressed="${hidden ? "false" : "true"}" ` +
+              `title="${esc(`Click to ${hidden ? "show" : "hide"} · ${s.cpuModel} — ${s.buildName}`)}">` +
+              `<span class="legend-marker">${markerSvg}</span>` +
+              `<span class="legend-label">${esc(s.label)}</span>` +
+              `<code class="legend-code">${esc(codeStr)}</code>` +
+            `</button>`
+          );
         })
         .join("");
+      legendEl.querySelectorAll(".legend-toggle").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const k = btn.getAttribute("data-series-key");
+          if (!k) return;
+          if (mtHiddenSeries.has(k)) mtHiddenSeries.delete(k);
+          else mtHiddenSeries.add(k);
+          renderBarChart(rows, workload);
+        });
+      });
+    }
+
+    const seriesList = allSeriesList.filter((s) => !mtHiddenSeries.has(s.key));
+    if (!seriesList.length) {
+      if (tooltip) tooltip.style.display = "none";
+      container.innerHTML = `<div class="empty">All traces hidden — click any entry in the legend above to show it.</div>`;
+      return;
     }
 
     const presentCoreSet = new Set();
@@ -557,12 +581,15 @@
       <text x="${x8.toFixed(2)}" y="${margin.top - 12}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--muted)">1 CCD (8 threads)</text>
     `;
 
-    // X axis ticks and labels
+    // X axis vertical grid lines, ticks and labels
     axisCores.forEach((c) => {
       const xPos = getX(c);
       const hasPt = presentCoreSet.has(c);
       const labelFill = hasPt ? "var(--text)" : "var(--muted)";
       const labelOpacity = hasPt ? "1" : "0.55";
+      if (c !== 8) {
+        svgHtml += `<line x1="${xPos.toFixed(2)}" y1="${margin.top}" x2="${xPos.toFixed(2)}" y2="${margin.top + plotH}" stroke="var(--border)" stroke-dasharray="3,3" stroke-width="1" opacity="0.65" />`;
+      }
       svgHtml += `
         <line x1="${xPos.toFixed(2)}" y1="${margin.top + plotH}" x2="${xPos.toFixed(2)}" y2="${margin.top + plotH + 6}" stroke="var(--border)" stroke-width="1.5" />
         <text x="${xPos.toFixed(2)}" y="${margin.top + plotH + 22}" text-anchor="middle" font-size="11.5" font-family="var(--mono)" font-weight="600" fill="${labelFill}" opacity="${labelOpacity}">${c}t</text>
@@ -639,8 +666,9 @@
       svgHtml += `<text x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="10.5" font-family="var(--mono)" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× (${esc(lbl.commit)})</text>`;
     });
 
-    // Hover crosshair & interactive columns
-    svgHtml += `<line id="mt-hover-line" x1="0" y1="${margin.top}" x2="0" y2="${margin.top + plotH}" stroke="var(--text)" stroke-dasharray="3,3" stroke-width="1.2" opacity="0" pointer-events="none" />`;
+    // Hover vertical rule, active point ring & interactive columns
+    svgHtml += `<line id="mt-hover-line" x1="0" y1="${margin.top}" x2="0" y2="${margin.top + plotH}" stroke="var(--text)" stroke-dasharray="4,3" stroke-width="1.4" opacity="0" pointer-events="none" />`;
+    svgHtml += `<circle id="mt-hover-ring" cx="0" cy="0" r="8.5" fill="none" stroke="var(--text)" stroke-width="2.2" opacity="0" pointer-events="none" />`;
 
     presentCores.forEach((c, idx) => {
       const cx = getX(c);
@@ -654,54 +682,85 @@
     svgHtml += `</svg>`;
     container.innerHTML = svgHtml;
 
-    // Bind hover tooltip
+    // Bind single-trace hover tooltip + vertical rule + active point ring
     const hoverLine = container.querySelector("#mt-hover-line");
+    const hoverRing = container.querySelector("#mt-hover-ring");
+    const svgElTop = container.querySelector("svg");
     const chartBody = container.closest(".scaling-chart-body");
+    const hideMtHover = () => {
+      if (hoverLine) hoverLine.setAttribute("opacity", "0");
+      if (hoverRing) hoverRing.setAttribute("opacity", "0");
+      if (tooltip) tooltip.style.display = "none";
+    };
+    if (svgElTop) svgElTop.addEventListener("mouseleave", hideMtHover);
+
     container.querySelectorAll(".mt-hover-col").forEach((col) => {
       const c = Number(col.getAttribute("data-cores"));
-      col.addEventListener("mouseenter", () => {
+      const handleMtHover = (evt) => {
+        const cx = getX(c);
         if (hoverLine) {
-          hoverLine.setAttribute("x1", getX(c).toFixed(2));
-          hoverLine.setAttribute("x2", getX(c).toFixed(2));
-          hoverLine.setAttribute("opacity", "0.45");
+          hoverLine.setAttribute("x1", cx.toFixed(2));
+          hoverLine.setAttribute("x2", cx.toFixed(2));
+          hoverLine.setAttribute("opacity", "0.55");
         }
         if (!tooltip || !chartBody) return;
-        const rowsAtC = [];
+        const svgEl = container.querySelector("svg");
+        const svgRect = svgEl.getBoundingClientRect();
+        let mouseSvgY = margin.top + plotH / 2;
+        if (evt && typeof evt.clientY === "number" && svgRect.height > 0) {
+          mouseSvgY = ((evt.clientY - svgRect.top) / svgRect.height) * height;
+        }
+
+        let best = null;
+        let bestDist = Infinity;
         seriesList.forEach((s) => {
           const pt = s.points.find((p) => p.cores === c);
-          if (pt) rowsAtC.push({ s, pt });
+          if (!pt) return;
+          const py = getY(pt.yNorm);
+          const d = Math.abs(py - mouseSvgY);
+          if (d < bestDist) {
+            bestDist = d;
+            best = { s, pt, py };
+          }
         });
-        rowsAtC.sort((a, b) => b.pt.yNorm - a.pt.yNorm);
-        if (!rowsAtC.length) return;
+        if (!best) {
+          if (hoverRing) hoverRing.setAttribute("opacity", "0");
+          tooltip.style.display = "none";
+          return;
+        }
+
+        const { s, pt, py } = best;
+        if (hoverRing) {
+          hoverRing.setAttribute("cx", cx.toFixed(2));
+          hoverRing.setAttribute("cy", py.toFixed(2));
+          hoverRing.setAttribute("stroke", s.color);
+          hoverRing.setAttribute("opacity", "0.9");
+        }
 
         tooltip.innerHTML =
           `<div class="tooltip-title"><span>${c} Threads</span><span>${esc(wLabel)}</span></div>` +
-          rowsAtC
-            .map(
-              ({ s, pt }) =>
-                `<div class="tooltip-series">` +
-                  `<div class="tooltip-header"><span class="legend-marker">${renderLegendMarkerSvg(s)}</span>${esc(s.label)} <code>${esc(s.code)}</code></div>` +
-                  `<div class="tooltip-row"><span class="label">Wall Time</span><strong>${fmtSec(pt.wall)}</strong></div>` +
-                  `<div class="tooltip-row"><span class="label">vs Stock 1c</span><strong style="color:var(--green)">${fmtSpeedup(pt.speedup)}</strong></div>` +
-                  (pt.scaling != null ? `<div class="tooltip-row"><span class="label">vs Same-CPU 1t</span><strong>${fmtSpeedup(pt.scaling)}</strong></div>` : "") +
-                `</div>`
-            )
-            .join("");
+          `<div class="tooltip-series">` +
+            `<div class="tooltip-header"><span class="legend-marker">${renderLegendMarkerSvg(s)}</span>${esc(s.label)} <code>${esc(s.code)}</code></div>` +
+            `<div class="tooltip-row"><span class="label">Wall Time</span><strong>${fmtSec(pt.wall)}</strong></div>` +
+            `<div class="tooltip-row"><span class="label">vs Stock 1c</span><strong style="color:var(--green)">${fmtSpeedup(pt.speedup)}</strong></div>` +
+            (pt.scaling != null ? `<div class="tooltip-row"><span class="label">vs Same-CPU 1t</span><strong>${fmtSpeedup(pt.scaling)}</strong></div>` : "") +
+          `</div>`;
 
         tooltip.style.display = "block";
-        const svgEl = container.querySelector("svg");
-        const svgRect = svgEl.getBoundingClientRect();
         const bodyRect = chartBody.getBoundingClientRect();
-        const relX = (getX(c) / width) * svgRect.width + (svgRect.left - bodyRect.left);
+        const relX = (cx / width) * svgRect.width + (svgRect.left - bodyRect.left);
+        const relY = (py / height) * svgRect.height + (svgRect.top - bodyRect.top);
         const halfW = (tooltip.offsetWidth || 250) / 2;
+        const ttH = tooltip.offsetHeight || 120;
         const clampedX = Math.max(halfW + 8, Math.min(bodyRect.width - halfW - 8, relX));
+        const placeBelow = relY - ttH - 16 < 6;
         tooltip.style.left = clampedX.toFixed(1) + "px";
-        tooltip.style.top = (margin.top + 28) + "px";
-      });
-      col.addEventListener("mouseleave", () => {
-        if (hoverLine) hoverLine.setAttribute("opacity", "0");
-        if (tooltip) tooltip.style.display = "none";
-      });
+        tooltip.style.top = (placeBelow ? relY + 14 : relY - ttH - 14).toFixed(1) + "px";
+        tooltip.style.transform = "translateX(-50%)";
+      };
+      col.addEventListener("mouseenter", handleMtHover);
+      col.addEventListener("mousemove", handleMtHover);
+      col.addEventListener("mouseleave", hideMtHover);
     });
   }
 
@@ -1215,31 +1274,35 @@
       const hasRuns = Boolean(bData && Array.isArray(bData.runs) && bData.runs.length > 0);
       const codeStr = def.legendCode || def.commit;
       if (hasRuns) {
-        if (!def.commitUrl) {
-          return `
-            <span class="legend-item legend-static" title="${esc(`${def.name} (${codeStr})`)}">
-              <span class="legend-marker">${renderLegendMarkerSvg(def)}</span>
-              <strong>${esc(def.shortLabel)}</strong> (<code>${esc(codeStr)}</code>${esc(def.badgeSub)})
-            </span>`;
-        }
+        const hidden = slsHiddenSeries.has(def.id);
         return `
-          <a class="legend-item" href="${esc(def.commitUrl)}" target="_blank" rel="noopener" title="${esc(`View ${def.shortLabel} commit ${codeStr}`)}">
+          <button type="button" class="legend-item legend-toggle${hidden ? " is-hidden" : ""}" data-series-id="${esc(def.id)}" aria-pressed="${hidden ? "false" : "true"}" title="${esc(`Click to ${hidden ? "show" : "hide"} · ${def.name} (${codeStr})`)}">
             <span class="legend-marker">${renderLegendMarkerSvg(def)}</span>
-            <strong>${esc(def.shortLabel)}</strong> (<code>${esc(codeStr)}</code>${esc(def.badgeSub)})
-          </a>`;
+            <span class="legend-label">${esc(def.shortLabel)}${def.badgeSub ? `<span style="font-weight:400;color:var(--muted);">${esc(def.badgeSub)}</span>` : ""}</span>
+            <code class="legend-code">${esc(codeStr)}</code>
+          </button>`;
       }
       const statusReason = unavail[def.id];
       if (!statusReason) return "";
       return `
         <span class="legend-item legend-unavailable" title="${esc(`${def.name}: ${statusReason}`)}">
           <span class="legend-marker">${renderLegendMarkerSvg(def)}</span>
-          <strong>${esc(def.shortLabel)}</strong> (<code>${esc(codeStr)}</code>)
+          <span class="legend-label">${esc(def.shortLabel)}</span>
           <span class="legend-badge">${esc(statusReason)}</span>
         </span>`;
     })
       .filter(Boolean)
       .join("");
     legendEl.innerHTML = itemsHtml;
+    legendEl.querySelectorAll(".legend-toggle").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-series-id");
+        if (!id) return;
+        if (slsHiddenSeries.has(id)) slsHiddenSeries.delete(id);
+        else slsHiddenSeries.add(id);
+        renderScalingChart();
+      });
+    });
   }
 
   function chooseNiceYStep(maxY) {
@@ -1576,15 +1639,16 @@
     );
     renderScalingLegend(wObj, builds);
 
-    const presentDefs = SCALING_SERIES_DEFS.filter((def) => {
+    const availableDefs = SCALING_SERIES_DEFS.filter((def) => {
       const b = builds.find((x) => x.id === def.id);
       return b && Array.isArray(b.runs) && b.runs.length > 0;
     });
+    const presentDefs = availableDefs.filter((def) => !slsHiddenSeries.has(def.id));
 
     const refBtn = $("scaling-baseline-ref-btn");
     const ownBtn = $("scaling-baseline-own-btn");
 
-    if (!presentDefs.length) {
+    if (!availableDefs.length) {
       if (refBtn) {
         refBtn.textContent = "Baseline: Reference 1c = 1.0×";
         refBtn.title = "Normalize throughput to Reference 1c = 1.00×";
@@ -1603,6 +1667,12 @@
           <p class="scaling-empty-desc">${esc(wObj.pending_message || "No benchmark runs have been recorded yet for this workload.")}</p>
           <div class="scaling-empty-meta">${esc(metaParts)}</div>
         </div>`;
+      renderSuperLargeTable(wObj, builds, null, "Reference 1c");
+      return;
+    }
+
+    if (!presentDefs.length) {
+      container.innerHTML = `<div class="empty">All traces hidden — click any entry in the legend above to show it.</div>`;
       renderSuperLargeTable(wObj, builds, null, "Reference 1c");
       return;
     }
@@ -2120,10 +2190,11 @@
       processedSeries.forEach((s) => {
         const pt = s.points.find((p) => p.cores === cores);
         if (!pt) return;
-        const d = Math.abs(pt.y - mouseSvgY);
+        const py = getY(pt.yNorm);
+        const d = Math.abs(py - mouseSvgY);
         if (d < bestDist) {
           bestDist = d;
-          bestMatch = { s, pt };
+          bestMatch = { s, pt, px: getX(pt.cores), py };
         }
       });
 
@@ -2133,10 +2204,10 @@
         return;
       }
 
-      const { s, pt } = bestMatch;
+      const { s, pt, px, py } = bestMatch;
       if (hoverRing) {
-        hoverRing.setAttribute("cx", pt.x.toFixed(2));
-        hoverRing.setAttribute("cy", pt.y.toFixed(2));
+        hoverRing.setAttribute("cx", px.toFixed(2));
+        hoverRing.setAttribute("cy", py.toFixed(2));
         hoverRing.setAttribute("stroke", s.color);
         hoverRing.style.display = "";
       }
@@ -2197,7 +2268,7 @@
       if (svgElem) {
         const svgRect = svgElem.getBoundingClientRect();
         colCenterX = svgRect.left - containerRect.left + (cxAttr / width) * svgRect.width;
-        ptScreenY = svgRect.top - containerRect.top + (pt.y / height) * svgRect.height;
+        ptScreenY = svgRect.top - containerRect.top + (py / height) * svgRect.height;
       } else {
         const colRect = colElem.getBoundingClientRect();
         colCenterX = colRect.left - containerRect.left + colRect.width / 2;
