@@ -188,6 +188,7 @@ def _build_entry(
     num_threads: int,
     deck_map: Dict[str, Dict[str, Any]],
     baseline_1t: Optional[Dict[str, Any]] = None,
+    include_mt_fields: bool = False,
 ) -> Dict[str, Any]:
     probe_times = [deck_map[d]["wall_s"] for d in PROBE_DECKS if d in deck_map]
     probe_speedups = [
@@ -246,7 +247,7 @@ def _build_entry(
         decks_summary[dname] = {
             "wall_s": r["wall_s"],
             "speedup_vs_ref": round(ref_s / r["wall_s"], 3) if (ref_s and r["wall_s"] > 0) else None,
-            **({"baseline_1t_wall_s": b1_wall, "scaling_vs_1t": scale_1t} if num_threads > 1 else {}),
+            **({"baseline_1t_wall_s": b1_wall if num_threads > 1 else r["wall_s"], "scaling_vs_1t": (scale_1t if num_threads > 1 else 1.0)} if (num_threads > 1 or include_mt_fields) else {}),
             "tran_s": ru.get("tran_analysis_s"),
             "load_s": ru.get("tran_load_s"),
             "factor_s": ru.get("tran_factor_s"),
@@ -295,18 +296,18 @@ def _build_entry(
         "hero_speedup": hero_speedup,
         "decks": decks_summary,
     }
-    if num_threads > 1:
-        b1_probe_gm = baseline_1t.get("probe_geomean_s") if baseline_1t else None
-        b1_hero = baseline_1t.get("hero_wall_s") if baseline_1t else None
+    if num_threads > 1 or include_mt_fields:
+        b1_probe_gm = baseline_1t.get("probe_geomean_s") if baseline_1t else (probe_geomean_s if num_threads == 1 else None)
+        b1_hero = baseline_1t.get("hero_wall_s") if baseline_1t else (hero_wall_s if num_threads == 1 else None)
         b1_tran_times = [base_decks[d]["wall_s"] for d in TRAN_PROBE_DECKS if d in base_decks]
-        b1_tran_gm = geomean(b1_tran_times) if len(b1_tran_times) == len(TRAN_PROBE_DECKS) else None
+        b1_tran_gm = geomean(b1_tran_times) if len(b1_tran_times) == len(TRAN_PROBE_DECKS) else (tran_probe_geomean_s if num_threads == 1 else None)
         entry.update({
             "tran_probe_geomean_s": tran_probe_geomean_s,
             "tran_probe_geomean_speedup": tran_probe_geomean_speedup,
-            "baseline_1t_entry_id": baseline_1t.get("entry_id") if baseline_1t else None,
-            "probe_geomean_scaling_vs_1t": round(b1_probe_gm / probe_geomean_s, 3) if (b1_probe_gm and probe_geomean_s) else None,
-            "tran_probe_geomean_scaling_vs_1t": round(b1_tran_gm / tran_probe_geomean_s, 3) if (b1_tran_gm and tran_probe_geomean_s) else None,
-            "hero_scaling_vs_1t": round(b1_hero / hero_wall_s, 3) if (b1_hero and hero_wall_s) else None,
+            "baseline_1t_entry_id": baseline_1t.get("entry_id") if baseline_1t else (entry["entry_id"] if num_threads == 1 else None),
+            "probe_geomean_scaling_vs_1t": 1.0 if (num_threads == 1 and probe_geomean_s) else (round(b1_probe_gm / probe_geomean_s, 3) if (b1_probe_gm and probe_geomean_s) else None),
+            "tran_probe_geomean_scaling_vs_1t": 1.0 if (num_threads == 1 and tran_probe_geomean_s) else (round(b1_tran_gm / tran_probe_geomean_s, 3) if (b1_tran_gm and tran_probe_geomean_s) else None),
+            "hero_scaling_vs_1t": 1.0 if (num_threads == 1 and hero_wall_s) else (round(b1_hero / hero_wall_s, 3) if (b1_hero and hero_wall_s) else None),
         })
     return entry
 
@@ -369,19 +370,67 @@ def build() -> None:
             if key not in baseline_1t_map:
                 baseline_1t_map[key] = _build_entry(sub, commit_info, solver, 1, deck_map)
 
-    # Build multi-thread entries separately (never mixed into leaderboard.json)
+    # Build multi-thread entries separately (never mixed into leaderboard.json),
+    # including 1t (core_count=1) points so MT scaling curves start cleanly at 1t!
     entries_mt: List[Dict[str, Any]] = []
     for sub in mt_raw_subs:
         commit_info = extract_commit_info(sub)
         by_key: Dict[tuple, Dict[str, Dict[str, Any]]] = {}
         for r in sub.get("runs", []):
             nt = int(r.get("num_threads") or sub.get("num_threads") or 1)
-            if nt <= 1:
-                continue
             by_key.setdefault((r["solver"], nt), {})[r["deck"]] = r
         for (solver, nt), deck_map in sorted(by_key.items()):
             b1 = baseline_1t_map.get((sub["host"].get("cpu_model"), sub["build"].get("name"), solver))
-            entries_mt.append(_build_entry(sub, commit_info, solver, nt, deck_map, baseline_1t=b1))
+            entries_mt.append(_build_entry(sub, commit_info, solver, nt, deck_map, baseline_1t=b1, include_mt_fields=True))
+
+    # For MT series whose 1t baseline lives in single-core leaderboard.json, add a matching 1t point
+    import copy as _copy
+    mt_has_1t = {
+        (e["host"].get("cpu_model"), e["build"].get("name"), e.get("short_commit") or "", e["solver"])
+        for e in entries_mt if e.get("num_threads") == 1
+    }
+    mt_series_rep: Dict[tuple, Dict[str, Any]] = {}
+    for e in entries_mt:
+        skey = (e["host"].get("cpu_model"), e["build"].get("name"), e.get("short_commit") or "", e["solver"])
+        if skey not in mt_series_rep or e["num_threads"] < mt_series_rep[skey]["num_threads"]:
+            mt_series_rep[skey] = e
+
+    extra_1t: List[Dict[str, Any]] = []
+    for skey, rep in mt_series_rep.items():
+        if skey in mt_has_1t:
+            continue
+        b1 = baseline_1t_map.get((rep["host"].get("cpu_model"), rep["build"].get("name"), rep["solver"]))
+        if not b1:
+            continue
+        e1 = _copy.deepcopy(b1)
+        e1["entry_id"] = f"{rep['submission_id'].rsplit('-', 1)[0]}_1t__{rep['solver']}__1t"
+        e1["num_threads"] = 1
+        e1["host"] = _copy.deepcopy(rep["host"])
+        e1["build"] = _copy.deepcopy(rep["build"])
+        e1["commit"] = rep["commit"]
+        e1["short_commit"] = rep["short_commit"]
+        e1["commit_url"] = rep.get("commit_url")
+        e1["git_branch"] = rep.get("git_branch")
+        e1["solver"] = rep["solver"]
+        e1["baseline_1t_entry_id"] = b1["entry_id"]
+        e1["probe_geomean_scaling_vs_1t"] = 1.0 if e1.get("probe_geomean_s") else None
+        t_walls = [e1["decks"][d]["wall_s"] for d in TRAN_PROBE_DECKS if d in e1.get("decks", {}) and e1["decks"][d].get("wall_s")]
+        t_sps = [e1["decks"][d]["speedup_vs_ref"] for d in TRAN_PROBE_DECKS if d in e1.get("decks", {}) and e1["decks"][d].get("speedup_vs_ref")]
+        if len(t_walls) == len(TRAN_PROBE_DECKS):
+            e1["tran_probe_geomean_s"] = round(geomean(t_walls), 4)
+            e1["tran_probe_geomean_speedup"] = round(geomean(t_sps), 3) if len(t_sps) == len(TRAN_PROBE_DECKS) else None
+            e1["tran_probe_geomean_scaling_vs_1t"] = 1.0
+        else:
+            e1["tran_probe_geomean_s"] = None
+            e1["tran_probe_geomean_speedup"] = None
+            e1["tran_probe_geomean_scaling_vs_1t"] = None
+        e1["hero_scaling_vs_1t"] = 1.0 if e1.get("hero_wall_s") else None
+        for dval in (e1.get("decks") or {}).values():
+            if isinstance(dval, dict) and dval.get("wall_s") is not None:
+                dval["baseline_1t_wall_s"] = dval["wall_s"]
+                dval["scaling_vs_1t"] = 1.0
+        extra_1t.append(e1)
+    entries_mt.extend(extra_1t)
 
     entries_mt.sort(
         key=lambda e: (
