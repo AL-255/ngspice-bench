@@ -1135,6 +1135,19 @@
       markerRadius: 5.5,
     },
     {
+      id: "exp_mt_a218e0a26",
+      shortLabel: "opt/experiment-MT",
+      legendCode: "a218e0a26",
+      badgeSub: " · Zero-TLS + Bypass AVX-512",
+      name: "opt/experiment-MT (a218e0a26 · Zero-TLS + Bypass AVX-512)",
+      commit: "a218e0a26",
+      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/a218e0a26",
+      color: "#0284c7",
+      strokeWidth: 3.6,
+      markerType: "circle",
+      markerRadius: 5.8,
+    },
+    {
       id: "domdecomp_183bc85ff",
       shortLabel: "opt/domain-decomposite",
       legendCode: "183bc85ff",
@@ -2302,7 +2315,7 @@
 
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json?v=123", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=124", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
 
@@ -2401,7 +2414,7 @@
       return;
     }
     try {
-      const resp = await fetch("data/leaderboard_mt.json?v=6", { cache: "no-cache" });
+      const resp = await fetch("data/leaderboard_mt.json?v=7", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       DATA = await resp.json();
       populateThreadFilter();
