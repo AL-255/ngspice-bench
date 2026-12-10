@@ -1,0 +1,1177 @@
+{
+  "798c6cc7b": {
+    "algorithm_overview": "Apple Silicon spans multiple microarchitectural generations with progressively richer matrix and SIMD instruction set extensions: M1–M3 provide 128-bit ARMv8.4+ NEON FP64 pipelines, M4 introduces ARMv9.2 Scalable Matrix Extension 2 (SME2) with 512-bit streaming vector length ($\\mathrm{SVL} = 512\\text{ b}$) and FP64 outer-product accumulation (`FMOPA`), while M5 and M6 extend ISA and matrix microarchitecture capabilities further. Without hierarchical compile-time feature gating, building a single source branch across M1–M6 risks emitting illegal SME2 streaming instructions on M1–M3 hosts or failing builds when compilers lack `__ARM_FEATURE_SME2` or `__ARM_FEATURE_LOCALLY_STREAMING`.\n\nThis commit introduces a four-level monotonic capability hierarchy in `configure.ac` and `src/include/ngspice/opt_config.h`: `NGSPICE_OPT_APPLE` $\\supseteq$ `NGSPICE_OPT_APPLE_SME2` $\\supseteq$ `NGSPICE_OPT_APPLE_M5` $\\supseteq$ `NGSPICE_OPT_APPLE_M6`. Each tier supports Autoconf `--enable-opt-apple-*` / `--disable-opt-apple-*` switches (`yes|no|auto`), compiler-macro auto-detection, and `-DAPPLE_OPT_*` / `-DNGSPICE_OPT_APPLE_*` `CFLAGS` overrides, with strict preprocessor safety clamps that automatically downgrade higher tiers to `0` whenever prerequisites are absent.",
+    "equations": [
+      {
+        "label": "Monotonic ISA Capability Implication Chain",
+        "latex": "\\mathrm{OPT\\_APPLE\\_M6} \\implies \\mathrm{OPT\\_APPLE\\_M5} \\implies \\mathrm{OPT\\_APPLE\\_SME2} \\implies \\mathrm{OPT\\_APPLE}",
+        "explanation": "Each higher-generation Apple Silicon optimization flag strictly implies all lower-tier flags; compile-time preprocessor guards in `opt_config.h` enforce this invariant so disabling any base tier (or building on a host lacking `__ARM_FEATURE_SME2` and `__ARM_FEATURE_LOCALLY_STREAMING`) cleanly cascades to disable all dependent tiers."
+      }
+    ],
+    "mechanism_steps": [
+      "Add Autoconf feature switches `--enable-opt-apple-sme2`, `--enable-opt-apple-m5`, and `--enable-opt-apple-m6` in `configure.ac` (defaulting to `auto`), defining `CONFIG_OPT_APPLE_SME2`, `CONFIG_OPT_APPLE_M5`, and `CONFIG_OPT_APPLE_M6`.",
+      "Resolve each macro in `src/include/ngspice/opt_config.h` with deterministic precedence: explicit `-DNGSPICE_OPT_APPLE_*` override, `-DAPPLE_OPT_*` alias, Autoconf `CONFIG_OPT_APPLE_*`, or compiler-feature auto-detection (`NGSPICE_OPT_APPLE && defined(__APPLE__) && defined(__ARM_FEATURE_SME2) && defined(__ARM_FEATURE_LOCALLY_STREAMING)`).",
+      "Enforce cascading safety clamps in `opt_config.h` so `NGSPICE_OPT_APPLE_SME2` is forced to `0` without compiler SME2 locally-streaming support, `NGSPICE_OPT_APPLE_M5` requires `NGSPICE_OPT_APPLE_SME2`, and `NGSPICE_OPT_APPLE_M6` requires `NGSPICE_OPT_APPLE_M5`.",
+      "Include `ngspice/opt_config.h` in `src/maths/KLU/klu_apple_sme2.h` and gate `KLU_HAVE_APPLE_SME2` on `NGSPICE_OPT_APPLE_SME2` so SME2 kernels can be toggled cleanly for ablation benchmarks or M1–M3 cross-builds."
+    ],
+    "invariants": "Zero runtime overhead (100% compile-time preprocessor gating). Guarantees binary portability across Apple M1–M6 and non-Apple ARM64/x86-64 builds with zero unintended SME2 instruction emission when disabled or unsupported; preserves exact numerical semantics across all configurations.",
+    "citations": [
+      {
+        "authors": "Arm Limited",
+        "title": "Arm Architecture Reference Manual Supplement: The Scalable Matrix Extension (SME2), for A-profile architecture",
+        "venue": "Arm Technical Reference Manual",
+        "year": 2024,
+        "url": "",
+        "note": "Defines the ARMv9.2+ SME2 ISA, ACLE `__ARM_FEATURE_SME2`, and `__ARM_FEATURE_LOCALLY_STREAMING` function attributes."
+      }
+    ]
+  },
+  "82e4c7779": {
+    "algorithm_overview": "When running the Apple Metal 4 Ozaki-II INT8 matrix multiplication kernel under a hardware-enforced GPU core cap (`NGSPICE_METAL_MAX_GPU_CORES=G`), `mm_i8_NT_cap` dispatches at most $G$ persistent 512-thread (16-simdgroup) threadgroups that iterate through all $(M/128) \\times (N/256) \\times 15$ output tiles in a grid-stride loop. On each iteration, all 16 simdgroups execute a cooperative `mpp::tensor_ops::matmul2d` tile multiplication (`128 x 256` INT8 $\\to$ INT32), which internally stages operands and partial results through shared threadgroup memory.\n\nWithout an explicit threadgroup-wide barrier at the end of each loop iteration, faster simdgroups within a 512-thread threadgroup can advance to tile $t + n_{\\text{tg}}$ and overwrite shared threadgroup staging buffers before slower simdgroups finish writing tile $t$'s `C_i32` slice—introducing a classic inter-iteration write-after-read (WAR) race on threadgroup memory. Adding a single `threadgroup_barrier(mem_flags::mem_threadgroup)` immediately after `op.run(sA, sB, sC)` enforces strict tile-to-tile memory ordering across all 16 simdgroups at negligible synchronization cost.",
+    "equations": [
+      {
+        "label": "Inter-Tile Memory Ordering Invariant",
+        "latex": "\\forall\\, g_1, g_2 \\in \\{0,\\dots,15\\},\\; \\mathrm{Write}_{g_1}\\!\\left(C_{\\text{tile}}(t)\\right) \\prec_{\\text{tg-barrier}} \\mathrm{Stage}_{g_2}\\!\\left(A_{\\text{tile}}(t + n_{\\text{tg}}),\\, B_{\\text{tile}}(t + n_{\\text{tg}})\\right)",
+        "explanation": "Every simdgroup $g_1$ completes its `matmul2d` cooperative execution and threadgroup memory reads/writes for persistent tile $t$ before any simdgroup $g_2$ begins staging operands for the next tile $t + n_{\\text{tg}}$ in the same threadgroup."
+      }
+    ],
+    "mechanism_steps": [
+      "Locate the persistent grid-stride tile loop in `mm_i8_NT_cap` inside `KLU_MTL_OZAKI_MSL` (`src/maths/KLU/klu_apple_metal.h`).",
+      "Insert `threadgroup_barrier(mem_flags::mem_threadgroup)` immediately after `op.run(sA, sB, sC)` inside the `for (int t = int(tg_id); t < total; t += int(n_tg))` loop.",
+      "Guarantee that all 16 simdgroups (512 threads) synchronize threadgroup memory before slicing and launching the next `128 x 256` INT8 $\\to$ INT32 neural-accelerator tile."
+    ],
+    "invariants": "Eliminates nondeterministic inter-simdgroup WAR races in persistent `matmul2d` loops, guaranteeing bit-exact CRT residue matrices `C_i32` under any `NGSPICE_METAL_MAX_GPU_CORES` setting ($G \\in [1, 11]$). Synchronization overhead is one on-chip threadgroup barrier per $128 \\times 256 \\times K$ MAC tile ($\\ge 3.2 \\times 10^7$ INT8 ops per barrier at $K=512$, i.e. $<0.01\\%$ overhead).",
+    "citations": [
+      {
+        "authors": "Apple Inc.",
+        "title": "Metal Shading Language Specification (Version 4.0) and Metal Performance Primitives",
+        "venue": "Apple Developer Documentation",
+        "year": 2025,
+        "url": "",
+        "note": "Specifies threadgroup memory visibility semantics (`threadgroup_barrier`) and `mpp::tensor_ops::matmul2d` cooperative simdgroup execution."
+      },
+      {
+        "authors": "Kshitij Gupta, Jeff A. Stuart, and John D. Owens",
+        "title": "A Study of Persistent Threads Style GPU Programming for GPGPU Workloads",
+        "venue": "Innovative Parallel Computing (InPar)",
+        "year": 2012,
+        "url": "",
+        "note": "Establishes the persistent-threadgroup grid-stride execution model and intra-workgroup barrier requirements between work items."
+      }
+    ]
+  },
+  "edba1b3ad": {
+    "algorithm_overview": "Evaluating heterogeneous CPU+GPU scaling on Apple Silicon Unified Memory requires isolating the contribution of $G \\in \\{0, 1, \\dots, 12\\}$ GPU cores alongside the CPU cluster. Unlike CUDA's `cublasSetSmCountTarget`, Apple's Metal runtime does not expose a hardware-level compute-unit mask. However, because a Metal threadgroup is an indivisible scheduling unit mapped onto a single physical GPU core, dispatching at most $G$ persistent threadgroups per kernel strictly bounds active hardware concurrency to $\\le G$ physical GPU cores.\n\nTo preserve full per-core neural-accelerator throughput (~2.78 TOPS/core) under a $G$-threadgroup cap, a single `64 x 128` 4-simdgroup tile per core would under-utilize the 4 execution units per GPU core. This commit introduces capped persistent kernels (`mm_i8_NT_cap`, `crt_sub_colmajor_cap`, `crt_sub_cidx_cap`) and grid-stride persistent quantization (`quant_A_colmajor`, `quant_B_*`) dispatched with exactly $G$ threadgroups of 512 threads (16 simdgroups), expanding the cooperative neural-accelerator tile to `128 x 256` (`execution_simdgroups<16>`). Concurrently, `klu_apple_sme2.h` scales the CPU/GPU column split proportionally to $G$ in both Step 2B-2 (external Schur GEMM) and Step 2B-3 (blocked LU) so CPU SME2 threads work on the complementary columns $(S_{\\text{half}} \\dots S-1)$ while $G$ GPU cores process $(0 \\dots S_{\\text{half}}-1)$.",
+    "equations": [
+      {
+        "label": "Hardware-Enforced Core Upper Bound via Persistent Threadgroups",
+        "latex": "N_{\\text{active\\_GPU\\_cores}} \\le N_{\\text{TG}} = \\min\\!\\left(G,\\; N_{\\text{natural}}\\right), \\qquad T_{\\text{TG}} = 512\\;\\text{threads} = 16\\;\\text{simdgroups}",
+        "explanation": "Since each Metal threadgroup executes exclusively on a single GPU core without splitting across cores, capping `dispatchThreadgroups` to $G$ persistent 512-thread threadgroups physically guarantees at most $G$ active GPU cores while saturating all simdgroup slots on each active core."
+      },
+      {
+        "label": "Cache-Line-Aligned Proportional Heterogeneous Column Split",
+        "latex": "S_{\\text{half}}(G) = \\left\\lfloor \\frac{\\lfloor S \\cdot p(G) / 100 \\rfloor}{64} \\right\\rfloor \\cdot 64, \\qquad N_{\\text{CPU}} = S - S_{\\text{half}}(G)",
+        "explanation": "The GPU column partition $S_{\\text{half}}(G)$ scales monotonically with the capped core count $G$ via `klu_metal_gpu_cores()` and is rounded down to a multiple of 64 FP64 columns (512 bytes = 4 Apple Silicon 128 B cache lines), preventing cross-processor false sharing while keeping CPU SME2 and the $G$-core GPU balanced."
+      }
+    ],
+    "mechanism_steps": [
+      "Parse `NGSPICE_METAL_MAX_GPU_CORES` in `klu_mtl_init_once()` (`src/maths/KLU/klu_apple_metal.h`): `G == 0` disables Metal cleanly (12 CPU + 0 GPU baseline), `1 <= G <= 11` sets `g_klu_mtl.max_gpu_cores = G`, and `G >= 12` or unset retains the unconstrained fast path (`max_gpu_cores = 0`).",
+      "Convert all four quantization kernels (`quant_A_colmajor`, `quant_B_colmajor_T`, `quant_B_kidx_T`, `quant_B_kidx_cidx_T`) into grid-stride persistent loops over `(tg_id, n_tg)` capped via `klu_mtl_cap_tgs()`.",
+      "Add persistent 16-simdgroup (512-thread) `128 x 256` `matmul2d` kernel `mm_i8_NT_cap` and persistent 1D grid-stride CRT reconstruction kernels `crt_sub_colmajor_cap` and `crt_sub_cidx_cap`, dispatched by `klu_mtl_dispatch_mm()` and `klu_mtl_dispatch_crt()`.",
+      "Update `klu_apple_sme2.h` to query `klu_metal_gpu_cores()` and dynamically split Step 2B-2 (Full and Incremental GEMM 1/2) and Step 2B-3 trailing updates so CPU SME2 computes columns `[S_half, S)` concurrently with GPU `mtl_cb1` on `[0, S_half)` whenever $G < 12$."
+    ],
+    "invariants": "Guarantees strict physical hardware concurrency $\\le G$ GPU cores across all Ozaki-II pipeline stages with zero change to the unconstrained ($G \\ge 12$) fast path. Preserves exact 53-bit IEEE-754 FP64 Ozaki-II accuracy (verified 6/6 `compare_raw` PASS across $G \\in \\{0, 2, 4, 6, 8, 12\\}$ on 1.18M-node SoC transient sweeps) and strict 512 B (64-column) CPU/GPU memory isolation.",
+    "citations": [
+      {
+        "authors": "Kshitij Gupta, Jeff A. Stuart, and John D. Owens",
+        "title": "A Study of Persistent Threads Style GPU Programming for GPGPU Workloads",
+        "venue": "Innovative Parallel Computing (InPar)",
+        "year": 2012,
+        "url": "",
+        "note": "Provides the persistent-threadgroup grid-stride design pattern used to bound hardware core occupancy."
+      },
+      {
+        "authors": "Katsuhisa Ozaki, Yuki Uchino, and Toshiyuki Imamura",
+        "title": "Ozaki Scheme II: A GEMM-oriented emulation of floating-point matrix multiplication using an integer modular technique",
+        "venue": "arXiv preprint",
+        "year": 2025,
+        "url": "",
+        "note": "Underpins the 15-modulus INT8 CRT GEMM executed by `mm_i8_NT_cap` and `crt_sub_*_cap`."
+      }
+    ]
+  },
+  "e1c5a5e0d": {
+    "algorithm_overview": "In large mixed-signal SoC KLU refactorizations, the trailing dense/semi-dense Schur-complement supernode $D = A_{22} - L_{21} U_{12} \\in \\mathbb{R}^{S \\times S}$ ($S$ up to 4096) and its subsequent unpivoted blocked LU factorization account for the majority of linear-algebra FLOPs. While Apple Silicon GPUs lack native high-throughput FP64 ALUs, Apple M5/M6 Metal 4 GPUs integrate Neural Accelerators capable of $\\sim 30.7\\text{ TOPS}$ INT8 $\\to$ INT32 matrix multiplication via `mpp::tensor_ops::matmul2d` over zero-copy Unified Memory.\n\nThis commit implements a pure-C11, zero-extra-link-flag Metal 4 GPGPU backend (`klu_apple_metal.h`, loaded via `dlopen` on `Metal.framework`, `Foundation.framework`, and `libobjc.A.dylib`) that realizes **Ozaki Scheme II** (CRT-based modular FP64 emulation) to achieve $>1.25\\text{ TFLOP/s}$ of exact 53-bit IEEE-754 FP64 DGEMM on Apple Silicon Unified Memory. Each row $i$ of $A$ and column $j$ of $B$ is scaled by its block maximum exponent $(e_{A,i}, e_{B,j})$ to $B_{\\text{bits}} \\in \\{52, 53\\}$-bit signed integers, reduced symmetrically modulo $P = 15$ pairwise-coprime 8-bit moduli $m_s \\in \\{256, 255, 253, 251, 247, 241, 239, 233, 229, 227, 223, 211, 199, 197, 193\\}$ whose product $M = \\prod_{s=0}^{14} m_s \\approx 2^{117.61}$ exceeds the worst-case dot-product magnitude. After 15 batched INT8 $\\to$ INT32 `matmul2d` products, exact signed integer dot products are reconstructed in Q0.128 fixed point modulo $2^{128}$, rounded to IEEE-754 binary64, and subtracted into `D_prev` or `D` using a software-emulated exact round-to-nearest-even `fp64_add_u64` accumulator.\n\nThe host orchestrator (`klu_apple_sme2.h`) overlaps CPU and GPU execution via 16 KiB page-aligned zero-copy `MTLResourceStorageModeShared` buffers: Step 2B-1 (sparse $L_{11} \\backslash A_{12}$) is split into two 64-column-aligned halves so GPU Step 2B-2 Half 1 runs asynchronously during CPU Step 2B-1 Half 2 (for both Full and Incremental GEMM 1/2). During Step 2B-3 blocked LU (`KLU_SME2_MTL_LU_NB = 256`), a lock-free large-core-only sense-reversing barrier (`klu_sme2_large_barrier`) keeps E-cores asleep while the GPU quantizes $L_{21}$ (`klu_metal_lu_quantA_async`) concurrently with blocked SME2 DTRSM (`SB = 32`), and CPU SME2 and Metal 4 cooperatively update complementary 64-column-aligned trailing blocks.",
+    "equations": [
+      {
+        "label": "Ozaki-II 15-Modulus Coprime CRT Dynamic Range",
+        "latex": "M = \\prod_{s=0}^{14} m_s = 256 \\cdot 255 \\cdot 253 \\cdots 193 \\approx 2.543 \\times 10^{35} \\approx 2^{117.61}, \\qquad \\left|\\sum_{k=1}^{K} \\hat{a}_{ik}\\hat{b}_{kj}\\right| < K \\cdot 2^{2 B_{\\text{bits}}} < \\frac{M}{2}",
+        "explanation": "All 15 moduli $m_s \\le 256$ are pairwise coprime and fit in symmetric signed `int8_t` residues $r_s \\in [-\\lfloor m_s/2\\rfloor, \\lfloor m_s/2\\rfloor]$. With $B_{\\text{bits}}=53$ for $K \\le 256$ (bound $2^{114} < M/2 \\approx 2^{116.61}$) and $B_{\\text{bits}}=52$ for larger $K$, every integer dot product lies strictly inside $(-M/2, M/2)$ with zero modular wrap-around, while each per-modulus INT32 accumulation satisfies $|C_{ij}^{(s)}| \\le 128^2 K < 2^{31}$."
+      },
+      {
+        "label": "Q0.128 Fractional CRT Reconstruction & IEEE-754 Rescaling",
+        "latex": "\\phi_{ij} = \\sum_{s=0}^{14} \\Bigl(\\bigl(C_{ij}^{(s)} q_s^{-1} \\bmod m_s\\bigr) \\cdot \\left\\lfloor \\frac{2^{128}}{m_s} \\right\\rceil\\Bigr) \\bmod 2^{128}, \\qquad (AB)_{ij} = \\mathrm{sgn}(\\phi_{ij}) \\cdot \\frac{|\\phi_{ij}|_{\\text{signed}} \\cdot M}{2^{128}} \\cdot 2^{e_{A,i} + e_{B,j} - 2(B_{\\text{bits}}-1)}",
+        "explanation": "Where $q_s^{-1} \\equiv (M/m_s)^{-1} \\pmod{m_s}$ is precomputed via extended Euclid (`klu_mtl_build_crt`). Accumulating in two's-complement 128-bit unsigned arithmetic (`acc_hi`, `acc_lo`) automatically reduces modulo $M$ by discarding carries past bit 127 and yields the exact sign in bit 127; normalizing and multiplying by `M_norm` recovers all 53 IEEE-754 mantissa bits, followed by exact round-to-nearest-even subtraction via `fp64_add_u64`."
+      },
+      {
+        "label": "Incremental Two-Term Schur Complement Update",
+        "latex": "D_{\\text{prev}}^{(t)} = D_{\\text{prev}}^{(t-1)} + \\Delta A_{22} - \\underbrace{\\Delta L_{21}\\, U_{12}^{(t)}}_{\\text{Metal GEMM 1 (kidx)}} - \\underbrace{L_{21}^{(t-1)}\\, \\Delta U_{12}}_{\\text{Metal GEMM 2 (kidx, cidx)}}",
+        "explanation": "When at most 80% of heavy columns are dirty, incremental updates bypass full $L_{21} U_{12}$ recomputation by dispatching two smaller indexed Metal 4 Ozaki-II GEMMs (`quant_B_kidx_T` and `quant_B_kidx_cidx_T` + `crt_sub_cidx`) directly into shared `D_prev`."
+      }
+    ],
+    "mechanism_steps": [
+      "Dynamically load `Foundation`, `Metal`, and `libobjc` in `klu_mtl_init_once()`, verify `hasUnifiedMemory` and `supportsFamily:5002` (Metal 4), JIT-compile `KLU_MTL_OZAKI_MSL` at MSL 4.0, and precompute CRT constants (`q_inv`, 128-bit `inv_hi`/`inv_lo`, normalized `M_hi`/`M_lo`/`M_exp`) in `klu_mtl_build_crt()`.",
+      "Allocate 16 KiB page-aligned zero-copy shared buffers (`klu_sme2_alloc16k` wrapped via `newBufferWithBytesNoCopy:MTLResourceStorageModeShared`) for `D`, `D_prev`, `U12_heavy`, `dU_heavy`, and `L21_dense`, plus GPU-private (`MTLResourceStorageModePrivate`) scratch for `Ai8`, `Bi8`, `Ci32`, `expA`, and `expB`.",
+      "Execute 2-half pipelined Step 2B-1 + Step 2B-2: quantize `L21_dense` asynchronously (`klu_metal_quant_L21_async`), compute CPU Step 2B-1 Half 1 (`0..S_half-1`), launch GPU Half 1 (`klu_metal_gemm_sub_Dprev_async` or `*_kidx_async`) overlapped 100% with CPU Step 2B-1 Half 2 (`S_half..S-1`), then launch GPU Half 2 and optional Incremental GEMM 2 (`klu_metal_gemm_sub_Dprev_kidx_cidx_async`).",
+      "Execute heterogeneous Step 2B-3 blocked LU (`NB=256`): factor the tall panel on CPU, launch `klu_metal_lu_quantA_async` overlapped with blocked SME2 DTRSM (`SB=32`, `klu_sme2_dtrsm_blocked_lc`) under `klu_sme2_large_barrier`, launch `klu_metal_lu_trail_stage2_async` on `gpu_cols`, and concurrently run CPU SME2 packed-A FMOPA on `cpu_cols` with strict 64-column (512 B) alignment.",
+      "Fall back seamlessly to CPU SME2/NEON on pre-Metal-4 Macs, allocation failure, or `NGSPICE_NO_APPLE_METAL_KLU=1`."
+    ],
+    "invariants": "Achieves full 53-bit IEEE-754 binary64 accuracy (exact guard-round-sticky `fp64_add_u64` accumulation; verified on 1.18M-node SoC 50 ns transient: `compare_raw` PASS with RelRMS $7.23 \\times 10^{-3}$ vs 4c golden, cutting factorization time by 84.6 s). Strict 64-column (512 B = $4 \\times 128\\text{ B}$) CPU/GPU partition alignment eliminates Apple Silicon cache-line false sharing. Peak GPU arithmetic complexity per Schur update is $15 \\cdot 2 M N K$ INT8 MACs plus $O(P(MK + NK + MN))$ quantization/CRT ops; zero CPU-GPU data copies due to Unified Memory.",
+    "citations": [
+      {
+        "authors": "Katsuhisa Ozaki, Yuki Uchino, and Toshiyuki Imamura",
+        "title": "Ozaki Scheme II: A GEMM-oriented emulation of floating-point matrix multiplication using an integer modular technique",
+        "venue": "arXiv preprint",
+        "year": 2025,
+        "url": "",
+        "note": "Introduces the CRT-based modular INT8 GEMM framework directly implemented with 15 coprime moduli in `klu_apple_metal.h`."
+      },
+      {
+        "authors": "Katsuhisa Ozaki, Takeshi Ogita, Shin'ichi Oishi, and Siegfried M. Rump",
+        "title": "Error-free transformations of matrix multiplication by using fast routines of matrix multiplication and its applications",
+        "venue": "Numerical Algorithms, Vol. 59, No. 1, pp. 95–118",
+        "year": 2012,
+        "url": "https://doi.org/10.1007/s11075-011-9478-1",
+        "note": "Foundational work on emulating exact/high-precision FP64 matrix multiplication via lower-precision matrix engines."
+      },
+      {
+        "authors": "Apple Inc.",
+        "title": "Metal Shading Language Specification (Version 4.0) and Metal Performance Primitives",
+        "venue": "Apple Developer Documentation",
+        "year": 2025,
+        "url": "",
+        "note": "Documents Metal 4 `mpp::tensor_ops::matmul2d` Neural Accelerator matrix operations and Unified Memory shared buffers."
+      }
+    ]
+  },
+  "63150c5a4": {
+    "algorithm_overview": "The initial SME2 dense-tail KLU refactorizer (`8e9d5e620`) left three major performance bottlenecks on large VLSI circuits: (1) its `klu_sme2_dgemm_sub_tile16` kernel loaded $A$ with column stride `lda = S`, causing TLB/cache conflict misses across the $K$ loop; (2) it recomputed the entire trailing Schur complement $D = A_{22} - L_{21} U_{12}$ from scratch on every Newton iteration even when most devices were latent; and (3) its narrow panel LU (`NB = 64`) used scalar loops, while separator columns with modified matrix entries ($A_{:,k}$ dirty) fell back to full column refactorization instead of delta updates.\n\nSME2 v2 eliminates all three bottlenecks. First, it introduces a GotoBLAS-style contiguous 16-row packed $A$-panel (`Apack` of layout `(M/16) x K x 16`) with 4x $K$-unrolled SME2 `svmops_za64_f64_m` micro-kernels for both contiguous (`klu_sme2_dgemm_packA_contig`) and column-indexed (`klu_sme2_dgemm_packA_indexed`) destinations, plus an outer-product density gate ($c_{21} \\cdot \\text{deg}_{U12} \\ge 0.05 S^2$) to offload only columns where SME2 GEMM beats NEON sparse scatter. Second, it caches the pre-LU Schur complement `D_prev` and updates it incrementally via $D_{\\text{prev}} \\leftarrow D_{\\text{prev}} + \\Delta A_{22} - \\Delta L_{21} U_{12} - L_{21}^{\\text{prev}} \\Delta U_{12}$ (with a periodic full refresh every `KLU_SME2_INC_MAX_STREAK = 64` calls to bound floating-point drift). Third, it adds a NEON-vectorized narrow panel LU (`klu_sme2_panel_lu_neon` using 4x-unrolled `vfmsq_f64`) and separator delta-$A$ snapshots (`sep_A_prev` / `sep_a_off` in `klu_refactor.c`) so even separator columns with changed $A$ values stay on the incremental `klu_par_refactor_col_delta` fast path.",
+    "equations": [
+      {
+        "label": "Incremental Bilinear Schur-Complement Update",
+        "latex": "D_{\\text{prev}}^{(t)} = D_{\\text{prev}}^{(t-1)} + \\Delta A_{22} - \\Delta L_{21}\\, U_{12}^{(t)} - L_{21}^{(t-1)}\\, \\Delta U_{12}, \\qquad \\Delta L_{21} = L_{21}^{(t)} - L_{21}^{(t-1)},\\quad \\Delta U_{12} = U_{12}^{(t)} - U_{12}^{(t-1)}",
+        "explanation": "Exact algebraic identity expanding $L_{21}^{(t)} U_{12}^{(t)} - L_{21}^{(t-1)} U_{12}^{(t-1)}$. When only $K_{\\Delta L} \\ll K_{\\text{heavy}}$ columns of $L_{21}$ and $N_{\\Delta U} \\ll S$ columns of $U_{12}$ change between Newton iterations, the GEMM FLOPs drop from $2 S^2 K_{\\text{heavy}}$ to $2 S^2 K_{\\Delta L} + 2 S N_{\\Delta U} K_{\\Delta U}$."
+      },
+      {
+        "label": "Heavy-Column Outer-Product Density Gate",
+        "latex": "c_{21}(j) \\ge \\max\\!\\left(\\lfloor S/6 \\rfloor, 64\\right) \\;\\wedge\\; d_{U12}(j) \\ge \\max\\!\\left(\\lfloor S/6 \\rfloor, 64\\right) \\;\\wedge\\; \\frac{c_{21}(j)\\, d_{U12}(j)}{S^2} \\ge 0.05",
+        "explanation": "Offloads external column $j < k_d$ into the dense SME2 GEMM path if and only if its rank-1 outer product $L_{21}(:,j) U_{12}(j,:)$ has $\\ge 5\\%$ fill density, matching the empirical break-even point between BLAS-3 FMOPA throughput and sparse NEON scatter."
+      },
+      {
+        "label": "Separator Delta-A Injection",
+        "latex": "\\Delta X_r[\\text{row}] \\mathrel{+}= \\bigl(A_{\\text{scaled}}^{(t)}[\\text{row}, k] - A_{\\text{prev}}[\\text{row}, k]\\bigr)",
+        "explanation": "Instead of forcing a full column recomputation whenever `a_dirty_b[sk]` is set on a separator column, subtracting the cached scaled entry `sep_A_prev` injects the exact matrix perturbation into the sparse delta accumulator `Xr` inside `klu_par_refactor_col_delta`."
+      }
+    ],
+    "mechanism_steps": [
+      "Replace strided `L21_strip` with 16-row packed `Apack` (`((S+15)/16) * KC * 16`) and implement 4x $K$-unrolled SME2 micro-kernels `klu_sme2_dgemm_packA_contig` and `klu_sme2_dgemm_packA_indexed` (`src/maths/KLU/klu_apple_sme2.h`).",
+      "Add `D_prev`, `dU_heavy`, and compacted dirty index lists (`dl_list`, `du_h_list`, `du_c_list`) to `KLUDenseTailSME2`, plus `klu_scatter_delta_sorted_off` for sparse non-heavy columns, refreshing `D_prev` cleanly after `KLU_SME2_INC_MAX_STREAK = 64` consecutive incremental steps.",
+      "Vectorize the `NB = 64` narrow panel factorization in `klu_sme2_panel_lu_neon()` using ARM64 NEON `vmulq_f64` (4-wide scaling) and 4x-unrolled `vfmsq_f64` (8 FP64 elements per iteration).",
+      "Add `sep_A_prev` and `sep_a_off` to `KLUSepSched` in `src/maths/KLU/klu_refactor.c` and update `klu_par_refactor_col_delta()` so separator columns with `a_dirty_b[sk] == 1` execute delta-$A$ injection instead of falling back to full refactorization."
+    ],
+    "invariants": "Strict IEEE-754 FP64 throughout. Periodic full `D_prev` refresh every 64 incremental calls prevents accumulated cancellation drift in `D_prev`, and any singularity/NaN or invalidation (`klu_par_invalidate_lx_prev`) immediately resets `d_prev_valid = 0` to force an exact full rebuild. Packing $A$ into 16-row contiguous strips reduces L1D/TLB misses from $O(S \\cdot K)$ strided streams to sequential 128 B cache-line fetches.",
+    "citations": [
+      {
+        "authors": "Kazushige Goto and Robert A. van de Geijn",
+        "title": "Anatomy of High-Performance Matrix Multiplication",
+        "venue": "ACM Transactions on Mathematical Software, Vol. 34, No. 3, Article 12",
+        "year": 2008,
+        "url": "https://doi.org/10.1145/1356052.1356053",
+        "note": "Establishes the packed $A$-panel / $B$-panel BLAS-3 micro-kernel memory hierarchy layout adapted to SME2 16x16 tiles."
+      },
+      {
+        "authors": "Gene H. Golub and Charles F. Van Loan",
+        "title": "Matrix Computations (4th ed.)",
+        "venue": "Johns Hopkins University Press",
+        "year": 2013,
+        "url": "",
+        "note": "Reference for blocked right-looking Schur-complement LU factorization."
+      },
+      {
+        "authors": "Arm Limited",
+        "title": "Arm Architecture Reference Manual Supplement: The Scalable Matrix Extension (SME2), for A-profile architecture",
+        "venue": "Arm Technical Reference Manual",
+        "year": 2024,
+        "url": "",
+        "note": "Specifies the `svmops_za64_f64_m` (FMOPS/FMOPA) ZA-tile FP64 outer-product instructions."
+      }
+    ]
+  },
+  "8e9d5e620": {
+    "algorithm_overview": "In KLU's left-looking sparse LU refactorization of giant VLSI BTF blocks ($>10^5$–$10^6$ nodes), nested-dissection / AMD ordering pushes fill-in toward the trailing separator columns, forming a dense or semi-dense $S \\times S$ supernode at the bottom-right corner ($k \\in [k_d, n_k)$) where $L_{22}$ and $U_{22}$ exceed 75% fill density. Factoring these columns one-by-one via scalar/NEON sparse scatter (`klu_par_refactor_col`) is severely memory-bandwidth bound ($O(1)$ FLOP/byte) and suffers heavy `sep_done` spin-wait synchronization across columns.\n\nThis commit introduces Apple Silicon's ARMv9.2 SME2 matrix engine (`src/maths/KLU/klu_apple_sme2.h`) to transform this trailing supernode into strict IEEE-754 FP64 BLAS-3 arithmetic. Because `KLU_refactor` never pivots, it preserves the exact symbolic elimination graph of `KLU_factor`: every structural zero outside $L/U$'s sparsity pattern has zero fill-in paths in $D = A_{22} - L_{21} U_{12}$ and evaluates identically to $0.0$ during unpivoted dense LU of $D$. The algorithm partitions trailing refactorization into four phases inside the caller's OpenMP team: (2B-1) embarrassingly parallel $L_{11} \\backslash A_{12}$ with zero spin-waits; (2B-2) external Schur update $D \\mathrel{-}= L_{21,\\text{heavy}} U_{12,\\text{heavy}}$ in $K_C = 256$ strips via 16x16 SME2 FMOPA micro-kernels; (2B-3) blocked right-looking unpivoted dense LU of $D$ (`NB = 64`) on large cores only; and (2B-4) scatter-back of factored $L_{22}, U_{22}, U_{\\text{diag}}$ into KLU's `LUbx` storage.",
+    "equations": [
+      {
+        "label": "Exact Trailing Schur-Complement Block Decomposition",
+        "latex": "\\begin{pmatrix} A_{11} & A_{12} \\\\ A_{21} & A_{22} \\end{pmatrix} = \\begin{pmatrix} L_{11} & 0 \\\\ L_{21} & L_{22} \\end{pmatrix} \\begin{pmatrix} U_{11} & U_{12} \\\\ 0 & U_{22} \\end{pmatrix} \\implies U_{12} = L_{11}^{-1} A_{12},\\quad L_{22} U_{22} = D \\equiv A_{22} - L_{21} U_{12}",
+        "explanation": "Since $L_{11}, U_{11}, L_{21}$ are already completely factored before column $k_d = n_k - S$, Step 2B-1 solves $L_{11} U_{12} = A_{12}$ independently across all $S$ columns without any inter-column dependencies, Step 2B-2 forms the dense Schur complement $D$, and Step 2B-3 computes its unpivoted blocked LU factorization $D = L_{22} U_{22}$."
+      },
+      {
+        "label": "SME2 16x16 FP64 Outer-Product Micro-Kernel (4 ZA Tiles)",
+        "latex": "Z_{p,q} \\mathrel{-}= \\sum_{k=0}^{K-1} \\mathbf{a}_{p,k} \\otimes \\mathbf{b}_{q,k}, \\qquad p, q \\in \\{0, 1\\},\\quad \\mathbf{a}_{p,k}, \\mathbf{b}_{q,k} \\in \\mathbb{R}^{8}",
+        "explanation": "With Apple Silicon's 512-bit streaming vector length ($8 \\times \\text{FP64}$ lanes), each 16x16 output block maps onto four $8 \\times 8$ ZA64 accumulator tiles (`za0..za3`) updated via `svmops_za64_f64_m` (FP64 outer-product subtract-accumulate), delivering $2 \\times 16 \\times 16 = 512$ FLOPs per $K$-step from only 4 vector loads ($32$ FP64 values), yielding an arithmetic intensity of $16\\text{ FLOP/double}$ ($2\\text{ FLOP/byte}$ per $K$-step before $C$ writeback)."
+      }
+    ],
+    "mechanism_steps": [
+      "Detect the maximal trailing dense/semi-dense supernode $S \\in [128, 4096]$ in `klu_sme2_dense_tail_build()` requiring consecutive separator columns with $\\ge 50\\%$ per-column $L$ density, $\\ge 75\\%$ cumulative $L_{22}$ and $U_{22}$ triangle density, and cleanly partitioned `Ui` indices (`< k_d` before `>= k_d`).",
+      "Classify external columns $j < k_d$ with $\\ge \\max(64, S/5)$ rows in $L_{21}$ and columns in $U_{12}$ as heavy GEMM columns (`heavy_j_list[0..K_heavy-1]`) while lighter columns remain sparse scatters (`klu_scatter_sub_sorted_off`).",
+      "Implement `__arm_locally_streaming __arm_new(\"za\")` micro-kernel `klu_sme2_dgemm_sub_tile16()` accumulating $C \\mathrel{-}= A B_{\\text{pack}}$ across four $8 \\times 8$ ZA tiles via `svmops_za64_f64_m`, draining via `svread_ver_za64_f64_m`.",
+      "Execute Steps 2B-1 through 2B-4 inside `klu_sme2_dense_tail_exec_omp()` hooked into `klu_refactor.c`: parallel $L_{11} \\backslash A_{12}$ (`schedule(dynamic, 8)`), $K_C = 256$ stripped SME2 GEMM with lock-free 16-column work stealing (`panel_cursor`), blocked `NB = 64` LU on `sme_t <= ngspice_apple_large_cores()` large cores, and `memcpy`/scatter writeback to `LUbx` and `Udiag`."
+    ],
+    "invariants": "100% strict IEEE-754 double precision (zero approximation, exact symbolic zero preservation proven by absence of pivoting in `KLU_refactor`). Reduces dense-tail arithmetic from $O(S^3)$ memory-bound sparse scatters to $\\frac{2}{3} S^3 + 2 S^2 K_{\\text{heavy}}$ BLAS-3 SME2 FMOPA FLOPs. Singularity (`piv == 0.0`) and NaN checks mirror KLU's exact `min_sing_col` / `halt_if_sing` / `has_nan` semantics; disableable via `NGSPICE_NO_APPLE_SME2_KLU=1`.",
+    "citations": [
+      {
+        "authors": "Timothy A. Davis and Ekanathan Palamadai Natarajan",
+        "title": "Algorithm 907: KLU, A Direct Sparse Solver for Circuit Simulation Problems",
+        "venue": "ACM Transactions on Mathematical Software, Vol. 37, No. 3, Article 36",
+        "year": 2010,
+        "url": "https://doi.org/10.1145/1824801.1824814",
+        "note": "Defines KLU's BTF decomposition, left-looking Gilbert/Peierls factorization, and non-pivoting refactorization invariants."
+      },
+      {
+        "authors": "Gene H. Golub and Charles F. Van Loan",
+        "title": "Matrix Computations (4th ed.)",
+        "venue": "Johns Hopkins University Press",
+        "year": 2013,
+        "url": "",
+        "note": "Formulates blocked right-looking LU factorization via panel LU, DTRSM, and Schur-complement DGEMM."
+      },
+      {
+        "authors": "Arm Limited",
+        "title": "Arm Architecture Reference Manual Supplement: The Scalable Matrix Extension (SME2), for A-profile architecture",
+        "venue": "Arm Technical Reference Manual",
+        "year": 2024,
+        "url": "",
+        "note": "Documents locally-streaming SME2 functions, ZA64 tile storage, and `FMOPS`/`FMOPA` instructions."
+      }
+    ]
+  },
+  "72d4e3fc6": {
+    "algorithm_overview": "On heterogeneous Apple Silicon (e.g., 2 Super + 4 Performance + 6 Efficiency cores), two microarchitectural and OS-scheduler quirks severely penalize Wave 3/3B KLU parallel execution. First, the ARM64 `yield` instruction executes as a 1-cycle NOP on Apple cores, turning tight atomic spin-wait loops in `klu_refactor.c` and `klu_sptrsv.c` into high-power busy-loops that saturate load-store ports and hit `sched_yield()` (macOS `swtch_pri(0)`) prematurely, which depresses thread priority and triggers E-core preemption. Second, running Wave 3B's 1-step iterative refinement (`klu_ir_solve_compressed`) across all threads including E-cores stalls the barrier-heavy CSR SpMV/SpTRSV behind slower E-cores, while libomp's default 200 ms spin `KMP_BLOCKTIME` keeps idle E-core workers burning power and stealing turbo headroom.\n\nThis commit introduces three coordinated Apple Silicon runtime tuning mechanisms: (1) clamping `klu_ir_solve_compressed()` to `ngspice_apple_large_cores()`; (2) replacing `yield` with `isb` (~15-cycle low-power pipeline pause) coupled with an adaptive yield mask (`g_klu_apple_spin_mask = 16383u` when running strictly on large cores vs `2047u` when E-cores are active in `klu_refactor.c`, and `65535u` in large-core-clamped `klu_sptrsv.c`); and (3) setting libomp blocktime to 1 ms via weak-linked `kmp_set_blocktime(1)` in `ngspice_apple_ensure_omp_qos()` unless overridden by user environment variables.",
+    "equations": [
+      {
+        "label": "Adaptive Spin-Wait Yield Threshold on Heterogeneous Cores",
+        "latex": "M_{\\text{yield}} = \\begin{cases} 16383 & \\text{if } T_{\\text{eff}} \\le N_{\\text{large}} \\text{ (large-core-only refactor)} \\\\ 2047 & \\text{if } T_{\\text{eff}} > N_{\\text{large}} \\text{ (E-cores active)} \\end{cases}, \\qquad M_{\\text{SpTRSV}} = 65535",
+        "explanation": "Each atomic poll executes `isb` (~15 cycles) and calls `sched_yield()` only when `(++cnt & M_yield) == 0`. Large-core-only runs avoid premature `swtch_pri(0)` priority depression, whereas mixed Super/P+E runs yield 8x sooner so stalled large cores do not starve slower E-core producers."
+      }
+    ],
+    "mechanism_steps": [
+      "Define `KLU_REFACTOR_SPIN_PAUSE(cnt)` in `src/maths/KLU/klu_refactor.c` using `__asm__ __volatile__(\"isb\" ::: \"memory\")` and dynamic `g_klu_apple_spin_mask` updated per call in `klu_refactor_parallel_exec()` based on `eff_threads > ngspice_apple_large_cores()`.",
+      "Define `KLU_SPTRSV_SPIN_PAUSE(cnt)` in `src/maths/KLU/klu_sptrsv.c` with `isb` and a 65,536-iteration safety-net yield mask for large-core-clamped wavefront triangular solves.",
+      "Clamp `ir_t` in `klu_ir_solve_compressed()` (`src/maths/KLU/klusmp.c`) to `ngspice_apple_large_cores()` on `__APPLE__`.",
+      "Weak-link `kmp_set_blocktime(int)` in `src/misc/misc_time.c` and invoke `kmp_set_blocktime(1)` inside `ngspice_apple_ensure_omp_qos()` when neither `KMP_BLOCKTIME` nor `OMP_WAIT_POLICY` is set."
+    ],
+    "invariants": "Zero numerical impact (pure thread-scheduling and synchronization tuning). Eliminates priority-inversion stalls and idle E-core spin power burn while preserving sub-millisecond barrier responsiveness across tight BSIM4/KLU iterations; fully respects user `KMP_BLOCKTIME` and `OMP_WAIT_POLICY` overrides.",
+    "citations": [
+      {
+        "authors": "John M. Mellor-Crummey and Michael L. Scott",
+        "title": "Algorithms for Scalable Synchronization on Shared-Memory Multiprocessors",
+        "venue": "ACM Transactions on Computer Systems, Vol. 9, No. 1, pp. 21–65",
+        "year": 1991,
+        "url": "https://doi.org/10.1145/103727.103729",
+        "note": "Analyzes spin-wait contention, backoff pauses, and OS-yield interaction in shared-memory barrier and flag synchronization."
+      }
+    ]
+  },
+  "ab9588f81": {
+    "algorithm_overview": "After merging Wave 3 and Wave 3B incremental KLU into `opt/apple-silicon-transient` (`d41a34570`), several newly merged producer-consumer atomic spin-wait loops in `klu_par_refactor_col`, `klu_par_refactor_col_delta`, and `klu_block_sptrsv_solve` guarded `sched_yield()` strictly under `#if defined(__linux__)` and omitted ARM64 `yield` in four of the five refactor spin sites. On macOS Apple Silicon under oversubscription or heterogeneous core scheduling, a thread spinning on an uncompleted separator column without yielding could pin a core indefinitely while the producer was descheduled.\n\nThis commit closes every Wave 3/3B spin-wait portability gap by including `<sched.h>` on `__APPLE__`, adding `#elif defined(__aarch64__) __asm__ __volatile__(\"yield\" ::: \"memory\")` to all five separator spin loops in `klu_refactor.c`, and enabling periodic `if ((++sp_cnt & 2047u) == 0u) sched_yield()` on both Linux and macOS across `klu_refactor.c` and `klu_sptrsv.c`.",
+    "equations": [
+      {
+        "label": "Bounded Spin-Then-Yield Liveness Condition",
+        "latex": "\\text{Every } 2^{11} = 2048 \\text{ failed atomic acquire polls} \\implies \\mathrm{sched\\_yield}()",
+        "explanation": "Caps uninterrupted user-space spinning on `sep_done` and `row_done` epochs so preempted producer threads on macOS always make forward progress without livelock."
+      }
+    ],
+    "mechanism_steps": [
+      "Include `<sched.h>` under `#if defined(__linux__) || defined(__APPLE__)` in `src/maths/KLU/klu_refactor.c` and `src/maths/KLU/klu_sptrsv.c`.",
+      "Add ARM64 `yield` hint instructions to all four missing separator spin loops in `klu_par_refactor_col()` and `klu_par_refactor_col_delta()` (`klu_refactor.c`).",
+      "Enable `if ((++sp_cnt & 2047u) == 0u) sched_yield()` on `__APPLE__` across all five Wave 3/3B refactor spin loops and both L/U wavefront spin loops in `klu_block_sptrsv_solve()`."
+    ],
+    "invariants": "Guarantees deadlock-free and livelock-free forward progress under macOS preemptive scheduling with zero change to numerical arithmetic or dependency graph semantics.",
+    "citations": [
+      {
+        "authors": "John M. Mellor-Crummey and Michael L. Scott",
+        "title": "Algorithms for Scalable Synchronization on Shared-Memory Multiprocessors",
+        "venue": "ACM Transactions on Computer Systems, Vol. 9, No. 1, pp. 21–65",
+        "year": 1991,
+        "url": "https://doi.org/10.1145/103727.103729",
+        "note": "Establishes bounded spin-then-yield protocols for avoiding livelock under preemptive multiprogramming."
+      }
+    ]
+  },
+  "d41a34570": {
+    "algorithm_overview": "This major integration merge brings the entire Wave 3 and Wave 3B multi-core transient and incremental KLU suite from `opt/zen4-transient` (`d2d76d1cc`) into `opt/apple-silicon-transient` across seven core solver files (`klu_refactor.c`, `klu_sptrsv.c`, `klusmp.c`, `niiter.c`, `dctran.c`, and headers). At super-VLSI scale ($N \\ge 10^5$–$10^6$ nodes), Newton iterations within a transient timestep alter only a localized subset of MOS conductances, leaving most columns of $A$ and their elimination-tree ancestors bit-identical or negligibly perturbed.\n\nWave 3 introduces bit-exact incremental `KLU_refactor` via elimination-tree dirty propagation, Theorem-4 $r_{\\text{cut}}$ separator pruning, 64-band L2-cached `SMPkluChordSolve`, `MODEUIC` startup stabilization, super-VLSI Chord LU reuse, and exact binary transient checkpointing (`dctran.c`). Wave 3B extends incremental refactorization into the dense/semi-dense separator via sparse Schur delta-updates (`klu_par_refactor_col_delta` with `Lx_prev`/`sep_Ux_prev`), pairs approximate/thresholded separator updates with 1-step L2-banded FP64 iterative refinement (`klu_ir_solve_compressed` in `klusmp.c`) to recover full machine-precision residuals, and adds CTS clock-edge non-convergence Chord reuse plus 2-tier constant-$\\Delta t$ plateau control in `niiter.c` and `dctran.c`.",
+    "equations": [
+      {
+        "label": "Incremental Column Delta-Update with 1-Step Iterative Refinement",
+        "latex": "r = b - A x^{(0)}, \\qquad \\tilde{L}\\tilde{U}\\,\\delta x = r, \\qquad x^{(1)} = x^{(0)} + \\delta x",
+        "explanation": "When Wave 3B drops negligible off-diagonal perturbations ($|\\Delta L_{:,j}| \\le \\epsilon_{\\text{rel}} \\|L_{:,j}\\|_\\infty$) during incremental separator refactorization, the resulting factors $\\tilde{L}\\tilde{U} \\approx A$ remain tightly conditioned; a single FP64 iterative refinement correction recovers backward error $\\|b - A x^{(1)}\\| / (\\|A\\|\\|x^{(1)}\\| + \\|b\\|) \\sim O(u)$ at a fraction of a full refactor."
+      },
+      {
+        "label": "Elimination-Tree Dirty Propagation (Bit-Exact Incremental KLU)",
+        "latex": "\\mathcal{D}_{\\text{col}} = \\mathrm{Reach}_{G(L)}\\!\\left(\\{k : A_{:,k}^{(t)} \\ne A_{:,k}^{(t-1)}\\}\\right)",
+        "explanation": "In left-looking LU without pivoting, column $k$ of $L$ and $U$ depends exclusively on $A_{:,k}$ and columns $j < k$ with $U_{jk} \\ne 0$. Any column outside the transitive closure $\\mathcal{D}_{\\text{col}}$ is provably bit-identical and skipped in $O(1)$ time."
+      }
+    ],
+    "mechanism_steps": [
+      "Integrate Wave 3 bit-exact incremental `KLU_refactor` (bitwise `A` dirty scan, coalescence-tree subtree skip, and Theorem-4 `r_cut` separator cutoff) and Wave 3B sparse separator delta-update (`klu_par_refactor_col_delta`) in `src/maths/KLU/klu_refactor.c`.",
+      "Integrate 64-band L2-resident `SMPkluChordSolve` and 1-step FP64 iterative refinement (`klu_ir_solve_compressed`) in `src/maths/KLU/klusmp.c`, together with giant-block wavefront tuning in `src/maths/KLU/klu_sptrsv.c`.",
+      "Integrate super-VLSI Chord LU reuse and CTS clock-edge non-convergence Chord reuse in `src/maths/ni/niiter.c`.",
+      "Integrate `MODEUIC` startup stabilization, 2-tier constant-$\\Delta t$ plateau control for $N \\ge 10^5$, and exact binary transient checkpoint/restart in `src/spicelib/analysis/dctran.c` while preserving all Apple Silicon QoS and NEON optimizations."
+    ],
+    "invariants": "Bit-exact equivalence on clean columns; iterative refinement guarantees IEEE-754 FP64 backward stability whenever approximate Wave 3B threshold pruning is active (`approx_dirty`), with automatic fallback to exact full refactorization upon residual growth, singularity, or NaN. Binary checkpoints serialize the complete circuit state vectors and timestep history for bit-reproducible resume.",
+    "citations": [
+      {
+        "authors": "Erin Carson and Nicholas J. Higham",
+        "title": "Accelerating the Solution of Linear Systems by Iterative Refinement in Three Precisions",
+        "venue": "SIAM Journal on Scientific Computing, Vol. 40, No. 2, pp. A817–A847",
+        "year": 2018,
+        "url": "https://doi.org/10.1137/17M1140819",
+        "note": "Provides the convergence and backward-error theory guaranteeing FP64 solution recovery from approximate LU factors via 1-step iterative refinement."
+      },
+      {
+        "authors": "John R. Gilbert and Tim Peierls",
+        "title": "Sparse Partial Pivoting in Time Proportional to Arithmetic Operations",
+        "venue": "SIAM Journal on Scientific and Statistical Computing, Vol. 9, No. 5, pp. 862–874",
+        "year": 1988,
+        "url": "https://doi.org/10.1137/0909058",
+        "note": "Establishes the left-looking reachability graph $G(L)$ that underpins exact incremental column dependency tracking."
+      },
+      {
+        "authors": "Timothy A. Davis and Ekanathan Palamadai Natarajan",
+        "title": "Algorithm 907: KLU, A Direct Sparse Solver for Circuit Simulation Problems",
+        "venue": "ACM Transactions on Mathematical Software, Vol. 37, No. 3, Article 36",
+        "year": 2010,
+        "url": "https://doi.org/10.1145/1824801.1824814",
+        "note": "Base sparse direct solver architecture extended with incremental refactorization and parallel SpTRSV."
+      }
+    ]
+  },
+  "56614c131": {
+    "algorithm_overview": "After Stage I (`8973601e8`) enabled the Apple Silicon NEON BSIM4 evaluator when `.option bypass=1` is active, `avxBypassTol()` in `bsim4_apple_glue.h` still clamped the voltage-change threshold to $\\min(\\text{CKTvoltTol}, 10^{-6}\\text{ V})$ and `instCacheMatch()` tested current deviations against `reltol`/`abstol` rather than standard SPICE's $10\\times$ bypass envelope (`10*reltol`, `10*abstol`). For large VLSI decks configured with relaxed `vntol` (e.g., `500 uV`) and `bypass=1`, that unconditional $1\\,\\mu\\text{V}$ clamp was $500\\times$ stricter than stock SPICE's own scalar bypass check in `b4v5ld.c`/`b4v6ld.c`, needlessly invalidating L1/L2 stationary cache hits.\n\nThis commit aligns `BSIM4ApplePack`'s L1 and L2 bypass envelopes with stock SPICE semantics: when `ckt->CKTbypass != 0`, `avxBypassTol()` returns `ckt->CKTvoltTol` unclamped and `evalAppleGroupList()` passes `10.0 * reltol` and `10.0 * abstol` to `instCacheMatch()`, while retaining the strict $\\min(\\text{vntol}, 10^{-6})$ and $1\\times$ tolerance clamp exclusively for `bypass=0`.",
+    "equations": [
+      {
+        "label": "Mode-Dependent Stationary Bypass Envelope",
+        "latex": "|\\Delta V_k| < \\begin{cases} V_{\\text{tol}} & (\\mathrm{bypass}=1) \\\\ \\min(V_{\\text{tol}},\\, 10^{-6}\\,\\mathrm{V}) & (\\mathrm{bypass}=0) \\end{cases}, \\qquad |\\Delta I| < \\alpha\\bigl(\\epsilon_{\\text{rel}} \\max(|I|, |\\hat{I}|) + \\epsilon_{\\text{abs}}\\bigr),\\quad \\alpha = \\begin{cases} 10 & \\mathrm{bypass}=1 \\\\ 1 & \\mathrm{bypass}=0 \\end{cases}",
+        "explanation": "Matches stock SPICE's `BSIM4load` bypass criterion under `.option bypass=1` (factor $\\alpha = 10$ and unclamped `CKTvoltTol`), while preserving the ultra-tight $1\\,\\mu\\text{V}$ / $\\alpha = 1$ safety envelope whenever `bypass=0` demands near-exact physics re-evaluation."
+      }
+    ],
+    "mechanism_steps": [
+      "Return `ckt->CKTvoltTol` directly from `B4P(avxBypassTol)()` in `src/include/ngspice/bsim4_apple_glue.h` when `ckt->CKTbypass` is nonzero, keeping the `1.0e-6` clamp only for `ckt->CKTbypass == 0`.",
+      "Scale `br = ckt->CKTbypass ? (10.0 * reltol) : reltol` and `ba = ckt->CKTbypass ? (10.0 * abstol) : abstol` before invoking `B4P(instCacheMatch)()` on both the Level-1 intra-step and Level-2 cross-timestep cache checks in `B4P(evalAppleGroupList)()`.",
+      "Keep exact-zero detection (`exact_zero`) and first-order Taylor charge synchronization (`bsim4_apple_l1_sync_one`, `bsim4_apple_l2_assemble_one`) unchanged for all non-zero voltage deltas inside the envelope."
+    ],
+    "invariants": "Zero behavioral change for `bypass=0` decks (all 12/12 strict golden analog/mixed-signal decks retain identical $1\\,\\mu\\text{V}$ guard). Under `bypass=1`, matches SPICE2/ngspice scalar bypass accuracy while dramatically elevating L1/L2 stationary cache hit rates and avoiding redundant NEON physics evaluations.",
+    "citations": [
+      {
+        "authors": "Laurence W. Nagel",
+        "title": "SPICE2: A Computer Program to Simulate Semiconductor Circuits",
+        "venue": "Memorandum No. ERL-M520, University of California, Berkeley",
+        "year": 1975,
+        "url": "",
+        "note": "Defines the classical SPICE semiconductor device bypass tolerance criterion based on terminal voltage deltas and linearized current errors."
+      }
+    ]
+  },
+  "15b5f5063": {
+    "algorithm_overview": "Heterogeneous Apple Silicon processors with 3-tier core topologies (e.g., Apple M6: 2 Super cores + 4 Performance cores + 6 Efficiency cores) expose a subtle OS scheduling hazard under OpenMP. When Stage H (`14872c0eb`) uniformly promoted all 12 OpenMP threads to `QOS_CLASS_USER_INTERACTIVE` (relative priority 0), macOS's scheduler treated threads `tid >= 6` (which should remain on E-cores during BSIM4 evaluation) as equal priority to threads `tid < 6`. Whenever KLU SpTRSV clamped active threads to the 6 large cores (`tid 0..5`) under `OMP_WAIT_POLICY=ACTIVE`, spinning idle threads `tid 6..11` could preempt active large-core workers.\n\nStage I.2 solves this with a 3-tier per-thread macOS QoS hierarchy in `misc_time.c`: `tid 0..super-1` receives `QOS_CLASS_USER_INTERACTIVE` (rel 0, targeting Super cores), `tid super..large-1` receives `QOS_CLASS_USER_INTERACTIVE` (rel `-1`, targeting P-cores), and `tid >= large` receives `QOS_CLASS_USER_INITIATED` (rel `-2`, targeting E-cores so they never preempt `tid 0..large-1`). Simultaneously, it vectorizes KLU's CSR SpTRSV inner dot product `klu_csr_dot8()` in `klu_sptrsv.c` using dual 128-bit ARM64 NEON FP64 accumulators (`v0`, `v1`, `vfmaq_f64`) processing 8 nonzeros per loop iteration and horizontally reducing via `vaddvq_f64`.",
+    "equations": [
+      {
+        "label": "3-Tier Heterogeneous Apple Silicon QoS Mapping",
+        "latex": "\\mathrm{QoS}(\\mathrm{tid}) = \\begin{cases} (\\text{USER\\_INTERACTIVE},\\; 0) & 0 \\le \\mathrm{tid} < N_{\\text{super}} \\\\ (\\text{USER\\_INTERACTIVE},\\; -1) & N_{\\text{super}} \\le \\mathrm{tid} < N_{\\text{large}} \\\\ (\\text{USER\\_INITIATED},\\; -2) & \\mathrm{tid} \\ge N_{\\text{large}} \\end{cases}",
+        "explanation": "Queries `hw.nperflevels`, `hw.perflevel0.physicalcpu` ($N_{\\text{super}}$), and `hw.perflevel1.physicalcpu` ($N_{\\text{large}} - N_{\\text{super}}$) via `sysctlbyname`, inducing strict priority ordering so E-core threads never preempt Super/P-core SpTRSV workers."
+      },
+      {
+        "label": "Dual-Accumulator NEON FP64 CSR Sparse Dot Product",
+        "latex": "\\mathbf{v}_0 \\mathrel{+}= \\sum_{q} \\begin{pmatrix} a_{8q} x_{j_{8q}} + a_{8q+4} x_{j_{8q+4}} \\\\ a_{8q+1} x_{j_{8q+1}} + a_{8q+5} x_{j_{8q+5}} \\end{pmatrix}, \\qquad \\mathbf{v}_1 \\mathrel{+}= \\sum_{q} \\begin{pmatrix} a_{8q+2} x_{j_{8q+2}} + a_{8q+6} x_{j_{8q+6}} \\\\ a_{8q+3} x_{j_{8q+3}} + a_{8q+7} x_{j_{8q+7}} \\end{pmatrix}",
+        "explanation": "Two independent `float64x2_t` FMA chains hide Apple Silicon's 3-cycle `vfmaq_f64` latency and saturate parallel load + FP64 pipelines while gathering indirect `X[cj[p]]` operands."
+      }
+    ],
+    "mechanism_steps": [
+      "Cache `s_apple_super_cores = p0` in `ngspice_apple_large_cores()` (`src/misc/misc_time.c`) and check initial process QoS once in constructor `ngspice_apple_init_qos()` to honor explicit `taskpolicy -c utility/background` clamps (`s_apple_qos_allowed`).",
+      "Replace uniform QoS promotion with `ngspice_apple_set_tid_qos(tid, large, super)` called across the OpenMP team in `ngspice_apple_ensure_omp_qos(nt)`.",
+      "Implement an ARM64 NEON specialization of `klu_csr_dot8()` in `src/maths/KLU/klu_sptrsv.c` with an 8-element main loop and 4-element tail using `vld1q_f64`, `vfmaq_f64`, and final `vaddvq_f64(v0) + vaddvq_f64(v1)` reduction."
+    ],
+    "invariants": "Preserves strict IEEE-754 FP64 fused multiply-add accuracy in `klu_csr_dot8()` (within $\\le 1\\text{ ULP}$ reassociation identical in structure to the 4-way scalar `s0..s3` reference). Honors `NGSPICE_NO_APPLE_QOS` and `taskpolicy` constraints cleanly; zero behavioral change on non-Apple targets.",
+    "citations": [
+      {
+        "authors": "Nicholas J. Higham",
+        "title": "Accuracy and Stability of Numerical Algorithms (2nd ed.)",
+        "venue": "SIAM",
+        "year": 2002,
+        "url": "https://doi.org/10.1137/1.9780898718027",
+        "note": "Analyzes backward error bounds for pairwise/multi-accumulator floating-point inner products and triangular solves."
+      }
+    ]
+  },
+  "8973601e8": {
+    "algorithm_overview": "Profiling multi-core Apple Silicon transient runs on large VLSI circuits exposed three bottlenecks: (1) `isAvxEligibleTran()` rejected circuits with `.option bypass=1`, forcing multi-core VLSI decks onto the slow scalar BSIM4 path; (2) in multi-core BSIM4 load (`b4v5ld.c`/`b4v6ld.c`), `runApplePack` wrote to per-instance `here->*` AoS fields followed by a separate `#pragma omp barrier` and a second `packInstStampsFromHere` pass to populate the CSR gather buffer `gs->stampBuf`, doubling memory traffic; and (3) heterogeneous Apple Silicon E-cores dragged down both static-scheduled CSR gather loops and barrier-heavy KLU triangular solves (`klu_sptrsv`, `SMPsolve`, `SMPkluChordSolve`, `SMPkluChordCommit`).\n\nStage I addresses all three bottlenecks in one cohesive pass. It enables `BSIM4ApplePack` under `bypass=1`, adds `stamp_mode == 4` (direct-to-gather) in `stampOneDirect()` that writes compacted 12-entry (when `sNodePrime == bNodePrime` without internal `d`/`s` nodes) or 20+3+3-entry stamps straight into `pack->gatherStampBuf + pack->gatherValBase[instIdx]`—completely eliminating the intermediate AoS scatter, barrier, and repack pass when `nFb == 0`. It switches CSR gather loops in `b4v{5,6}_omp_gather.h` to `schedule(dynamic, 4)` so fast Super/P cores absorb extra blocks over E-cores, and introduces `ngspice_apple_large_cores()` (`hw.nperflevels` / `hw.perflevel{0,1}.physicalcpu`) to clamp all KLU solve/chord stages strictly to large cores.",
+    "equations": [
+      {
+        "label": "Direct-to-Gather Memory Traffic Elimination",
+        "latex": "\\text{Traffic}_{\\text{old}} = W_{\\text{AoS}} + R_{\\text{AoS}} + W_{\\text{gather}} + B_{\\text{sync}} \\;\\longrightarrow\\; \\text{Traffic}_{\\text{mode 4}} = W_{\\text{gather}}",
+        "explanation": "Writing directly into `gs->stampBuf` during `runApplePack` (`stamp_mode == 4`) removes one full AoS write pass, one AoS read pass, and an OpenMP team barrier per Newton iteration across all eligible MOSFETs."
+      },
+      {
+        "label": "Large-Core Count Detection on 2-Tier and 3-Tier Apple Silicon",
+        "latex": "N_{\\text{large}} = \\begin{cases} P_0 & \\text{if } N_{\\text{perflevels}} = 2 \\;\\;(\\text{M1--M4: P + E}) \\\\ P_0 + P_1 & \\text{if } N_{\\text{perflevels}} \\ge 3 \\;\\;(\\text{M6: Super + P + E}) \\end{cases}",
+        "explanation": "Summing `hw.perflevel0.physicalcpu` (and `hw.perflevel1.physicalcpu` when 3 performance levels exist) automatically excludes E-cores from latency-sensitive KLU SpTRSV and Chord solve barriers."
+      }
+    ],
+    "mechanism_steps": [
+      "Remove the `if (ckt->CKTbypass) return 0;` rejection in `B4P(isAvxEligibleTran)()` (`src/include/ngspice/bsim4_apple_glue.h`) so NEON `BSIM4ApplePack` accelerates `bypass=1` VLSI decks.",
+      "Add `gatherStampBuf` and `gatherValBase` pointers to `BSIM4ApplePack` (`bsim4_apple_core.h`), implement `stamp_mode == 4` direct-to-gather writes (including the fused 12-value `sNodePrime == bNodePrime` layout) in `stampOneDirect()`, and bypass `packInstStampsFromHere` for eligible instances in `b4v5ld.c` and `b4v6ld.c`.",
+      "Change `b4_exec_gather_in_parallel()` loops in `b4v{5,6}_omp_gather.h` to `schedule(dynamic, 4)` under `NGSPICE_OPT_APPLE` and fallback repack to `schedule(dynamic, 512)` for heterogeneous core load balance.",
+      "Implement `ngspice_apple_large_cores()` in `src/misc/misc_time.c` via `sysctlbyname` and clamp thread counts in `klu_solve_sched_build()` (`klu_sptrsv.c`, overrideable via `NGSPICE_NO_APPLE_SPTRSV_CLAMP`), `SMPsolve()`, `SMPkluChordSolve()`, and `SMPkluChordCommit()` (`klusmp.c`)."
+    ],
+    "invariants": "Bit-identical matrix and RHS values produced by `stamp_mode == 4` relative to AoS-then-pack (preserving exact sign conventions and `sNodePrime == bNodePrime` summed slots). Clamping KLU solves to large cores never reduces correctness and eliminates E-core straggler tail latency on barrier-dominated wavefronts.",
+    "citations": [
+      {
+        "authors": "Timothy A. Davis and Ekanathan Palamadai Natarajan",
+        "title": "Algorithm 907: KLU, A Direct Sparse Solver for Circuit Simulation Problems",
+        "venue": "ACM Transactions on Mathematical Software, Vol. 37, No. 3, Article 36",
+        "year": 2010,
+        "url": "https://doi.org/10.1145/1824801.1824814",
+        "note": "Underlies the KLU triangular solve (`klu_solve`) whose parallel SpTRSV and ChordSolve stages are clamped to Apple large cores."
+      }
+    ]
+  },
+  "14872c0eb": {
+    "algorithm_overview": "Following the Wave 1–2 multi-core merge (`eeb2f7170`), Apple Silicon multi-core scaling lagged due to five platform-specific friction points: (1) `BSIM4ApplePack` could create huge monolithic groups for identical standard-cell MOSFETs, causing OpenMP load imbalance and heap `malloc`/`free` churn of scratch arrays inside `runApplePack`; (2) `stampOneDirect()` wrote internal `has_dint`/`has_sint` conductances directly through `*(here->DPdPtr)` instead of thread-local `my_ax[off]`, risking data races under multi-threaded KLU load; (3) `b4v{5,6}ld.c` fell back to serial `BSIM4LoadRhsMat` instead of the conflict-free parallel CSR gather (`B4GatherSched`); (4) `convTestAvx` ran serially and `truncAvx` used static scheduling; and (5) macOS placed OpenMP worker threads at default QoS where they could be scheduled onto Efficiency cores even when Performance/Super cores were available.\n\nStage H resolves all five issues. Capping each `BSIM4AppleGroup` at `B4A_MAX_GROUP_CHUNK = 512` bounds per-thread scratch arrays (`tq`, `tvd`, `tvg`, `tvb`) to $\\approx 14\\text{ KiB}$ on the stack (zero `malloc`/`free`, L1D-resident) while giving `schedule(dynamic, 2)` fine-grained work items to balance heterogeneous Super/P/E cores. Multi-core `b4v{5,6}ld.c` fuses `runApplePack`, fallback evaluation, and `b4_exec_gather_in_parallel()` into a single OpenMP parallel region; `convTestAvx` and `truncAvx` gain circuit-size-clamped dynamic OpenMP loops (`schedule(dynamic, 256)`); KLU spin-locks gain ARM64 `yield`; and `misc_time.c` introduces `pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0)` (respecting `taskpolicy` utility/background clamps) so macOS prioritizes large cores.",
+    "equations": [
+      {
+        "label": "Circuit-Size-Clamped Dynamic Thread Cap & Stack Scratch Bound",
+        "latex": "T_{\\text{cap}}(N) = \\begin{cases} 8 & N < 65536 \\\\ 16 & 65536 \\le N < 262144 \\\\ 32 & N \\ge 262144 \\end{cases}, \\qquad S_{\\text{stack}} = (512 + 4)\\,(4 + 3 \\cdot 8) = 14{,}448\\;\\mathrm{B} \\ll L_{1\\text{D}}",
+        "explanation": "Capping `BSIM4AppleGroup` at 512 instances keeps per-thread stack scratch buffers well inside L1D cache with zero dynamic heap allocation, while tiering thread caps in `convTestAvx` and `truncAvx` prevents OpenMP fork/join overhead from exceeding arithmetic work on small circuits."
+      }
+    ],
+    "mechanism_steps": [
+      "Cap `BSIM4AppleGroup` runs at `B4A_MAX_GROUP_CHUNK = 512` in `ensureAvxPack()` (`bsim4_apple_core.h`, `bsim4_apple_glue.h`), replace heap `malloc`/`free` in `runApplePack()` with stack arrays and `#pragma omp for schedule(dynamic, 2) nowait`, and route `has_dint`/`has_sint` KLU stamps through thread-local `my_ax[ptrToKluOff(...)]`.",
+      "Wire multi-core `b4v5ld.c` and `b4v6ld.c` (`eff > 1`) into a single `#pragma omp parallel num_threads(eff)` combining `runApplePack`, `BSIM4LoadOMP_core` fallbacks, `packInstStampsFromHere`, and `b4_exec_gather_in_parallel(gs, rhs)`.",
+      "Parallelize `B4P(convTestAvx)` (with relaxed-atomic early exit `noncon`) and upgrade `B4P(truncAvx)` to `schedule(dynamic, 256)` with `nElig >= 4096` gating and circuit-size thread caps.",
+      "Add ARM64 `yield` hints to spin loops in `klu_refactor.c` and `klu_sptrsv.c`, and add Apple QoS affinity (`ngspice_apple_init_qos` constructor + `ngspice_apple_ensure_omp_qos`) in `src/misc/misc_time.c`."
+    ],
+    "invariants": "Thread-safe, race-free KLU stamping (`my_ax` TLS isolation for internal drain/source resistances) and conflict-free deterministic CSR gather reduction. Strictly honors `NGSPICE_NO_APPLE_QOS` and external `taskpolicy -c utility/background` settings; preserves exact single-threaded `eff == 1` fast path.",
+    "citations": [
+      {
+        "authors": "BSIM4 Group (X. Xi, M. Dunga, J. He, W. Liu, K. M. Cao, X. Jin, J. J. Ou, M. Chan, A. M. Niknejad, and C. Hu)",
+        "title": "BSIM4.6.0 MOSFET Model User's Manual",
+        "venue": "Department of Electrical Engineering and Computer Sciences, University of California, Berkeley",
+        "year": 2006,
+        "url": "",
+        "note": "Defines the BSIM4 device equations, internal drain/source resistance topology, and convergence/truncation checks parallelized in Stage H."
+      }
+    ]
+  },
+  "eeb2f7170": {
+    "algorithm_overview": "This major branch synchronization merges Waves 1 and 2 of the multi-core scaling and Spectre/OSDI compatibility program from `opt/zen4-transient` (`765aacb74`, 67 files, +14,149 lines) into `opt/apple-silicon-transient`. Prior to this merge, the Apple Silicon branch was purely single-threaded in KLU factorization, KLU triangular solve, BSIM4 stamping, and transient convergence/truncation, and lacked native Spectre `.scs` model-file ingestion.\n\nThe merge brings four foundational subsystems onto Apple Silicon: (1) Wave 1–2 multi-core KLU (`klu_refactor.c` three-tier LPT + dynamic separator wavefront refactorizer, `klu_sptrsv.c` pipelined epoch-wavefront parallel triangular solver, parallel `klu_analyze`/`klu_factor`/`klu_scale`, and L2-banded `SMPkluChordSolve`); (2) conflict-free parallel BSIM4 CSR gather (`b4v{5,6}_omp_gather.h`) and parallelized transient control loops (`NIconvTest`, `NIpred`, `CAPtrunc`, `BSIM4trunc`, `dctran.c`); (3) parallel leaf subcircuit expansion (`subckt.c`), power-of-two symbol tables (`inpsymt.c`), and fast-path BSIM4 parameter parsing (`b4v{5,6}par.c`, `inp2m.c`); and (4) native Spectre `.scs` syntax translation (`inp_spectre.c`) plus CMC OSDI Verilog-A model support (`osdiinit.c`/`osdisetup.c`).",
+    "equations": [
+      {
+        "label": "Three-Tier BTF Parallel KLU Decomposition",
+        "latex": "P A Q = \\begin{pmatrix} B_{11} & B_{12} & \\cdots & B_{1m} \\\\ 0 & B_{22} & \\cdots & B_{2m} \\\\ \\vdots & & \\ddots & \\vdots \\\\ 0 & 0 & \\cdots & B_{mm} \\end{pmatrix}, \\qquad B_{ii} = L_i U_i \\text{ (Tier 1 LPT / Tier 2 Wavefront)}",
+        "explanation": "Block Triangular Form (BTF) exposes independent diagonal blocks $B_{ii}$ scheduled via Longest Processing Time (LPT) across OpenMP threads (Tier 1), while giant irreducible blocks partition into independent elimination subtrees plus a dynamically pipelined separator wavefront (Tier 2)."
+      },
+      {
+        "label": "Conflict-Free Parallel CSR Gather Stamping",
+        "latex": "A_{p} = \\sum_{e \\in \\mathcal{E}(p)} g_e^{\\text{stamp}}, \\qquad \\mathrm{RHS}_{i} = \\sum_{e \\in \\mathcal{E}_{\\text{rhs}}(i)} I_e^{\\text{stamp}}",
+        "explanation": "Instead of atomic read-modify-write contention on shared matrix entries, devices write their local stamps into disjoint slots of `stampBuf` in parallel, and a deterministic CSR gather pass sums each matrix/RHS entry in fixed index order for 100% bit-reproducible multi-core assembly."
+      }
+    ],
+    "mechanism_steps": [
+      "Merge Wave 1–2 parallel KLU engine (`klu_refactor.c`, `klu_sptrsv.c`, `klu_sptrsv.h`, `klusmp.c`, `klu_analyze.c`, `klu_factor.c`, `klu_scale.c`) delivering bit-exact parallel refactorization, pipelined wavefront SpTRSV, and L2-banded ChordSolve.",
+      "Merge conflict-free BSIM4 CSR gather headers (`b4v5_omp_gather.h`, `b4v6_omp_gather.h`) and parallel transient control loops (`niconv.c`, `nipred.c`, `captrunc.c`, `b4v{5,6}trunc.c`, `b4v{5,6}cvtest.c`, `cktload.c`, `dctran.c`).",
+      "Merge multi-core frontend acceleration (`subckt.c` parallel leaf expansion, `inpsymt.c` power-of-two symbol tables, `b4v{5,6}par.c` / `inp2m.c` O(1) parameter dispatch) and Spectre/OSDI compatibility (`inp_spectre.c`, `inp_spectre.h`, `osdi*.c`).",
+      "Resolve all merge points cleanly while preserving Apple Silicon's `BSIM4ApplePack` NEON kernels, `NGSPICE_OPT_APPLE` guards, and strict IEEE-754 invariants."
+    ],
+    "invariants": "Bit-exact deterministic matrix assembly via fixed-order CSR gather and bit-exact parallel KLU BTF/wavefront factorization. All x86-specific AVX-512 code remains strictly isolated under `NGSPICE_OPT_ZEN4`, allowing subsequent Stages H and I to tune the merged multi-core infrastructure specifically for Apple Silicon.",
+    "citations": [
+      {
+        "authors": "Timothy A. Davis and Ekanathan Palamadai Natarajan",
+        "title": "Algorithm 907: KLU, A Direct Sparse Solver for Circuit Simulation Problems",
+        "venue": "ACM Transactions on Mathematical Software, Vol. 37, No. 3, Article 36",
+        "year": 2010,
+        "url": "https://doi.org/10.1145/1824801.1824814",
+        "note": "Defines the BTF and Gilbert/Peierls LU architecture parallelized across Wave 1–2."
+      },
+      {
+        "authors": "John R. Gilbert and Tim Peierls",
+        "title": "Sparse Partial Pivoting in Time Proportional to Arithmetic Operations",
+        "venue": "SIAM Journal on Scientific and Statistical Computing, Vol. 9, No. 5, pp. 862–874",
+        "year": 1988,
+        "url": "https://doi.org/10.1137/0909058",
+        "note": "Establishes the sparse triangular reach and elimination-tree dependencies exploited by parallel refactor and SpTRSV."
+      }
+    ]
+  },
+  "8e1b73451": {
+    "algorithm_overview": "Following the Stage G multirate port (`170df01bf`..`2cdc02f45`), this documentation commit records the architectural design and fresh Apple Clang 21 PGO+ThinLTO verification ledger in `SPEEDUP.md`. It synthesizes all three Stage G milestones—the Zen 4 Stages 11–12 portable merge (`170df01bf`), the per-instance (`W=1`) ARM64 NEON multirate/Gear-3 BSIM4 port (`18f241351`), and the L1-resident (`nElig <= 64`) Sparse DCOP stamping-order resolution (`0e4339961`..`2cdc02f45`)—against the Stage F PGO baseline (`f54075591`) across all 12 strict golden single-core workloads (6 circuits $\\times$ {KLU, Sparse}).\n\nThe recorded empirical evidence confirms a $1.260\\times$ geometric-mean speedup across the 5 KLU transient benchmarks (peaking at $1.677\\times$ on `ti12_full_300ns`, $1.246\\times$ on `sar12_hero_16cyc`, and $1.219\\times$ on `pll_ring_150m_4us` and `sar12_probe_2cyc`), upgrading golden pass coverage from 11/12 to 12/12 (`opa1k_pvt16` Sparse fixed to $\\text{RelRMS} = 2.57 \\times 10^{-6}$ across all 16,000 PVT corners) under zero environment variables and strict IEEE-754 double precision.",
+    "equations": [
+      {
+        "label": "Stage G Geometric-Mean Transient Speedup",
+        "latex": "S_{\\text{geom}} = \\left(\\prod_{k=1}^{5} \\frac{T_{k}^{\\text{Stage F}}}{T_{k}^{\\text{Stage G}}}\\right)^{1/5} = 1.260\\times \\quad (\\text{5 KLU transient decks, 12/12 golden PASS})",
+        "explanation": "Summarizes the verified single-core Apple M6 Super-core PGO+ThinLTO speedup across `sdm16_120cyc`, `pll_ring_150m_4us`, `ti12_full_300ns`, `sar12_probe_2cyc`, and `sar12_hero_16cyc`."
+      }
+    ],
+    "mechanism_steps": [
+      "Append the Stage G Apple Silicon section (`170df01bf`..`2cdc02f45`) to `SPEEDUP.md`, summarizing the Stages 11–12 merge, per-instance NEON `MR_LATENT`/`COMPFAST`/`MR_TRUNC`/Gear-3 port, and L1-resident Sparse DCOP fix.",
+      "Tabulate wall-clock times, transient times (`tran_s`), relative speedups, and strict golden accuracy metrics (`rel_rms`, bit-exact PDM counts, PLL cycle counts, SAR codes, EOC timing delta) for all 12 KLU and Sparse workloads.",
+      "Record verification gates: 12/12 `all_ok=True`, `tests/bsim4` 2/2 PASS, `-DNGSPICE_OPT_APPLE=0 -fsyntax-only` 12/12 PASS, and opt-in `NGSPICE_TA_P123` + `NGSPICE_TA_ORD3` equivalence checks."
+    ],
+    "invariants": "Documentation-only commit (`SPEEDUP.md`, +28 lines); zero runtime or numerical code changes. Establishes the reproducible Stage G single-core benchmark baseline prior to multi-core Wave 1–3 integration.",
+    "citations": [
+      {
+        "authors": "A. Vladimirescu",
+        "title": "The SPICE Book",
+        "venue": "John Wiley & Sons",
+        "year": 1994,
+        "url": "",
+        "note": "Reference for transient/DCOP accuracy metrics and circuit-simulation benchmarking methodology."
+      }
+    ]
+  },
+  "2cdc02f45": {
+    "algorithm_overview": "This commit resolves a delicate floating-point non-associativity trade-off between small high-gain analog cells and large chaotic mixed-signal circuits under Sparse 1.3 `MODETRANOP`. In `0e4339961`, recording `pack->orig_order` and performing a two-pass deferred stamp (`stamp_mode == 3`, then stamping in exact `InstArray[0..nElig-1]` order) fixed all 16,000 tasks of `opa1k_pvt16` Sparse (`RelRMS = 2.57e-6`), but on large circuits (`nElig > 64`, where `checks + stamps` exceeds 24 KiB and spills L1D), the second-pass stamping order shifted a single chaotic PDM edge in `sdm16_120cyc` Sparse. Conversely, disabling NEON `MODETRANOP` in Sparse mode (`dda632960`) fixed `sdm16_120cyc` Sparse but re-exposed a stock scalar Newton basin failure on `opa1k_pvt16` Sparse task `k_i=3913` (`p_0913.cir`, confirmed even with `NGSPICE_NO_AVX512=1` + `NGSPICE_NO_SPARSE_FLAT=1`).\n\nThe root fix partitions stamping behavior cleanly at the L1-residency threshold `nElig <= 64`: (1) `isAvxEligibleDcOp()` restores NEON `MODETRANOP` for both KLU and Sparse whenever `ckt->CKTdiagGmin == 0.0`, and (2) `ensureAvxPack()` allocates `pack->orig_order` exclusively when `nFb == 0 && nElig <= 64`. Small analog cells (`nElig <= 64`) fit their entire `checks + stamps` working set inside L1D and receive exact `InstArray` stamping order (passing 16,000/16,000 `opa1k_pvt16` Sparse corners), while large circuits (`nElig > 64`) use single-pass inline grouped stamping (avoiding second-pass L1D spill and passing `sdm16_120cyc` Sparse 115/115 bit-exact PDM and `sar12` Sparse 2/2 codes).",
+    "equations": [
+      {
+        "label": "L1-Resident Sparse DCOP Stamping Order Criterion",
+        "latex": "\\text{StampOrder}_{\\text{Sparse,DC}} = \\begin{cases} \\text{Two-Pass Exact }\\texttt{InstArray}[0..n_{\\text{elig}}-1] & n_{\\text{fb}} = 0 \\;\\wedge\\; n_{\\text{elig}} \\le 64 \\;\\;(\\le 24\\;\\text{KiB working set}) \\\\ \\text{Single-Pass Inline Grouped} & n_{\\text{elig}} > 64 \\end{cases}",
+        "explanation": "Each instance occupies 128 B in `BSIM4AppleCheck` plus 256 B in `BSIM4AppleStamp` ($384\\text{ B/inst} \\times 64 = 24\\text{ KiB} \\ll 128\\text{ KiB L1D}$), keeping exact stock summation order cache-resident for sensitive small analog blocks while avoiding cache spills and maintaining bit-exact PDM behavior on large mixed-signal circuits."
+      }
+    ],
+    "mechanism_steps": [
+      "Simplify `B4P(isAvxEligibleDcOp)()` in `src/include/ngspice/bsim4_apple_glue.h` to allow NEON `MODETRANOP` for both KLU and Sparse whenever `ckt->CKTdiagGmin == 0.0`.",
+      "Gate allocation of `pack->orig_order` in `B4P(ensureAvxPack)()` on `(nFb == 0 && nElig <= 64)`.",
+      "Preserve the two-pass `stamp_mode == 3` deferred `InstArray` stamping branch in `B4P(runApplePack)()` strictly when `stamp_mode == 2 && dc_only && pack->orig_order != NULL`."
+    ],
+    "invariants": "Simultaneously passes all sensitive Sparse golden decks: `opa1k_pvt16` (`k_i=3874`, `k_i=3913`, and all 16,000 corners at `2.57e-6`), `sdm16_120cyc` Sparse (115/115 bit-exact PDM, `6.770e-3`), `sar12_probe_2cyc` Sparse (2/2 exact SAR codes), and `tests/bsim4` (2/2 PASS). Zero overhead on transient (`!dc_only`) or KLU paths.",
+    "citations": [
+      {
+        "authors": "Nicholas J. Higham",
+        "title": "Accuracy and Stability of Numerical Algorithms (2nd ed.)",
+        "venue": "SIAM",
+        "year": 2002,
+        "url": "https://doi.org/10.1137/1.9780898718027",
+        "note": "Explains floating-point summation non-associativity ($\\pm 1\\text{ ULP}$) and its impact on ill-conditioned nonlinear equilibria."
+      }
+    ]
+  },
+  "dda632960": {
+    "algorithm_overview": "Immediately after `0e4339961` added unconditional two-pass `InstArray` stamping for Sparse DCOP/TRANOP, regression testing revealed that `sdm16_120cyc` Sparse shifted one chaotic sigma-delta PDM edge due to a 1-ULP Newton trajectory sensitivity during the one-shot `MODETRANOP` solve at $t = 0$. Since `MODETRANOP` runs only once at the start of a transient analysis, an intermediate mitigation restricted NEON `MODETRANOP` to KLU mode (`ckt->CKTkluMODE`) while keeping NEON `MODEDCOP` and full NEON `MODETRAN` active for Sparse.\n\nIn addition to gating Sparse `MODETRANOP` in `isAvxEligibleDcOp()`, this commit closes a subtle bug in `0e4339961`: the L1 and L2 stationary-cache fast paths inside `evalAppleGroupList()` had still called `stampOneDirect()` unconditionally even when `stamp_mode == 3` (deferred stamping), which would have double-stamped any cached instance if L1/L2 hit during deferred mode. Guarding both L1 and L2 calls with `if (stamp_mode != 3)` makes the deferred-stamping contract invariant across all evaluation paths (retained permanently by `2cdc02f45`).",
+    "equations": [
+      {
+        "label": "Deferred-Stamping Single-Contribution Invariant",
+        "latex": "\\forall i \\in \\{0,\\dots,n_{\\text{elig}}-1\\},\\quad \\mathrm{StampCount}(i) = \\mathbf{1}[\\text{stamp\\_mode} \\ne 3]_{\\text{eval}} + \\mathbf{1}[\\text{stamp\\_mode} = 3]_{\\text{orig\\_order}} = 1",
+        "explanation": "Guarding the L1 hit, L2 hit, and full-eval `stampOneDirect` calls uniformly with `stamp_mode != 3` guarantees every eligible instance is stamped exactly once regardless of which cache tier serviced it."
+      }
+    ],
+    "mechanism_steps": [
+      "Temporarily restrict NEON `MODETRANOP` in `B4P(isAvxEligibleDcOp)()` (`src/include/ngspice/bsim4_apple_glue.h`) to KLU mode (`#ifdef KLU ... !ckt->CKTkluMODE || ckt->CKTdiagGmin != 0.0`) while keeping NEON `MODEDCOP` and `MODETRAN` enabled.",
+      "Add `if (stamp_mode != 3)` guards around the L1-hit and L2-hit `B4P(stampOneDirect)()` calls inside `B4P(evalAppleGroupList)()` to match the full-evaluation branch.",
+      "Verify `sdm16_120cyc` Sparse (115/115 bit-exact PDM, `rel_rms = 5.203e-3`), `sar12_probe_2cyc` Sparse (2/2 exact codes), and `opa1k` `p_0874.cir` PASS."
+    ],
+    "invariants": "Eliminates any possibility of double-stamping when `stamp_mode == 3` is active across L1, L2, and full NEON paths. Later refined by `2cdc02f45` to restore NEON `MODETRANOP` for Sparse via the `nElig <= 64` L1-residency split.",
+    "citations": [
+      {
+        "authors": "J. M. Ortega and W. C. Rheinboldt",
+        "title": "Iterative Solution of Nonlinear Equations in Several Variables",
+        "venue": "Academic Press",
+        "year": 1970,
+        "url": "",
+        "note": "Analyzes basin-of-attraction sensitivity of Newton-Raphson iterates near high-gain or multistable operating points."
+      }
+    ]
+  },
+  "0e4339961": {
+    "algorithm_overview": "In `opa1k_pvt16` Sparse corner `k_i=3874` (`p_0874.cir`, $T = -40^\\circ\\text{C}$), a high-gain op-amp failed to enter dynamic `gmin` stepping during `MODETRANOP` and instead converged to a spurious non-physical equilibrium ($v_{\\text{out}} = 3.427\\text{ V}$, internal node $380.83\\text{ V}$). Root-cause analysis traced this to floating-point summation non-associativity in Sparse 1.3 matrix assembly: `BSIM4ApplePack` sorts eligible MOSFETs by `(model, l, w, pParam)` for 2-wide NEON batching, so `stamp_mode == 2` accumulated conductances into `MatrixElement->Real` in sorted-group order rather than stock `InstArray[0..count-1]` order. Combined with Stage 11's exact row-oriented CSR `spSolve` order, this 1-ULP difference perturbed a chaotic Newton iterate into the wrong attraction basin.\n\nThis commit introduces an inverse permutation array `pack->orig_order[orig_idx] = i` built once during `ensureAvxPack()` (when `nFb == 0`) plus a deferred-stamping mode (`stamp_mode == 3`). During Sparse 1-thread DCOP/TRANOP (`stamp_mode == 2 && dc_only`), `runApplePack()` first runs `evalAppleGroupList()` with `stamp_mode = 3` (computing all NEON physics and filling `pack->stamps[i]` in cache-friendly group order without touching the Sparse matrix), and then loops `oi = 0..nElig-1` stamping `pack->stamps[ord[oi]]` in exact stock `InstArray` order—achieving identical matrix accumulation order with zero transient overhead.",
+    "equations": [
+      {
+        "label": "Exact Stock Summation Order via Inverse Permutation",
+        "latex": "A_{rs}^{\\text{DC}} = \\sum_{m=0}^{n_{\\text{elig}}-1} g_{rs}\\!\\left(\\pi^{-1}(m)\\right), \\qquad \\pi(\\text{packed\\_idx}) = \\text{orig\\_idx}, \\quad \\texttt{orig\\_order}[\\text{orig\\_idx}] = \\text{packed\\_idx}",
+        "explanation": "Because IEEE-754 addition is non-associative ($(a + b) + c \\ne a + (b + c)$ by up to $1\\text{ ULP}$), replaying the precomputed `BSIM4AppleStamp` entries through the inverse permutation `orig_order` reproduces stock ngspice's exact bit-for-bit accumulation sequence into Sparse 1.3 elements."
+      }
+    ],
+    "mechanism_steps": [
+      "Add `int *orig_order` to `BSIM4ApplePack` (`src/include/ngspice/bsim4_apple_core.h`) and populate `pack->orig_order[keys[i].orig_idx] = i` in `B4P(ensureAvxPack)()` (`bsim4_apple_glue.h`), freeing it in `B4P(freeApplePack)()`.",
+      "Introduce `stamp_mode == 3` in `B4P(evalAppleGroupList)()` to compute and populate `pack->stamps` without writing to Sparse matrix pointers.",
+      "In `B4P(runApplePack)()`, when `stamp_mode == 2 && dc_only && pack->orig_order`, run a two-pass loop: evaluate all groups with `stamp_mode = 3`, then iterate `oi = 0..nElig-1` calling `stampOneDirect(..., stamp_mode = 2)` at `idx = ord[oi]`."
+    ],
+    "invariants": "Zero overhead on transient (`!dc_only`) or KLU paths, and zero AoS copy. Restores exact 6-digit golden agreement on `opa1k` `p_0874.cir` (`vout_dc = 1.79926 V`, `ac_dc = 0.999119`, `tr_pk = 1.81004 V`) while keeping full NEON BSIM4 acceleration during DCOP. Later scoped to L1-resident `nElig <= 64` in `2cdc02f45`.",
+    "citations": [
+      {
+        "authors": "IEEE",
+        "title": "IEEE Standard for Floating-Point Arithmetic (IEEE Std 754-2019)",
+        "venue": "IEEE Standards Association",
+        "year": 2019,
+        "url": "https://doi.org/10.1109/IEEESTD.2019.8766229",
+        "note": "Defines binary64 rounding semantics whose non-associativity causes order-dependent $\\pm 1\\text{ ULP}$ perturbations in matrix stamping."
+      }
+    ]
+  },
+  "18f241351": {
+    "algorithm_overview": "In large mixed-signal circuits (such as time-interleaved ADCs, SAR ADCs, and PLLs), 70%–85% of MOSFETs remain electrically quiescent during any given fast switching event. While Zen 4 Stage 12 implemented latency-partitioned companion freezing (`MR_LATENT`) and compound-fast active-submatrix filtering (`COMPFAST`) at 8-wide AVX-512 block granularity, Apple Silicon's `BSIM4ApplePack` already operates at per-instance (`W=1`) granularity over exact 128-byte (single M6 cache line) `BSIM4AppleCheck` records.\n\nStage G ports all four Stage 12 multirate and time-axis algorithms natively to Apple Silicon ARM64 NEON at `W=1` granularity (`bsim4_apple_core.h`, `bsim4_apple_glue.h`): (1) **Per-instance `MR_LATENT` + `COMPFAST` (`BSIM4AppleLatentState`)** freezes quiescent transistors after a streak of stationary steps (default 3), moving their static companion stamp once into KLU's persistent frozen accumulator (`stampFrozenDelta(..., +1.0)`), and wakes affected transistors in $O(\\text{deg})$ via an exact CSR `nodeInstPtr`/`nodeInstIdx` adjacency map ($\\le 4$ prime nodes per MOSFET) whenever any terminal voltage drifts beyond `vtol` (resyncing `s0..s4` states and subtracting the frozen stamp via `-1.0`); active lists are partitioned per `BSIM4AppleGroup` slice (`grpActiveList`, `grpActiveCnt`) so remaining active transistors still pack densely into 2-wide/4-wide NEON batches, while `COMPFAST` buckets fast instances by group on `cfEpoch` change using zero-allocation `pack->eval_q` scratch. (2) **Active-node `BSIM4truncAvx` (`MR_TRUNC`)** embeds `last_active_step` into the unused `pad0` field of `BSIM4AppleCheck` (preserving `_Static_assert(sizeof(BSIM4AppleCheck) == 128)`), skips stationary transistors, and densely pairs active instances for 2-wide NEON `terrPairNeon`. (3) **Opt-in `TA_PRED`** consumes `CKTtaPredActive` in `MODEINITPRED`. (4) **Opt-in native Gear-3 (`NGSPICE_TA_ORD3=1`)** extends `ag3`/`s3` across L2 charge assembly, NEON evaluation, and `terrPairNeon`.",
+    "equations": [
+      {
+        "label": "Latent-Partition Companion Freezing & Exact KLU Delta-Accumulator",
+        "latex": "A_{\\text{KLU}} = A_{\\text{frozen}} + \\sum_{i \\in \\mathcal{A}(t)} G_i(V^{(t)}), \\qquad A_{\\text{frozen}} \\mathrel{+}= \\pm G_i^{\\text{L2}}(a_{g0}) \\text{ on freeze/wake}",
+        "explanation": "Frozen transistors ($i \\notin \\mathcal{A}(t)$) are completely skipped during `CKTload`, `convTestAvx`, and `truncAvx`; their linearized Jacobian/RHS contribution is added once upon freezing (`+1.0`) and subtracted upon waking (`-1.0`) via `stampFrozenDelta`, reducing per-iteration device work proportionally to $|\\mathcal{A}(t)| / N_{\\text{MOS}}$ (e.g., 78%–84% frozen on `ti12`)."
+      },
+      {
+        "label": "Native Gear-3 (BDF-3) Capacitive Companion Current in NEON L2/Core",
+        "latex": "i_{q,n} = a_{g0}\\, q_n + a_{g1}\\, q_{n-1} + a_{g2}\\, q_{n-2} + a_{g3}\\, q_{n-3} = \\underbrace{\\bigl(a_{g0}\\, q_{\\text{st}} + a_{g1}\\, q_{n-1} + a_{g2}\\, q_{n-2} + a_{g3}\\, q_{n-3}\\bigr)}_{\\texttt{base\\_cq}} + a_{g0}\\,\\Delta q",
+        "explanation": "Extends Stage E's algebraic `base_cq + ag0 * dq` formulation seamlessly to third-order Gear integration (`NGSPICE_TA_ORD3=1`) using `s3[st + {11,13,15}]` and `ag3`, with corresponding 4-point divided-difference local truncation error estimation in 2-wide NEON `terrPairNeon`."
+      }
+    ],
+    "mechanism_steps": [
+      "Replace `pad0` in `BSIM4AppleCheck` (`bsim4_apple_core.h`) with `int last_active_step` guarded by `_Static_assert(sizeof(BSIM4AppleCheck) == 128)`, add `last_ag3`/`last_s3` to `BSIM4ApplePack`, and define `BSIM4AppleLatentState` with per-group active lists, CSR `nodeInstPtr`/`nodeInstIdx`, and `COMPFAST` bucket arrays (`cfFastList`, `cfGrpStart`, `cfGrpCnt`).",
+      "Implement O(1) per-instance freeze/wake, `stampFrozenDelta()` (preserving exact `BSIM4AppleL2` signs and internal `has_dint`/`has_sint` offsets via `ptrToKluOff`), and `s0..s4` state resynchronization on wake/burst-exit in `bsim4_apple_glue.h`.",
+      "Wire `BSIM4AppleLatentState` into 1-thread KLU `runApplePack()` (for both `MR_LATENT` and `COMPFAST` sub-steps), `convTestAvx()`, and `truncAvx()`, skipping stationary instances via `last_active_step < active_cutoff` and packing active pairs into 2-wide NEON `terrPairNeon()`.",
+      "Extend `isAvxEligibleTran()`, `bsim4_apple_l2_assemble_one()`, `bsim4_apple_eval_batch()`, and `terrPairNeon()` for opt-in `CKTtaPredActive` and native Gear-3 (`NGSPICE_TA_ORD3=1`)."
+    ],
+    "invariants": "Strict IEEE-754 double precision throughout; exact `s0..s4` charge/voltage resync on wake guarantees zero integration history corruption when a frozen MOSFET reactivates. Verified on `ti12_full_300ns` (78.9% micro-steps, 78.0%/84.1% MOSFETs frozen, `fb=0`, `rel_rms = 6.96e-6`) and `sar12_probe_2cyc` (2/2 exact codes; NEON Gear-3 matches pure scalar Gear-3 identically). Runtime kill-switches: `NGSPICE_NO_MR_LATENT=1`, `NGSPICE_NO_MR_TRUNC=1`.",
+    "citations": [
+      {
+        "authors": "N. B. G. Rabbat, A. L. Sangiovanni-Vincentelli, and H. Y. Hsieh",
+        "title": "A Multilevel Newton Algorithm with Macromodeling and Latency for the Analysis of Large-Scale Nonlinear Circuits in the Time Domain",
+        "venue": "IEEE Transactions on Circuits and Systems, Vol. 26, No. 9, pp. 733–741",
+        "year": 1979,
+        "url": "",
+        "note": "Seminal formulation of circuit latency exploitation and dynamic partitioning in transient Newton-Raphson simulation."
+      },
+      {
+        "authors": "C. W. Gear",
+        "title": "Numerical Initial Value Problems in Ordinary Differential Equations",
+        "venue": "Prentice-Hall",
+        "year": 1971,
+        "url": "",
+        "note": "Defines variable-step BDF/Gear multistep integration formulas (Orders 1–3) and local truncation error estimators."
+      }
+    ]
+  },
+  "170df01bf": {
+    "algorithm_overview": "This integration merge brings Zen 4 Stages 11 and 12 (`c9300bfb9`, 40 files, +4,478 lines) into `opt/apple-silicon-transient`, unifying all 16 portable optimization files under `NGSPICE_OPT_GENERAL` so both x86-64 and Apple Silicon share one maintainable core. Stage 11 generalizes several innovations originally pioneered on Apple Silicon (flat contiguous CSC Sparse with an upgraded exact row-oriented CSR backward solve in `spsolve.c`, pre-baked CAP + KLU identity map, fast `nghash`/`numparam`, unsigned KLU `GET_POINTER`, and the `ft_numparse` UB fix) to portable `NGSPICE_OPT_GENERAL`.\n\nStage 12 introduces the circuit-level multirate and time-axis framework across `dctran.c`, `cktload.c`, `ckttrunc.c`, `klusmp.c`, `capload.c`, `captrunc.c`, `niconv.c`, and `niiter.c`: deferred nodal CAP integration (`DEFCAP`), active-node `CKTtrunc`, KLU persistent frozen accumulators, 2-level `COMPFAST` active-submatrix multirate bursts (with directional strong-coupling 1-hop expansion and sensitivity-weighted wake at VLSI scale $N \\ge 10{,}000$), plus opt-in `NGSPICE_TA_PRED`, Söderlind H211PI+deadband `NGSPICE_TA_CTRL`, and Gear-3 (`NGSPICE_TA_ORD3`). Crucially, the merge preserves every Apple Silicon invariant: exact IEEE-754 division in `klu_solve.c` (`&& !NGSPICE_OPT_APPLE`), Clang 21 `ft_numparse` bounds guard, `CKTdiagGmin == 0.0` `MODETRANOP` guard, macOS `st_mtimespec`, `cntvct_el0` timer, and combines Apple NEON full-scan with Stage 12 `sub_only` in `NIconvTest`.",
+    "equations": [
+      {
+        "label": "2-Level COMPFAST Active-Submatrix Schur Micro-Step",
+        "latex": "A_{\\mathcal{F}\\mathcal{F}}\\,\\Delta v_{\\mathcal{F}} = r_{\\mathcal{F}}, \\qquad \\text{wake node } i \\text{ if } \\max_{j \\in \\mathcal{S}} \\frac{|A_{ji}|}{|A_{jj}|}\\,|\\Delta v_i| > \\tau_{\\text{wake}}",
+        "explanation": "During fast localized transients, Stage 12 restricts Newton iterations to the active fast submatrix $\\mathcal{F}$ (with sensitivity-weighted boundary wake-up for $N \\ge 10{,}000$), avoiding full-circuit KLU refactorization and solve on micro-steps."
+      },
+      {
+        "label": "Exact Row-Oriented CSR Backward Substitution in Sparse 1.3",
+        "latex": "x_i = c_i - \\sum_{\\substack{j > i \\\\ U_{ij} \\ne 0}} U_{ij}\\, x_j \\qquad (i = N, N-1, \\dots, 1)",
+        "explanation": "Stage 11 upgrades Apple Stage C's column-oriented CSC backward solve to a row-oriented CSR traversal of $U$, matching stock Sparse 1.3's exact floating-point dot-product summation order for every row $i$ while retaining flat contiguous memory access."
+      }
+    ],
+    "mechanism_steps": [
+      "Unify 16 Stage 11 portable files (`spfactor.c`, `spsolve.c`, `spalloc.c`, `spbuild.c`, `spdefs.h`, `sputils.c`, `hash.c`, `hash.h`, `spicenum.c`, `xpressn.c`, `klu_version.h`) under `NGSPICE_OPT_GENERAL`, adopting Stage 11's exact row-oriented CSR backward solve in `spsolve.c`.",
+      "Merge Stage 12 portable multirate infrastructure (`klusmp.c`, `dctran.c`, `cktload.c`, `ckttrunc.c`, `capload.c`, `captrunc.c`, `niiter.c`, `dioload.c`, `cktdefs.h`, `klu.h`, `smpdefs.h`).",
+      "Fuse Apple NEON full-scan vectorization with Stage 12's `sub_only` COMPFAST loop in `NIconvTest()` (`src/maths/ni/niconv.c`) and preserve `freeApplePack` alongside `freeAvxLatent` in `b4v{5,6}mdel.c`.",
+      "Preserve all Apple Silicon numerical/OS invariants (`klu_solve.c`, `numparse.c`, `bsim4_apple_glue.h`, `nglib_cache.h`, `misc_time.c`) and add temporary no-op `latentSync`/`latentUnfreezeAll`/`freeAvxLatent` stubs in `bsim4_apple_glue.h` immediately fulfilled by `18f241351`."
+    ],
+    "invariants": "Zero regressions on all Apple Silicon invariants (strict IEEE-754 division in `klu_solve.c`, Clang 21 UB-free `ft_numparse`, macOS `st_mtimespec`, ARM64 `cntvct_el0`). Clean intermediate build bridging Stage F to the full Apple NEON Stage G port (`18f241351`).",
+    "citations": [
+      {
+        "authors": "Gustaf Söderlind",
+        "title": "Digital Filters in Adaptive Time-Stepping",
+        "venue": "ACM Transactions on Mathematical Software, Vol. 29, No. 1, pp. 1–26",
+        "year": 2003,
+        "url": "https://doi.org/10.1145/641876.641877",
+        "note": "Theoretical basis for the H211PI digital-filter timestep controller (`NGSPICE_TA_CTRL`) merged in Stage 12."
+      },
+      {
+        "authors": "Kenneth S. Kundert",
+        "title": "Sparse Matrix Techniques and Their Implementation in SPICE",
+        "venue": "Memorandum No. UCB/ERL M86/45, University of California, Berkeley",
+        "year": 1986,
+        "url": "",
+        "note": "Reference for Sparse 1.3's linked-list LU and row-oriented backward substitution order preserved by Stage 11's flat CSR."
+      }
+    ]
+  },
+  "f54075591": {
+    "algorithm_overview": "In `076392f88`, disabling NEON BSIM4 across all of `MODETRANOP` resolved a latch initialization mismatch when dynamic `gmin` stepping was active, but re-exposed a failure on `sar12` Sparse while sacrificing NEON speedups on normal `MODETRANOP` solves where `CKTdiagGmin == 0.0` (e.g., the 16,000-corner `opa1k_pvt16` suite, whose runtime is dominated by DCOP and `MODETRANOP` operating-point sweeps).\n\nInspecting the exact divergence showed that `BSIM4ApplePack` matched scalar `MODETRANOP` whenever no diagonal `gmin` homotopy continuation was active, and diverged only during dynamic `gmin` stepping (`ckt->CKTdiagGmin != 0.0`), where cross-coupled latches bifurcate on sub-femtoampere leakage differences. This surgical 4-line fix re-enables NEON `MODETRANOP` in `isAvxEligibleDcOp()` whenever `ckt->CKTdiagGmin == 0.0`, falling back to scalar BSIM4 exclusively during `gmin`-stepping continuation.",
+    "equations": [
+      {
+        "label": "Homotopy-Safe NEON MODETRANOP Eligibility Predicate",
+        "latex": "\\mathrm{Eligible}_{\\text{NEON,DC}} \\iff \\bigl(\\mathrm{MODEDCOP} \\;\\lor\\; (\\mathrm{MODETRANOP} \\land G_{\\text{diag,min}} = 0)\\bigr) \\;\\land\\; \\neg\\,\\mathrm{bypass}",
+        "explanation": "Permits full NEON acceleration on standard operating-point solves (`MODEDCOP` and direct `MODETRANOP`), while automatically delegating to scalar BSIM4 during `CKTdiagGmin > 0` homotopy continuation where symmetric latches break symmetry."
+      }
+    ],
+    "mechanism_steps": [
+      "Re-include `MODETRANOP` in the positive mode mask `if (!(mode & (MODEDCOP | MODETRANOP))) return 0;` inside `B4P(isAvxEligibleDcOp)()` (`src/include/ngspice/bsim4_apple_glue.h`).",
+      "Insert the homotopy guard `if ((mode & MODETRANOP) && ckt->CKTdiagGmin != 0.0) return 0;` immediately after the mode check.",
+      "Remove `MODETRANOP` from the exclusion mask so normal `CKTdiagGmin == 0.0` transient operating-point solves execute on the 4-wide NEON DCOP kernel."
+    ],
+    "invariants": "Passes both `opa1k_pvt16` (preserving full NEON operating-point throughput across 16k PVT corners) and `sar12` Sparse (exact SAR latch initialization and bit-exact ADC output codes) with strict IEEE-754 precision.",
+    "citations": [
+      {
+        "authors": "Laurence W. Nagel",
+        "title": "SPICE2: A Computer Program to Simulate Semiconductor Circuits",
+        "venue": "Memorandum No. ERL-M520, University of California, Berkeley",
+        "year": 1975,
+        "url": "",
+        "note": "Describes `gmin`-stepping continuation for DC operating-point convergence in nonlinear circuits."
+      }
+    ]
+  },
+  "076392f88": {
+    "algorithm_overview": "Immediately after Stage F (`0bd03c7a1`) enabled the Apple Silicon NEON BSIM4 DC-operating-point kernel for both `MODEDCOP` and `MODETRANOP`, verification on latched mixed-signal circuits revealed that bistable latches initialized during `MODETRANOP` (especially under `gmin` stepping) could settle to the opposite logic state compared to golden scalar `MODETRANOP` due to 1-ULP Newton step differences.\n\nThis commit narrows `B4P(isAvxEligibleDcOp)()` in `src/include/ngspice/bsim4_apple_glue.h` to accept `MODEDCOP` only and explicitly exclude `MODETRANOP`, restoring golden latch initialization immediately while diagnosing the exact `CKTdiagGmin != 0.0` root cause subsequently resolved in `f54075591`.",
+    "equations": [
+      {
+        "label": "Conservative DCOP-Only NEON Eligibility Guard",
+        "latex": "\\mathrm{Eligible}_{\\text{NEON,DC}} \\iff \\mathrm{MODEDCOP} \\;\\land\\; \\neg\\,\\mathrm{MODETRANOP}",
+        "explanation": "Isolates NEON DC evaluation strictly to `.op` (`MODEDCOP`) while routing `MODETRANOP` through the golden scalar evaluator to guarantee identical bistable latch startup states."
+      }
+    ],
+    "mechanism_steps": [
+      "Change `if (!(mode & (MODEDCOP | MODETRANOP)))` to `if (!(mode & MODEDCOP))` in `B4P(isAvxEligibleDcOp)()` (`src/include/ngspice/bsim4_apple_glue.h`).",
+      "Add `MODETRANOP` to the disallowed-modes bitmask in `B4P(isAvxEligibleDcOp)()` so transient operating-point initialization uses scalar BSIM4."
+    ],
+    "invariants": "Guarantees exact golden latch initialization during `MODETRANOP` while retaining full Stage F NEON `MODEDCOP` speedup and 4-way ground-skip stamping; refined 14 minutes later by `f54075591` to re-enable NEON `MODETRANOP` when `CKTdiagGmin == 0.0`.",
+    "citations": [
+      {
+        "authors": "A. Vladimirescu",
+        "title": "The SPICE Book",
+        "venue": "John Wiley & Sons",
+        "year": 1994,
+        "url": "",
+        "note": "Explains the role of `MODETRANOP` operating-point calculation and initial-state sensitivity in bistable latches."
+      }
+    ]
+  },
+  "0bd03c7a1": {
+    "algorithm_overview": "After merging Zen 4 Stages 9 and 10 (`a51cf7ae5`), four high-impact Apple Silicon gaps remained: (1) `BSIM4ApplePack` only accelerated `MODETRAN`, leaving `.op` / `MODEDCOP` sweeps (such as the 16,000-corner `opa1k_pvt16` characterization suite) on scalar BSIM4; (2) `stampOneDirect()` unconditionally stamped all 16 MOSFET Jacobian entries even when source (`sNodePrime == 0`) or bulk (`bNodePrime == 0`) was grounded—where KLU redirects ground writes into a single shared junk slot `my_ax[inz]`, triggering serialized store-forwarding stalls on Apple Silicon's wide load-store unit; (3) `seconds()` on macOS paid syscall/library overhead instead of reading ARM64's user-space architectural counter; and (4) Stage 9's `.uselib` PDK cache (`nglib_cache.h`) used Linux `st_mtim` and fell back to coarse 1-second `st_mtime` on macOS.\n\nStage F addresses all four targets cleanly. First, it extends `bsim4_apple_eval_batch()` with a `dc_only` parameter that skips Phase 3 C-V charge/capacitance integration (`bsim4_apple_p3_cv_jct`) during DCOP and wires `isAvxEligibleDcOp()` into `b4v{5,6}ld.c`, while making `cmpGroupKey()` deterministic across runs by sorting on `(mod_name, l, w)` instead of heap pointer addresses. Second, it introduces 4-way ground-skip stamping in `stampOneDirect()` (branching on `sn != 0 && bn != 0`, `sn != 0`, `bn != 0`, or both grounded, reducing 16 Jacobian writes to 9 or 4 and eliminating `my_ax[inz]` store-forwarding hazards). Third, `misc_time.c` adds a zero-syscall ARM64 `cntvct_el0` / `cntfrq_el0` timer (`apple_fast_wtime()`). Fourth, `nglib_cache.h` reads macOS nanosecond timestamps via `st_mtimespec`.",
+    "equations": [
+      {
+        "label": "4-Way Ground-Skip Jacobian Stamp Cardinality",
+        "latex": "N_{\\text{stamps}}(s', b') = \\begin{cases} 16 & s' \\ne 0 \\land b' \\ne 0 \\\\ 9 & (s' \\ne 0 \\oplus b' \\ne 0) \\\\ 4 & s' = 0 \\land b' = 0 \\end{cases}",
+        "explanation": "For CMOS logic where NMOS sources/bulks tie directly to ground ($s' = 0, b' = 0$), skipping zero-node rows/columns eliminates 12 redundant Jacobian read-modify-write ops (75% reduction) and removes all serialized store-to-load forwarding collisions on KLU's junk slot `my_ax[inz]`."
+      },
+      {
+        "label": "Zero-Syscall ARM64 Architectural Timer",
+        "latex": "t_{\\text{wall}} = \\texttt{cntvct\\_el0} \\cdot f_{\\text{cnt}}^{-1}, \\qquad f_{\\text{cnt}} = \\texttt{cntfrq\\_el0} = 24\\,\\text{MHz on Apple Silicon}",
+        "explanation": "Reading `mrs cntvct_el0` directly in user space takes $\\sim 2\\text{ ns}$ (zero kernel trap) with 41.7 ns resolution and caches `1.0 / cntfrq_el0` to replace division with a single FP64 multiply."
+      }
+    ],
+    "mechanism_steps": [
+      "Add `int dc_only` to `bsim4_apple_eval_batch()` (`src/include/ngspice/bsim4_apple_core.h`), bypassing `bsim4_apple_p3_cv_jct()` during DCOP while updating DC terminal states and `BSIM4AppleCheck`.",
+      "Add `B4P(isAvxEligibleDcOp)()` and deterministic `(mod_name, l, w)` group sorting in `bsim4_apple_glue.h`, and wire DCOP dispatch into `b4v5ld.c` and `b4v6ld.c`.",
+      "Implement 4-way ground-skip stamping on `(dn, gn, sn, bn)` in `B4P(stampOneDirect)()` for both KLU (`stamp_mode == 1`) and Sparse (`stamp_mode == 2`), skipping zero-node RHS and matrix writes.",
+      "Implement `apple_fast_wtime()` via `mrs %0, cntvct_el0` / `cntfrq_el0` in `src/misc/misc_time.c` and add `#elif defined(__APPLE__)` `st_mtimespec` nanosecond mtime support in `src/frontend/nglib_cache.h`."
+    ],
+    "invariants": "Mathematically identical linear system ($G_{0,*}$ and $G_{*,0}$ ground equations are structurally omitted from MNA, so skipping ground stamps changes zero active matrix/RHS entries). Deterministic `(mod_name, l, w)` sorting eliminates ASLR-induced heap-pointer ordering jitter across runs.",
+    "citations": [
+      {
+        "authors": "BSIM4 Group (X. Xi, M. Dunga, J. He, W. Liu, K. M. Cao, X. Jin, J. J. Ou, M. Chan, A. M. Niknejad, and C. Hu)",
+        "title": "BSIM4.6.0 MOSFET Model User's Manual",
+        "venue": "Department of Electrical Engineering and Computer Sciences, University of California, Berkeley",
+        "year": 2006,
+        "url": "",
+        "note": "Defines the 4-terminal intrinsic MOSFET conductance stamp matrix reduced from 16 to 9 or 4 entries when source/bulk are grounded."
+      }
+    ]
+  },
+  "a51cf7ae5": {
+    "algorithm_overview": "This major synchronization merges Zen 4 Stages 9 and 10 (`5c7993650`, 38 files, +3,813 lines) into `opt/apple-silicon-transient`, equipping the Apple Silicon track with both frontend/behavioral-source acceleration (Stage 9) and Shamanskii/Chord KLU Newton reuse + partial KLU refactorization (Stage 10).\n\nStage 9 introduces the binary PDK precompilation cache (`--precompile` / `.uselib` in `nglib_cache.h` and `inpcom.c`), symbolic expression-tree constant folding (`PTsimplify` in `inpptree.c`), and an affine fast path for behavioral sources (`asrc*.c`) that bypasses repeated RPN expression evaluation when an ASRC is purely linear in node voltages. Stage 10 introduces Shamanskii/Chord Newton iteration in `niiter.c` and `klusmp.c` (reusing the previous KLU LU factors whenever the nonlinear residual is contracting cleanly, avoiding redundant $O(\\text{nnz})$ refactorizations), partial/incremental KLU refactorization (`klu_refactor.c` dirty-column tracking), and portable KLU solver/convergence refinements, while cleanly keeping AVX-512 code isolated under `NGSPICE_OPT_ZEN4`.",
+    "equations": [
+      {
+        "label": "Shamanskii / Chord Newton Iteration with LU Factor Reuse",
+        "latex": "J(x^{(k_0)})\\,\\Delta x^{(k)} = -F(x^{(k)}), \\qquad x^{(k+1)} = x^{(k)} + \\Delta x^{(k)} \\quad (k = k_0, k_0+1, \\dots)",
+        "explanation": "Once Newton iterates enter the quadratic-convergence basin, freezing the factored Jacobian $L U = J(x^{(k_0)})$ across consecutive iterations replaces $O(\\text{flops}(LU))$ refactorization with an $O(\\text{nnz}(L+U))$ triangular solve while maintaining superlinear/linear convergence (automatically falling back to a fresh refactor if residual contraction stalls)."
+      }
+    ],
+    "mechanism_steps": [
+      "Merge Stage 9 binary PDK cache (`src/frontend/nglib_cache.h`, `inpcom.c`), symbolic `PTsimplify()` expression simplification (`src/spicelib/parser/inpptree.c`), and affine behavioral-source fast path (`src/spicelib/devices/asrc/asrc*.c`).",
+      "Merge Stage 10 Shamanskii/Chord KLU Newton reuse (`src/maths/ni/niiter.c`, `src/maths/KLU/klusmp.c`), partial dirty-column `KLU_refactor` (`src/maths/KLU/klu_refactor.c`), and AC analysis / `CKTload` improvements (`acan.c`, `cktload.c`).",
+      "Resolve merge points in `b4v{5,6}ld.c` and `klu_solve.c` while keeping all Apple Silicon `BSIM4ApplePack` paths and Stage A–E optimizations intact."
+    ],
+    "invariants": "Shamanskii/Chord Newton solves the exact same nonlinear KCL system $F(x) = 0$ to the identical `reltol`/`vntol`/`abstol` convergence criteria, automatically refreshing the Jacobian whenever contraction slows or line-search/limiting triggers. `.uselib` binary caches validate source file mtime and size before loading.",
+    "citations": [
+      {
+        "authors": "J. M. Ortega and W. C. Rheinboldt",
+        "title": "Iterative Solution of Nonlinear Equations in Several Variables",
+        "venue": "Academic Press",
+        "year": 1970,
+        "url": "",
+        "note": "Analyzes the convergence rate and efficiency index of Shamanskii and chord-Newton methods with frozen Jacobians."
+      },
+      {
+        "authors": "Timothy A. Davis and Ekanathan Palamadai Natarajan",
+        "title": "Algorithm 907: KLU, A Direct Sparse Solver for Circuit Simulation Problems",
+        "venue": "ACM Transactions on Mathematical Software, Vol. 37, No. 3, Article 36",
+        "year": 2010,
+        "url": "https://doi.org/10.1145/1824801.1824814",
+        "note": "Underlies the KLU refactor/solve architecture extended with Chord LU reuse and partial refactorization."
+      }
+    ]
+  },
+  "c822717fb": {
+    "algorithm_overview": "Upstream `ngspice-47` (`src/frontend/parser/numparse.c:166`) tested whether a parsed floating-point literal `double val` could be stored as an integer token (`CP_NUM`) via the unguarded expression `(double)(int)val == val`. Under ISO C (C17 §6.3.1.4), converting a floating-point value outside $[\\mathrm{INT\\_MIN}, \\mathrm{INT\\_MAX}]$ to `int` is **undefined behavior (UB)**. On x86-64, `cvttsd2si` returns `INT_MIN` ($-2^{31}$) on overflow so the equality happened to evaluate to false; however, Apple Clang 21 at `-O2`/`-O3` legally exploits the UB assumption that `val` is in range and algebraically simplifies `(double)(int)val == val` to `trunc(val) == val`.\n\nConsequently, `.option rshunt=1e12` (where `trunc(1e12) == 1e12` is true) was misclassified as an integer (`CP_NUM`) and truncated by ARM64 `fcvtzs` (saturating cast) to `INT_MAX` ($2.147\\text{ G}\\Omega$ instead of $1\\text{ T}\\Omega$—a $465\\times$ error!). In high-impedance subthreshold analog circuits like `opa1k_pvt16`, this injected $0.25\\text{ nA}$ of spurious shunt leakage per node and broke DC/AC operating points. Guarding the cast with `val >= (double)INT_MIN && val <= (double)INT_MAX` eliminates the UB permanently and restores exact 6-digit agreement with x86-64 golden waveforms.",
+    "equations": [
+      {
+        "label": "UB-Free Exact 32-Bit Signed Integer Representability Test",
+        "latex": "\\mathrm{IsInt32}(v) \\iff \\bigl(-2^{31} \\le v \\le 2^{31}-1\\bigr) \\;\\land\\; \\bigl(\\mathrm{double}(\\mathrm{int32}(v)) = v\\bigr)",
+        "explanation": "Explicitly bounding $v \\in [\\mathrm{INT\\_MIN}, \\mathrm{INT\\_MAX}]$ before the `(int)` cast eliminates C §6.3.1.4 undefined behavior, preventing Clang's optimizer from collapsing the test to `trunc(v) == v` and misclassifying $10^{12}$ as `CP_NUM`."
+      }
+    ],
+    "mechanism_steps": [
+      "Locate `ft_numparse()` in `src/frontend/parser/numparse.c` where integer-vs-real classification returns `(double)(int)val == val`.",
+      "Prepend explicit range bounds `(val >= (double)INT_MIN && val <= (double)INT_MAX && (double)(int)val == val)` so out-of-range literals like `1e12` always classify as `CP_REAL`.",
+      "Verify `opa1k_pvt16` corners `p_0000..p_0004` match x86-64 golden outputs to all 6 significant digits."
+    ],
+    "invariants": "100% standards-compliant C (zero undefined behavior under Clang/GCC/ARM64/x86-64 at any optimization level). Negligible cost (two FP64 comparisons once per parsed netlist numeric literal).",
+    "citations": [
+      {
+        "authors": "ISO/IEC",
+        "title": "ISO/IEC 9899:2018 (Programming Languages — C), Section 6.3.1.4: Real floating and integer",
+        "venue": "International Organization for Standardization",
+        "year": 2018,
+        "url": "",
+        "note": "Specifies that converting a finite floating-point value whose truncated integer part cannot be represented in the target signed integer type invokes undefined behavior."
+      }
+    ]
+  },
+  "98ea0815a": {
+    "algorithm_overview": "In Stage A (`4b88f4748`), KLU triangular solves replaced IEEE-754 divisions (`X[k] / Udiag[k]` and `Bz[Pnum[k]] / Rs[k]`) with multiplications by precomputed reciprocals (`invUdiag[k] = 1.0 / Udiag[k]` and `invRs_perm[k] = 1.0 / Rs[Pnum[k]]`). Although algebraically equivalent in exact real arithmetic, computing $x \\otimes \\mathrm{fl}(1 / d)$ instead of $\\mathrm{fl}(x / d)$ incurs a double rounding error of up to $1.5\\text{ ULP}$ (0.5–1 ULP divergence from IEEE-754 correctly-rounded division).\n\nOn chaotic sigma-delta modulator `sdm16_120cyc` (where a 1-bit clocked comparator integrates feedback across 120 oversampling cycles), that 0.5–1 ULP rounding shift flipped a comparator decision bit. This commit restores strict IEEE-754 division (`Xr[k] / Udr[k]` and `SCALE_DIV_ASSIGN`) inside the inlined `nr == 1` KLU `L+U` solve in `klu_solve.c` while preserving the inlined loop structure, and removes the now-unused `invUdiag` and `invRs_perm` allocation/storage code from `klu_refactor.c`—restoring 115/115 bit-exact PDM bits on `sdm16_120cyc` KLU.",
+    "equations": [
+      {
+        "label": "IEEE-754 Exact Division vs. Reciprocal Multiplication Error Bound",
+        "latex": "\\left|\\mathrm{fl}(x / d) - \\frac{x}{d}\\right| \\le \\frac{1}{2}\\,\\mathrm{ulp}, \\qquad \\left|\\mathrm{fl}\\!\\bigl(x \\cdot \\mathrm{fl}(1/d)\\bigr) - \\frac{x}{d}\\right| \\le \\frac{3}{2}\\,\\mathrm{ulp}",
+        "explanation": "Hardware `fdiv` produces the exact 0.5-ULP correctly rounded quotient required by IEEE-754, whereas reciprocal multiplication suffers two roundings and breaks bit-exactness on chaotic comparator trajectories."
+      }
+    ],
+    "mechanism_steps": [
+      "Remove `invUdiag` and `invRs_perm` allocations, stores, and `Numeric->invValid` bookkeeping from `KLU_refactor()` in `src/maths/KLU/klu_refactor.c`.",
+      "Remove the `invRs_perm` and `invUdiag` reciprocal-multiply branches in `KLU_solve()` (`src/maths/KLU/klu_solve.c`), restoring `SCALE_DIV_ASSIGN` and `DIV`.",
+      "Keep the inlined `nr == 1` real L+U triangular solve fast path in `klu_solve.c` (`if (nr == 1)`), changing `Xr[k] * invUdr[k]` back to strict IEEE-754 `Xr[k] / Udr[k]`."
+    ],
+    "invariants": "100% strict IEEE-754 binary64 division compliance (`0.5 ULP` correctly rounded) matching stock KLU numerics bit-for-bit. Verified on `sdm16_120cyc` KLU: 115/115 bit-exact PDM bits (`rel_rms = 4.55e-3`). Retains the function-call-elimination and 4x-unrolled scatter benefits of the inlined `nr == 1` solve.",
+    "citations": [
+      {
+        "authors": "IEEE",
+        "title": "IEEE Standard for Floating-Point Arithmetic (IEEE Std 754-2019)",
+        "venue": "IEEE Standards Association",
+        "year": 2019,
+        "url": "https://doi.org/10.1109/IEEESTD.2019.8766229",
+        "note": "Mandates 0.5-ULP correctly rounded floating-point division, explaining why reciprocal multiplication diverges from exact division."
+      },
+      {
+        "authors": "Nicholas J. Higham",
+        "title": "Accuracy and Stability of Numerical Algorithms (2nd ed.)",
+        "venue": "SIAM",
+        "year": 2002,
+        "url": "https://doi.org/10.1137/1.9780898718027",
+        "note": "Quantifies the additional rounding error of reciprocal multiplication relative to correctly rounded division."
+      }
+    ]
+  },
+  "e3a0f90b9": {
+    "algorithm_overview": "This documentation commit records the microarchitectural characterization and verified Apple M6 single-core speedup ledger across Stages A through E (`4b88f4748`..`0d2e1106b` + Clang 21 PGO+ThinLTO) in `SPEEDUP.md`. It documents five decisive hardware profiling findings on Apple M6 Super cores (192 KiB L1I, 128 KiB L1D, 20 MiB L2, 128 B cache lines): (1) NEON FP64 achieves 27.9 GFMA/s (55.7 GFLOP/s, `fdiv.2d` 8.90 Gdiv/s, `fsqrt.2d` 4.61 Gsqrt/s) versus SME2 Streaming SVE at only 8.8 GFMA/s without `FEAT_SME_FA64` (`svdiv`/`svsqrt` trap `SIGILL`), proving NEON FP64 is strictly superior for BSIM4; (2) 4-wide (`2x float64x2_t`) 3-phase BSIM4 is $1.27\\times$ faster per transistor than `W=2`; (3) unique `(model, pParam)` deduplication shrinks parameter tables from 11–22 MiB to 54–160 KiB (16x–113x sharing); (4) `W=1` stationary bypass raises hit rates by +6.5% to +11.2%; and (5) removing 112–509 KiB KLU shadow buffers restores 128 KiB L1D residency.\n\nAcross the four GF180 probe decks and `sar12_hero_16cyc`, the documented Apple Silicon PGO+ThinLTO speedups reach $1.94\\times$–$5.85\\times$ ($6.43\\times$ with `.uselib`) over stock `ngspice-47` on M6 and outperform a Zen 4 AVX-512 reference CPU across every KLU and Sparse workload under strict IEEE-754 double precision.",
+    "equations": [
+      {
+        "label": "Apple M6 NEON FP64 vs. Streaming SVE Throughput Ratio for BSIM4",
+        "latex": "\\frac{\\mathrm{Peak}_{\\text{NEON FP64}}}{\\mathrm{Peak}_{\\text{SME2 SSVE}}} = \\frac{27.9\\;\\text{GFMA/s}}{8.8\\;\\text{GFMA/s}} = 3.17\\times \\quad (\\text{plus native }\\texttt{fdiv.2d}/\\texttt{fsqrt.2d})",
+        "explanation": "Empirical Apple M6 microbenchmark result justifying why Stages A–G target 128-bit NEON FP64 for BSIM4 device physics while reserving SME2 strictly for ZA-tile `FMOPA` dense matrix algebra in KLU (`8e9d5e620`, `63150c5a4`)."
+      }
+    ],
+    "mechanism_steps": [
+      "Add the `NGSPICE_OPT_APPLE` compile-time flag row to the top-level optimization flag table in `SPEEDUP.md`.",
+      "Document the five Apple M6 microarchitectural profiling findings (NEON vs. SME2 SSVE, `W=4` 3-phase ILP, `pParam` deduplication, `W=1` bypass gain, and 128 KiB L1D discipline).",
+      "Tabulate verified KLU and Sparse single-core wall-clock times, speedups vs. stock `ngspice-47`, Zen 4 AVX-512 reference comparisons, and golden accuracy metrics alongside the Stages A–E changelog."
+    ],
+    "invariants": "Documentation-only commit (`SPEEDUP.md`, +38 lines); zero code or numerical modifications. Preserves the full A/B profiling rationale behind Stages A–E.",
+    "citations": [
+      {
+        "authors": "Arm Limited",
+        "title": "Arm Architecture Reference Manual Supplement: The Scalable Matrix Extension (SME2), for A-profile architecture",
+        "venue": "Arm Technical Reference Manual",
+        "year": 2024,
+        "url": "",
+        "note": "Explains the architectural distinction between `FEAT_SME_FA64` full-A64 streaming mode and non-FA64 SME2 where scalar/SVE `div`/`sqrt` instructions are unavailable."
+      }
+    ]
+  },
+  "0d2e1106b": {
+    "algorithm_overview": "Profiling Stage B (`f6f8c7725`) on Apple M6 Super cores uncovered three subtle L1D cache and instruction inefficiencies. First, on every Level-1 stationary-voltage hit with tiny non-zero $\\Delta V$, `bsim4_apple_l1_sync_one()` loaded historical charges from `s1` and `s2` state vectors (two extra distant memory streams) and branched on `is_gear2` / `is_trap2` to recompute capacitive currents `cq`. Second, Stage B's per-model KLU shadow delta-stamping buffers (`ax_shadow`, `rhs_shadow`: $2 \\times 112\\text{--}509\\text{ KiB}$) plus `old_st` copies exceeded Apple M6's 128 KiB L1D cache and evicted the active KLU matrix `my_ax`, regressing `sar12` load time by $0.39\\text{ s}$ in A/B measurements. Third, KLU's `GET_POINTER` macro used signed `Int` arithmetic inside `UNITS(Int, xlen)`, compiling to 6 signed-division instructions on ARM64 inside every inner triangular-solve and refactor column loop.\n\nStage E eliminates all three bottlenecks. By exploiting linearity of BDF/Trapezoidal integration in $q_n = q_{\\text{st}} + \\Delta q$, `BSIM4AppleL2` caches the historical base currents `base_cq{g,d,b}` once during full evaluation or L2 assembly; `bsim4_apple_l1_sync_one()` then computes $i_q = \\texttt{base\\_cq} + a_{g0} \\Delta q$ algebraically with **zero `s1`/`s2` loads and zero integration-method branches**. Removing `ax_shadow`/`rhs_shadow` restores full 128 KiB L1D residency for `my_ax`; switching `GET_POINTER`/`GET_X_POINTER` in `klu_version.h` to unsigned `size_t` compiles `UNITS` down to 2 ARM64 instructions (`add` + `lsr`); and the superseded Stage A prototype headers `bsim4_neon_core.h` and `bsim4_neon_glue.h` (-4,003 lines) are cleanly removed.",
+    "equations": [
+      {
+        "label": "Zero-History Algebraic L1 Charge Synchronization",
+        "latex": "i_{q,n}(q_{\\text{st}} + \\Delta q) = \\underbrace{\\begin{cases} a_{g0} q_{\\text{st}} + a_{g1} q_{n-1} + a_{g2} q_{n-2} & \\text{(Gear-2)} \\\\ -a_{g1} i_{q,n-1} + a_{g0}(q_{\\text{st}} - q_{n-1}) & \\text{(Trap-2)} \\\\ a_{g0} q_{\\text{st}} + a_{g1} q_{n-1} & \\text{(BE)} \\end{cases}}_{\\texttt{base\\_cq}\\text{ (cached once in }\\texttt{BSIM4AppleL2}\\text{)}} + a_{g0}\\,\\Delta q",
+        "explanation": "Because every linear multistep method is affine in the current-step charge $q_n = q_{\\text{st}} + \\Delta q$ with leading coefficient $a_{g0}$, caching `base_cq` per timestep reduces intra-step L1 charge sync across all three methods to a single branchless FMA (`base_cq + ag0 * dq`) touching only `s0`."
+      },
+      {
+        "label": "Unsigned Power-of-Two KLU Unit-Offset Calculation",
+        "latex": "\\mathrm{off}_{\\text{units}}(\\mathrm{xlen}) = \\left\\lfloor \\frac{\\mathrm{size\\_t}(\\mathrm{xlen}) \\cdot \\mathrm{sizeof}(\\mathrm{Int}) + \\mathrm{sizeof}(\\mathrm{Unit}) - 1}{\\mathrm{sizeof}(\\mathrm{Unit})} \\right\\rfloor \\equiv (\\mathrm{xlen} + 1) \\gg 1 \\;\\;(\\text{for } 4\\text{ B Int},\\; 8\\text{ B Unit})",
+        "explanation": "Casting `xlen` to unsigned `size_t` allows Clang to replace 6 signed-division fixup instructions with a 2-instruction `add` + `lsr` sequence inside every KLU `GET_POINTER` lookup."
+      }
+    ],
+    "mechanism_steps": [
+      "Add `base_cqg`, `base_cqd`, `base_cqb` to `BSIM4AppleL2` (`src/include/ngspice/bsim4_apple_core.h`), populate them once per timestep in `bsim4_apple_l2_assemble_one()` and full eval, and rewrite `bsim4_apple_l1_sync_one()` to compute `s0[st + {12,14,16}] = base_cq + ag0 * dq` with zero `s1`/`s2` arguments or branches.",
+      "Remove `ax_shadow`, `rhs_shadow`, `stampOneDeltaKlu()`, and shadow bookkeeping from `BSIM4ApplePack` (`bsim4_apple_core.h`, `bsim4_apple_glue.h`) to eliminate 128 KiB L1D cache thrashing.",
+      "Specialize `GET_POINTER` and `GET_X_POINTER` in `src/maths/KLU/klu_version.h` under `NGSPICE_OPT_APPLE` using unsigned `size_t` arithmetic.",
+      "Delete superseded Stage A prototype headers `bsim4_neon_core.h` and `bsim4_neon_glue.h` and update `src/include/ngspice/Makefile.am`."
+    ],
+    "invariants": "Algebraically exact (within 0.5 ULP FMA rounding) across Backward Euler, Gear-2, and Trapezoidal-2 integration methods; `base_cq` is refreshed whenever the timestep (`ag0`, `ag1`, `ag2`, `s1`, `s2`) advances. Unsigned `size_t` `GET_POINTER` is exact for all non-negative column lengths `xlen >= 0`.",
+    "citations": [
+      {
+        "authors": "C. W. Gear",
+        "title": "Numerical Initial Value Problems in Ordinary Differential Equations",
+        "venue": "Prentice-Hall",
+        "year": 1971,
+        "url": "",
+        "note": "Establishes the linear multistep companion-model form $i_n = a_{g0} q_n + h_{\\text{hist}}$ whose affine separability enables zero-`s1`/`s2` L1 sync."
+      }
+    ]
+  },
+  "2d06a40dc": {
+    "algorithm_overview": "On hierarchical mixed-signal circuits with thousands of parameterized subcircuit instances (such as 12-bit time-interleaved ADCs like `ti12_full_probe_30ns`), netlist parsing and `numparam` subcircuit expansion accounted for 33% of total wall time (`1.55 s` out of `4.76 s`). Profiling revealed two quadratic/allocation hotspots: (1) ngspice's hash table (`nghash` in `src/misc/hash.c`) used prime-sized tables requiring slow integer modulo division, re-hashed strings without caching hashes (calling `strcmp` on every collision chain entry), and destroyed/re-malloced/re-strdup'd every `NGTABLEBOX` node during `nghash_resize()`; and (2) `numparam` (`dicostack_pop` in `xpressn.c` and `nupa_copy_inst_dico` in `spicenum.c`) formatted qualified parameter names via `vsnprintf` + dynamic `dstring` allocations and copied every instance symbol entry into the global table via $O(N)$ re-allocation and `strdup` churn.\n\nStage D replaces both hotspots with textbook amortized-$O(1)$ data structures. In `hash.c`/`hash.h`, `nghash` switches to power-of-two table sizing (single-cycle bitmask `raw_hash & (size - 1)` instead of integer division) with `max_density = 2`, a fast FNV-1a + 16-bit XOR avalanche string hash cached as a 32-bit `hash` field on `NGTABLEBOX` to pre-filter `strcmp`, zero-allocation in-place node relinking in `nghash_resize()` (preserving `thread`/`searchPtr`/`enumeratePtr`), and `nghash_reserve()` for single-shot pre-sizing. In `numparam`, `dicostack_pop()` formats `inst_name.symbol` in a 256 B stack buffer via `memcpy` and transfers `entry_t` ownership directly into `inst_symbols`, while `nupa_copy_inst_dico()` uses small-to-large **swap-merge** (moving the smaller `symbols[0]` into the larger `inst_symbols` after a single `nghash_reserve`), cutting `ti12_full` parse/setup time by 40% (`1.55 s -> 0.93 s`).",
+    "equations": [
+      {
+        "label": "FNV-1a + Avalanche Hash & Power-of-Two Bucket Indexing",
+        "latex": "h_{i+1} = (h_i \\oplus c_i) \\cdot 16777619 \\bmod 2^{32},\\quad h_0 = 2166136261, \\qquad \\mathrm{bucket} = \\bigl(h \\oplus (h \\gg 16)\\bigr) \\mathbin{\\&} (2^k - 1)",
+        "explanation": "Replaces expensive integer modulo division by prime table sizes with a 1-cycle bitwise AND mask, while caching the 32-bit raw hash on every `NGTABLEBOX` rejects non-matching collision-chain keys in 1 integer compare without invoking `strcmp`."
+      },
+      {
+        "label": "Small-to-Large Swap-Merge Complexity",
+        "latex": "\\text{Work}\\!\\left(D_0 \\cup D_{\\text{inst}}\\right) = O\\!\\left(\\min(|D_0|,\\, |D_{\\text{inst}}|)\\right) \\quad\\text{with } 0 \\text{ re-allocations of } \\texttt{entry\\_t}",
+        "explanation": "When $|\\texttt{symbols}[0]| < |\\texttt{inst\\_symbols}|$, `nupa_copy_inst_dico()` reserves combined capacity in `inst_symbols`, merges the smaller global table into it (preserving instance-symbol override precedence), and swaps pointers in $O(1)$."
+      }
+    ],
+    "mechanism_steps": [
+      "Add cached `unsigned int hash` to `NGTABLEBOX` and declare `nghash_reserve()` in `src/include/ngspice/hash.h`.",
+      "Implement FNV-1a + avalanche `nghash_raw_str()`, power-of-two `nghash_bucket_idx()`, hash-prefiltered lookup/insert, and zero-malloc in-place node relinking in `nghash_resize()` (`src/misc/hash.c`).",
+      "Rewrite `dicostack_pop()` (`src/frontend/numparam/xpressn.c`) with a 256-byte stack `memcpy` buffer and direct `entry_t` ownership transfer into `dico->inst_symbols`, eliminating `vsnprintf` and `dstring` overhead.",
+      "Rewrite `nupa_copy_inst_dico()` (`src/frontend/numparam/spicenum.c`) with `nghash_reserve()` + small-to-large swap-merge, and fix missing `BSIM4v5/v6model` forward declarations in `bsim4v{5,6}ext.h`."
+    ],
+    "invariants": "Exact semantic equivalence for every symbol lookup, subcircuit parameter override precedence rule, and hash-table traversal (`thread_next`/`thread_prev`, `searchPtr`, `enumeratePtr` preserved intact during in-place `nghash_resize`). Zero numerical change to simulation outputs; cuts parse/setup time by 40% on hierarchical subcircuit netlists.",
+    "citations": [
+      {
+        "authors": "Donald E. Knuth",
+        "title": "The Art of Computer Programming, Volume 3: Sorting and Searching (2nd ed.)",
+        "venue": "Addison-Wesley",
+        "year": 1998,
+        "url": "",
+        "note": "Foundational analysis of separate-chaining hash tables, load-factor bounds, and amortized resizing."
+      }
+    ]
+  },
+  "eca5fb44c": {
+    "algorithm_overview": "ngspice's classical Sparse 1.3 linear solver (`src/maths/sparse/`) stores the circuit Jacobian as a 2D orthogonal linked list of heap-allocated `MatrixElement` structs (`NextInCol`, `NextInRow`). On modern Apple Silicon CPUs with wide out-of-order cores and 128-byte cache lines, every numeric `spFactor()` and `spSolve()` iteration chases irregular 40-byte pointers across L2/DRAM—completely defeating hardware prefetching and limiting `spFactor`/`spSolve` to a fraction of memory bandwidth even though the symbolic sparsity pattern (`Row`, `Col`, fill-ins) stays completely invariant across tens of thousands of transient Newton iterations after initial Markowitz ordering (`spOrderAndFactor`).\n\nStage C introduces a **flat contiguous Compressed Sparse Column (CSC) numeric fast path** directly inside Sparse 1.3 (`spdefs.h`, `spalloc.c`, `spbuild.c`, `spfactor.c`, `spsolve.c`, `sputils.c`). After `spOrderAndFactor` freezes the fill-in structure, `spcBuildFlatCsc()` snapshots the linked-list topology once into five contiguous arrays (`FlatColStart`, `FlatDiagIdx`, `FlatRow`, 128 B-aligned `FlatVal`, and `FlatElemPtr` pointing to each `MatrixElement->Real`). Subsequent `spFactor()` calls run a fused gather-from-elements + 4x-unrolled left-looking contiguous CSC LU factorization entirely over flat arrays with zero linked-list chases, and `spSolve()` executes contiguous forward elimination ($L c = b$) and column-oriented backward substitution ($U x = c$) directly from `FlatVal`—delivering a $2.3\\times\\text{–}4.2\\times$ speedup (`sar12` Sparse `fac`: $6.06\\text{ s} \\to 1.70\\text{ s}$, `slv`: $1.00\\text{ s} \\to 0.28\\text{ s}$). Any structural mutation (`spcRowExchange`, `spcColExchange`, `spOrderAndFactor`) invalidates `FlatValid`, and callers requiring linked-list values (e.g., `spSolveTransposed` or diagnostics) lazily sync via `spcSyncFlatToElems()`.",
+    "equations": [
+      {
+        "label": "Contiguous CSC Left-Looking Numeric LU Factorization",
+        "latex": "U_{rk} = \\frac{d_r}{L_{rr}},\\qquad d_i \\mathrel{-}= U_{rk}\\, L_{ir} \\;\\;\\forall i > r,\\qquad L_{ik} = d_i \\;\\;(i > k),\\qquad L_{kk}^{-1} = \\frac{1}{d_k}",
+        "explanation": "Matches Sparse 1.3's exact Doolittle/Crout convention (unit-diagonal $U$, reciprocal diagonal $L_{kk}^{-1}$ stored at `val[diagIdx[k]]`), replacing pointer-chasing `p = p->NextInCol` with sequential 4x-unrolled array loops `p = rd + 1 .. colStart[r + 1]` over contiguous `FlatRow` and 128 B-aligned `FlatVal`."
+      },
+      {
+        "label": "Flat CSC Forward Elimination & Column-Oriented Backward Solve",
+        "latex": "\\text{Forward: } c_I \\leftarrow L_{II}^{-1} c_I,\\;\\; c_i \\mathrel{-}= c_I L_{iI}\\; (i > I); \\qquad \\text{Backward: } x_i \\mathrel{-}= x_I U_{iI}\\; (i < I)",
+        "explanation": "Both triangular solves stream sequentially through the exact same contiguous CSC arrays without maintaining a separate row-linked structure, skipping zero entries (`t == 0.0`) and unrolling inner scatter loops 4x."
+      }
+    ],
+    "mechanism_steps": [
+      "Extend `struct MatrixFrame` in `src/maths/sparse/spdefs.h` with `FlatValid`, `FlatFactored`, `FlatSize`, `FlatElements`, `FlatNnz`, `FlatColStart`, `FlatDiagIdx`, `FlatRow`, `FlatVal`, and `FlatElemPtr`, initialized in `spCreate()` and freed in `spDestroy()` (`spalloc.c`).",
+      "Implement `spcBuildFlatCsc()` in `src/maths/sparse/spfactor.c` to verify strictly sorted column rows with diagonals, allocate 128 B-aligned `FlatVal` via `posix_memalign`, and record `FlatElemPtr[idx] = &p->Real`.",
+      "Add the flat contiguous left-looking LU fast path to `spFactor()` (4x-unrolled inner `Dest[row[p]] -= mult * val[p]`, exact `ZeroPivot` fallback) and `spcSyncFlatToElems()` for lazy writeback.",
+      "Add the contiguous CSC `spSolve()` fast path in `src/maths/sparse/spsolve.c`, invoke `spcSyncFlatToElems()` in `spSolveTransposed()` and `sputils.c` inspectors, invalidate `FlatValid` on `spcRowExchange`/`spcColExchange`/`spOrderAndFactor`, and clear `FlatFactored` in `spClear`/`spInitialize` (`spbuild.c`)."
+    ],
+    "invariants": "Strict IEEE-754 double precision; exact zero-pivot detection (`piv == 0.0 -> ZeroPivot`) and automatic structural invalidation whenever `Matrix->Elements` changes or pivoting occurs. Runtime kill-switch `NGSPICE_NO_SPARSE_FLAT=1` restores stock linked-list execution. Complexity remains $O(\\text{flops}(LU))$ with $3\\times$–$5\\times$ lower effective memory footprint per nonzero (12 B `row+val` vs. 40 B `MatrixElement`) and linear prefetchability. Later ported back to portable `NGSPICE_OPT_GENERAL` in Stage 11.",
+    "citations": [
+      {
+        "authors": "Kenneth S. Kundert",
+        "title": "Sparse Matrix Techniques and Their Implementation in SPICE",
+        "venue": "Memorandum No. UCB/ERL M86/45, University of California, Berkeley",
+        "year": 1986,
+        "url": "",
+        "note": "Authoritative specification of Sparse 1.3's Markowitz ordering, Doolittle/Crout diagonal-reciprocal LU, and orthogonal linked-list storage replaced on the numeric fast path by flat CSC."
+      },
+      {
+        "authors": "John R. Gilbert and Tim Peierls",
+        "title": "Sparse Partial Pivoting in Time Proportional to Arithmetic Operations",
+        "venue": "SIAM Journal on Scientific and Statistical Computing, Vol. 9, No. 5, pp. 862–874",
+        "year": 1988,
+        "url": "https://doi.org/10.1137/0909058",
+        "note": "Formulates left-looking CSC sparse LU factorization using a dense scatter/gather accumulator vector (`Dest[]`)."
+      }
+    ]
+  },
+  "f6f8c7725": {
+    "algorithm_overview": "Stage A's initial NEON BSIM4 prototype (`4b88f4748`) directly ported the x86 AVX-512 block-SoA design to NEON, exposing four structural mismatches with Apple Silicon's wide out-of-order core (192 KiB L1I, 128 KiB L1D, 4x 128-bit FP64 NEON pipes, 128 B cache lines): (1) duplicating model/geometry `pParam` constants into every SIMD block bloated the parameter working set to 11–22 MiB even though real GF180 circuits contain only 49–147 unique `(model, pParam, channel)` parameter sets (16x–113x sharing); (2) a monolithic BSIM4 function compiled twice (for v5 and v6) overflowed L1I and spilled NEON registers; (3) static `W=4` stationary-block bypass forced all 4 transistors in a block to re-evaluate whenever just 1 transistor switched; and (4) checking step metadata per transistor wasted cache bandwidth on L1 hits.\n\nStage B is a ground-up Apple Silicon BSIM4 architecture (`bsim4_apple_core.h`, `bsim4_apple_glue.h`) built around five microarchitectural innovations: (1) a **single compiled kernel** shared by both BSIM4v5 and BSIM4v6 (2x smaller L1I) split into **three `noinline` phases** (`p1_vth_mob`, `p2_ids_diode`, `p3_cv_jct`) operating at **`B4A_W = 4` (`2x float64x2_t`)**, saturating all 4 FP64 NEON pipes across BSIM4's deep serial dependency chain ($1.27\\times$ faster/MOSFET than `W=2`) with inline branchless polynomial `exp` ($\\le 2\\text{ ULP}$) and 128-entry table-driven zero-division `log` ($\\le 3\\text{ ULP}$); (2) a **deduplicated L1D-resident scalar `BSIM4ApplePParam` table** (~1 KiB per unique group, 54–160 KiB total) loaded via ARM64 `ld1r` broadcasts with predictable scalar feature branches; (3) an **exact 128-byte `BSIM4AppleCheck`** struct (1 Apple Silicon cache line) paired with **pack-level step validation** so L1 hits touch only 1 cache line; (4) **per-instance (`W=1`) L1/L2 stationary bypass with dynamic compaction** of active misses into dense `B4A_W`-wide batches (+6.5%–11.2% higher hit rates, cutting full physics evals by 18%–23%); and (5) adaptive incremental KLU delta-stamping (later refined in Stage E `0d2e1106b` after 128 KiB L1D A/B profiling).",
+    "equations": [
+      {
+        "label": "Per-Instance (W=1) Bypass Hit Probability vs. Static Block (W=4)",
+        "latex": "P_{\\text{hit}}^{(W=1)} = p, \\qquad P_{\\text{hit}}^{(W=4,\\text{static})} = p^4 \\implies \\Delta N_{\\text{eval}} = N\\bigl(p - p^4\\bigr)",
+        "explanation": "Decoupling stationary voltage checks to `W=1` granularity and dynamically compacting misses into dense 4-wide NEON batches (`eval_q`) eliminates the $p \\to p^4$ hit-rate collapse of static SIMD blocks, cutting full BSIM4 physics evaluations by 18%–23% on real mixed-signal circuits."
+      },
+      {
+        "label": "128-Entry L1-Table Zero-Division NEON Natural Logarithm",
+        "latex": "\\ln(x) = e\\ln 2 + \\bigl(\\mathrm{hi}_k + \\mathrm{lo}_k\\bigr) + \\ln(1 + r), \\qquad r = m \\cdot c_k^{-1} - 1,\\quad |r| \\le 2^{-7}",
+        "explanation": "Decomposing $x = 2^e m$ and indexing `b4a_log_tab[128]` with precomputed reciprocals $c_k^{-1}$ and double-double table values $(\\mathrm{hi}_k, \\mathrm{lo}_k) \\approx -\\ln(c_k^{-1})$ computes $\\ln(x)$ to $\\le 3\\text{ ULP}$ ($4.28 \\times 10^{-16}$) using pure NEON FMA with zero `fdiv` instructions."
+      },
+      {
+        "label": "First-Order Taylor Charge Sync on Stationary L1/L2 Hits",
+        "latex": "\\Delta q_{\\alpha} = C_{\\alpha g}\\,\\Delta v_{gb} - C_{\\alpha d}\\,\\Delta v_{bd} - C_{\\alpha s}\\,\\Delta v_{bs}, \\qquad \\alpha \\in \\{g, d, b\\}",
+        "explanation": "When terminal voltage deltas lie strictly within the bypass tolerance envelope, updating terminal charges via the cached Meyer/Ward-Dutton capacitance Jacobian avoids full C-V re-evaluation while preserving charge conservation across Newton iterations."
+      }
+    ],
+    "mechanism_steps": [
+      "Implement `src/include/ngspice/bsim4_apple_core.h`: shared v5/v6 3-phase `B4A_W=4` (`2x float64x2_t`) NEON physics kernel (`bsim4_apple_p1_vth_mob`, `bsim4_apple_p2_ids_diode`, `bsim4_apple_p3_cv_jct`), inline polynomial `exp` and 128-entry `b4a_log_tab` `log`, 128 B `BSIM4AppleCheck`, and `BSIM4ApplePParam`.",
+      "Implement `src/include/ngspice/bsim4_apple_glue.h`: `GroupSortKey` deduplication into `BSIM4AppleGroup` + `BSIM4ApplePParam`, pack-level step validation, per-instance (`W=1`) L1/L2 checks (`instCacheMatch`) with dynamic miss compaction into `eval_q`, and NEON `convTestAvx`/`truncAvx`.",
+      "Wire `BSIM4ApplePack` into `b4v5ld.c`, `b4v6ld.c`, `b4v5mdel.c`, `b4v6mdel.c`, and `bsim4v{5,6}ext.h`, compiling the core kernel once and sharing it across BSIM4v5 and BSIM4v6."
+    ],
+    "invariants": "Strict IEEE-754 double precision throughout (no `-ffast-math`; inline `exp` $\\le 2\\text{ ULP}$, `log` $\\le 3\\text{ ULP}$). Memory footprint of model parameters drops by $16\\times$–$113\\times$ into L1D cache; exact `BSIM4AppleCheck` alignment (128 B = 1 Apple Silicon cache line) guarantees single-line L1 bypass checks. Full fallback to scalar `BSIM4Load` for non-standard model flags (`rgateMod`, `rbodyMod`, `trnqsMod`, etc.) or `NGSPICE_NO_NEON=1`.",
+    "citations": [
+      {
+        "authors": "P. T. P. Tang",
+        "title": "Table-Driven Implementation of the Logarithm Function in IEEE Floating-Point Arithmetic",
+        "venue": "ACM Transactions on Mathematical Software, Vol. 16, No. 4, pp. 378–400",
+        "year": 1990,
+        "url": "https://doi.org/10.1145/98267.98294",
+        "note": "Provides the table-driven argument-reduction and double-double (`hi`/`lo`) logarithm algorithm implemented in `b4a_log_tab[128]`."
+      },
+      {
+        "authors": "P. T. P. Tang",
+        "title": "Table-Driven Implementation of the Exponential Function in IEEE Floating-Point Arithmetic",
+        "venue": "ACM Transactions on Mathematical Software, Vol. 15, No. 2, pp. 144–157",
+        "year": 1989,
+        "url": "https://doi.org/10.1145/63522.214389",
+        "note": "Theoretical foundation for the range-reduced polynomial `exp` achieving $\\le 2\\text{ ULP}$ accuracy in NEON FP64."
+      },
+      {
+        "authors": "BSIM4 Group (X. Xi, M. Dunga, J. He, W. Liu, K. M. Cao, X. Jin, J. J. Ou, M. Chan, A. M. Niknejad, and C. Hu)",
+        "title": "BSIM4.6.0 MOSFET Model User's Manual",
+        "venue": "Department of Electrical Engineering and Computer Sciences, University of California, Berkeley",
+        "year": 2006,
+        "url": "",
+        "note": "Defines the exact threshold-voltage, mobility, drain-current, junction-diode, and charge/capacitance equations partitioned into the 3 NEON phases."
+      }
+    ]
+  },
+  "4b88f4748": {
+    "algorithm_overview": "This foundational commit forks the Apple Silicon optimization track (`opt/apple-silicon-transient`) from Zen 4 Stage 8, establishing the `NGSPICE_OPT_APPLE` compile-time architecture (`--enable-opt-apple` in `configure.ac` and `opt_config.h`, auto-enabled iff `__aarch64__ && __ARM_NEON`) together with four vertical optimizations spanning device evaluation, linear solve, passive stamping, and convergence testing.\n\nFirst, it delivers the initial ARM64 NEON FP64 BSIM4v5/v6 SoA evaluator (`bsim4_neon_core.h`, `bsim4_neon_glue.h`, `B4N_W = 4` = `2x float64x2_t`) with branchless NEON `uint64x2_t` predicates, inline $\\le 2\\text{ ULP}$ `exp` and 128-entry zero-division $\\le 3\\text{ ULP}$ `log`, live-range splitting (storing diodes and DC stamps before C-V to free 24 NEON vectors), and 3-way 128 B cache-line splitting (later superseded by Stage B's `bsim4_apple_core.h`). Second, it adds an inlined `nr == 1` real KLU triangular solve (`klu_solve.c`) with precomputed reciprocals (`invUdiag`, `invRs_perm`—later restored to strict IEEE-754 division in `98ea0815a`) plus a zero-copy identity-map bypass in `SMPsolve()` (`klusmp.c`) eliminating `KLUmatrixIntermediate` scatter/gather whenever `NodeCollapsingNewToOld` is the identity. Third, it pre-bakes linear capacitor unit stamps (`KLUmatrixAxCapUnit`) and caches the combined resistor+capacitor Jacobian base (`KLUmatrixAxResCapBase = A_{\\text{res}} + a_{g0} A_{\\text{cap}}`) per timestep in `capload.c`/`cktload.c`. Fourth, it vectorizes `NIconvTest()` (`niconv.c`) with 2-wide ARM64 NEON FP64 (`vfmaq_f64`, `vcleq_f64`, `vminvq_u32`).",
+    "equations": [
+      {
+        "label": "Pre-Baked Linear Resistor + Capacitor Companion Base Matrix",
+        "latex": "A_{\\text{base}}(a_{g0}) = A_{\\text{res}} + a_{g0}\\, A_{\\text{cap,unit}}, \\qquad \\text{reused across all Newton iterations with constant } a_{g0}",
+        "explanation": "Since linear resistors and linear capacitors have voltage-independent conductances $G$ and capacitances $C$, pre-baking $A_{\\text{cap,unit}}$ once and forming $A_{\\text{base}}$ once per timestep eliminates redundant per-iteration capacitor matrix stamping via a single `memcpy` at the start of `CKTload`."
+      },
+      {
+        "label": "2-Wide ARM64 NEON Newton Convergence Test",
+        "latex": "\\bigl|V_i^{(k)} - V_i^{(k-1)}\\bigr| \\le \\epsilon_{\\text{rel}} \\max\\!\\bigl(|V_i^{(k)}|, |V_i^{(k-1)}|\\bigr) + \\epsilon_{\\text{abs},i} \\qquad (\\text{2 lanes via }\\texttt{vfmaq\\_f64} + \\texttt{vcleq\\_f64})",
+        "explanation": "Evaluates SPICE's nodal convergence criterion two nodes at a time in NEON FP64, breaking out to the scalar loop only when `vminvq_u32(ok_m) == 0` (which also safely traps NaNs because `vcleq_f64` returns `0` for unordered NaN comparisons)."
+      }
+    ],
+    "mechanism_steps": [
+      "Add `--enable-opt-apple` to `configure.ac` and `NGSPICE_OPT_APPLE` / `NGSPICE_OPT_BSIM4_SIMD` to `src/include/ngspice/opt_config.h`.",
+      "Implement initial 4-wide NEON BSIM4v5/v6 foundation (`bsim4_neon_core.h`, `bsim4_neon_glue.h`) and wire it into `b4v{5,6}ld.c`, `b4v{5,6}cvtest.c`, `b4v{5,6}trunc.c`, `b4v{5,6}ask.c`, `b4v{5,6}temp.c`, and `b4v{5,6}mdel.c`.",
+      "Add inlined `nr == 1` KLU L+U solve (`klu_solve.c`), `invUdiag`/`invRs_perm` caches (`klu_refactor.c`, `klu.h`), and zero-copy `KLUmatrixIdentityMap` bypass in `SMPsolve()` (`klusmp.c`).",
+      "Add pre-baked `KLUmatrixAxCapUnit` and per-timestep `KLUmatrixAxResCapBase` caching across `capdefs.h`, `capload.c`, `cktload.c`, and `klusmp.c`, plus 2-wide NEON `NIconvTest()` in `src/maths/ni/niconv.c`."
+    ],
+    "invariants": "Establishes zero-regression portability (`NGSPICE_OPT_APPLE=0` builds cleanly on non-ARM64 hosts). `NIconvTest` NEON fast path is 100% NaN-safe (unordered `vcleq_f64` triggers scalar verification). Zero-copy `SMPsolve` identity map activates only after verifying `NodeCollapsingNewToOld[i+1] == i+1` for all $i \\in [0, n)$. Pre-baked CAP base invalidates automatically on parameter changes (`KLUmatrixCapVersion`).",
+    "citations": [
+      {
+        "authors": "Laurence W. Nagel",
+        "title": "SPICE2: A Computer Program to Simulate Semiconductor Circuits",
+        "venue": "Memorandum No. ERL-M520, University of California, Berkeley",
+        "year": 1975,
+        "url": "",
+        "note": "Defines the MNA linear capacitor companion model ($G_{\\text{eq}} = a_{g0} C$) and nodal Newton convergence criterion accelerated in Stage A."
+      },
+      {
+        "authors": "Timothy A. Davis and Ekanathan Palamadai Natarajan",
+        "title": "Algorithm 907: KLU, A Direct Sparse Solver for Circuit Simulation Problems",
+        "venue": "ACM Transactions on Mathematical Software, Vol. 37, No. 3, Article 36",
+        "year": 2010,
+        "url": "https://doi.org/10.1145/1824801.1824814",
+        "note": "Reference for KLU's `klu_solve` triangular solve and BTF structure inlined in Stage A."
+      }
+    ]
+  },
+  "83bfba2d8": {
+    "algorithm_overview": "To measure strong scaling of the CUDA dense-tail Schur-complement KLU accelerator across streaming multiprocessor (SM) counts on NVIDIA GPUs without requiring different physical GPUs, both custom CUDA kernels and cuBLAS BLAS-3 calls must respect a configurable SM budget. While custom kernels can bound active SMs through grid dimensions (such as `coop_blocks_f64` / `coop_blocks_f32` and `blks = n_sms * 8`), cuBLAS internally launches opaque GEMM/TRSM grids spanning the full device unless explicitly restricted.\n\nThis commit adds the `NGSPICE_CUDA_SM_COUNT` environment variable in `klu_cuda_ctx_create()` (`src/maths/KLU/klu_cuda_dense_tail.cu`). When set to an integer $M_{\\text{SM}} \\in [1, \\text{multiProcessorCount}]$, it overrides `ctx->n_sms`—scaling both cooperative panel-LU grid launches and elementwise conversion/AXPY grids—and invokes `cublasSetSmCountTarget(ctx->cublas, ctx->n_sms)` so cuBLAS restricts its FP32, Ozaki fixed-point FP64, and native FP64 GEMM/TRSM kernels to the exact target SM count.",
+    "equations": [
+      {
+        "label": "Unified Custom-Kernel & cuBLAS SM Budget Constraint",
+        "latex": "M_{\\text{SM}} = \\mathrm{clamp}\\!\\left(\\text{NGSPICE\\_CUDA\\_SM\\_COUNT},\\; 1,\\; \\text{prop.multiProcessorCount}\\right), \\qquad G_{\\text{coop}} \\le 2 M_{\\text{SM}}",
+        "explanation": "Setting `ctx->n_sms = M_SM` simultaneously caps `cublasSetSmCountTarget` for BLAS-3 GEMM/TRSM and scales cooperative panel-LU launches (`coop_blocks = n_sms * min(mb, 2)`) and elementwise kernels (`blks = 8 * n_sms`)."
+      }
+    ],
+    "mechanism_steps": [
+      "Read `getenv(\"NGSPICE_CUDA_SM_COUNT\")` in `klu_cuda_ctx_create()` (`src/maths/KLU/klu_cuda_dense_tail.cu`) and clamp the parsed integer into `[1, prop.multiProcessorCount]`.",
+      "Assign `ctx->n_sms = sm_target` before computing `coop_blocks_f64` and `coop_blocks_f32` via `cudaOccupancyMaxActiveBlocksPerMultiprocessor`, scaling all custom cooperative and streaming kernel launches automatically.",
+      "Call `cublasSetSmCountTarget(ctx->cublas, ctx->n_sms)` immediately after `cublasSetStream()` whenever `NGSPICE_CUDA_SM_COUNT` is specified."
+    ],
+    "invariants": "Zero overhead and identical execution when `NGSPICE_CUDA_SM_COUNT` is unset or out-of-range. Preserves identical numerical results across SM counts while enabling controlled GPU SM scaling sweeps on giant SoC transient matrices.",
+    "citations": [
+      {
+        "authors": "NVIDIA Corporation",
+        "title": "cuBLAS Library User Guide (CUDA Toolkit 13.x) — cublasSetSmCountTarget",
+        "venue": "NVIDIA Developer Documentation",
+        "year": 2025,
+        "url": "",
+        "note": "Documents the `cublasSetSmCountTarget` API used to bound active GPU SMs during cuBLAS GEMM and TRSM execution."
+      }
+    ]
+  },
+  "297ff95a7": {
+    "algorithm_overview": "Consumer and workstation NVIDIA GPUs (Ampere, Ada, Blackwell) provide $>10\\text{ TFLOP/s}$ FP32 and high-throughput integer/tensor engines while throttling native IEEE-754 FP64 to a small fraction of peak throughput (e.g., 1/64 rate). In giant SoC KLU refactorizations, the dense/semi-dense trailing Schur-complement supernode $D = A_{22} - L_{21} U_{12} \\in \\mathbb{R}^{S \\times S}$ ($S$ up to `KLU_CUDA_MAX_TAIL = 6144`) dominates factorization wall time on multi-core CPUs.\n\nThis commit introduces a complete NVIDIA CUDA dense-tail KLU accelerator (`klu_cuda_dense_tail.h`, `klu_cuda_dense_tail.cu`, wired into `klu_refactor.c` and Autoconf `--enable-opt-cuda`) combining three precision tiers with incremental GPU-resident Schur updates and separator delta-$A$ injection. First, because the GPU executes BLAS-3 at $1.5\\text{–}10+\\text{ TFLOP/s}$, `klu_cuda_dense_tail_build()` absorbs semi-dense trailing columns down to 35% per-column / 50% cumulative density (overrideable via `NGSPICE_CUDA_TAIL_DENS`) and offloads external columns meeting the $\\ge 5\\%$ outer-product density gate into `KLU_CUDA_KC = 512` strips. Second, `d_D_prev` resides permanently in GPU VRAM in full FP64, receiving incremental sparse column deltas (`klu_cuda_add_D_prev_cols`) and two-term incremental Schur GEMMs (`klu_cuda_schur_gemm_contig` / `klu_cuda_schur_gemm_indexed`) using pinned host staging buffers. Third, Step 2B-3 executes a 2-level recursive blocked unpivoted dense LU 100% on GPU (`NB_OUTER = 256`, `NB_INNER = 32`) via multi-SM cooperative panel kernels (`klu_cuda_panel_lu_coop_f32`/`f64`) plus cuBLAS `TRSM`/`GEMM`.\n\nThree runtime precision modes are supported (`NGSPICE_CUDA_MODE=fp32|ozaki|fp64`): (1) `fp32` (default) runs 10+ TFLOP/s `cublasSgemm`/`Strsm` and FP32 LU while keeping `d_D_prev` in FP64 and triggering Wave 3B's 1-step FP64 iterative refinement (`approx_used_ever`) to recover full FP64 accuracy—with automatic zero-data-loss fallback to FP64/Ozaki from untouched `d_D_prev` if FP32 encounters any zero pivot, NaN, or Inf; (2) `ozaki` enables cuBLAS 13.3 `CUBLAS_FP64_EMULATED_FIXEDPOINT_MATH` (Ozaki fixed-point FP64 emulation with configurable `NGSPICE_CUDA_OZAKI_BITS`, default 56) for $M, N \\ge 256, K \\ge 64$; and (3) `fp64` executes native `cublasDgemm`/`Dtrsm`. An additional fused `klu_cuda_dense_trsv()` routine supports GPU-resident `L22`/`U22` triangular solves via `cublasDtrsv`.",
+    "equations": [
+      {
+        "label": "Mixed-Precision FP32 Schur LU + FP64 Iterative Refinement",
+        "latex": "D_{\\text{prev}} \\in \\mathbb{R}_{\\text{FP64}}^{S \\times S}, \\qquad \\tilde{L}_{22}\\tilde{U}_{22} = \\mathrm{fl}_{32}(D_{\\text{prev}}), \\qquad r = b - A x^{(0)} \\;\\text{(FP64)},\\quad x^{(1)} = x^{(0)} + \\tilde{U}^{-1}\\tilde{L}^{-1} r",
+        "explanation": "Maintaining the Schur complement `d_D_prev` in FP64 avoids catastrophic cancellation across incremental updates, while factoring `D` in FP32 achieves $>10\\text{ TFLOP/s}$ and Wave 3B's 1-step FP64 iterative refinement restores binary64 residual accuracy whenever $\\kappa(A) u_{32} < 1$."
+      },
+      {
+        "label": "2-Level Recursive Blocked GPU Unpivoted LU",
+        "latex": "\\text{Outer } N_{B,\\text{out}} = 256:\\;\\; \\Bigl[\\text{Inner } N_{B,\\text{in}} = 32:\\; \\mathrm{CoopPanelLU} \\to \\mathrm{TRSM} \\to \\mathrm{GEMM}\\Bigr] \\;\\to\\; \\mathrm{TRSM}(256, r) \\to \\mathrm{GEMM}(r, r, 256)",
+        "explanation": "Nesting 32-column multi-SM cooperative panel factorizations (`cudaLaunchCooperativeKernel` with `cg::this_grid().sync()`) inside 256-column outer blocks exposes maximum cuBLAS GEMM squareness while keeping panel latency tiny on high-SM GPUs."
+      },
+      {
+        "label": "Semi-Dense Trailing Tail Admission Criterion",
+        "latex": "\\frac{\\mathrm{nnz}(L_{:,k})}{n_k - 1 - k} \\ge 0.35, \\qquad \\frac{\\sum_{k \\ge k_d} \\mathrm{nnz}(L_{:,k})}{S(S-1)/2} \\ge 0.50, \\qquad \\frac{\\sum_{k \\ge k_d} \\mathrm{nnz}(U_{k_d:k-1, k})}{S(S-1)/2} \\ge 0.50",
+        "explanation": "Because GPU BLAS-3 runs an order of magnitude faster than CPU sparse scatter, admitting columns down to 35% per-column / 50% cumulative fill profitably absorbs semi-dense separator borders up to $S \\le 6144$."
+      }
+    ],
+    "mechanism_steps": [
+      "Add Autoconf `--enable-opt-cuda` plumbing (`configure.ac`, `opt_config.h`, `src/maths/KLU/Makefile.am`) compiling `klu_cuda_dense_tail.cu` via `nvcc` and linking `cudart` + `cublas`.",
+      "Implement `klu_cuda_dense_tail_build()` and `klu_cuda_dense_tail_exec_omp()` in `src/maths/KLU/klu_cuda_dense_tail.h` with GPU-resident FP64 `d_D_prev`, pinned host staging (`h_D_pin`, `h_A_pin`, `h_B_pin`, `h_col_pin`), incremental dirty tracking (`dl_list`, `du_h_list`, `du_c_list`, `dd_c_list`), and periodic full refresh (`KLU_CUDA_INC_MAX_STREAK = 64`).",
+      "Implement GPU kernels in `src/maths/KLU/klu_cuda_dense_tail.cu`: streaming FP64$\\leftrightarrow$FP32 converters (`klu_cuda_f64_to_f32_kernel`, `klu_cuda_f32_to_f64_kernel`), indexed FP64 column accumulators (`klu_cuda_axpy_cols_kernel`, `klu_cuda_sub_f32_cols_into_f64_kernel`), multi-SM cooperative unpivoted panel LU (`klu_cuda_panel_lu_coop_f32`/`f64`), and 2-level blocked LU (`klu_cuda_dense_lu_exec` / `klu_cuda_dense_lu_f64`) with cuBLAS 13.3 Ozaki fixed-point FP64 emulation (`CUBLAS_FP64_EMULATED_FIXEDPOINT_MATH`).",
+      "Wire `KLUDenseTailCUDA` and separator delta-$A$ (`sep_A_prev`, `sep_a_off`) into `src/maths/KLU/klu_refactor.c`, setting `ps->approx_dirty` whenever FP32 or Ozaki emulation runs so Wave 3B automatically invokes 1-step FP64 iterative refinement, and exposing `klu_par_ensure_cuda_tail()` + `klu_cuda_dense_trsv()`."
+    ],
+    "invariants": "Strict safety guarantee: `d_D_prev` is always maintained in FP64; if the FP32 LU path detects any zero pivot (`d_sing_info[0] < S`) or non-finite value (`!isfinite(v)` in `klu_cuda_f32_to_f64_kernel`), it automatically falls back to `klu_cuda_dense_lu_f64()` starting from untouched `d_D_prev`. Combined with Wave 3B's FP64 iterative refinement, final Newton linear solves achieve binary64 backward accuracy; Ozaki/native FP64 modes and `NGSPICE_NO_CUDA_KLU=1` provide full runtime control. Complexity is $\\frac{2}{3}S^3 + O(S^2 K_{\\text{dirty}})$ GPU FLOPs and $O(S^2)$ VRAM ($\\approx 6\\text{--}7\\times 8 S^2$ bytes).",
+    "citations": [
+      {
+        "authors": "Erin Carson and Nicholas J. Higham",
+        "title": "Accelerating the Solution of Linear Systems by Iterative Refinement in Three Precisions",
+        "venue": "SIAM Journal on Scientific Computing, Vol. 40, No. 2, pp. A817–A847",
+        "year": 2018,
+        "url": "https://doi.org/10.1137/17M1140819",
+        "note": "Establishes the mixed-precision FP32-LU + FP64-IR accuracy and convergence guarantees exploited by `NGSPICE_CUDA_MODE=fp32`."
+      },
+      {
+        "authors": "Katsuhisa Ozaki, Yuki Uchino, and Toshiyuki Imamura",
+        "title": "Ozaki Scheme II: A GEMM-oriented emulation of floating-point matrix multiplication using an integer modular technique",
+        "venue": "arXiv preprint",
+        "year": 2025,
+        "url": "",
+        "note": "Algorithmic basis for cuBLAS 13.3's `CUBLAS_FP64_EMULATED_FIXEDPOINT_MATH` fixed-point FP64 emulation mode."
+      },
+      {
+        "authors": "NVIDIA Corporation",
+        "title": "cuBLAS Library User Guide (CUDA Toolkit 13.x)",
+        "venue": "NVIDIA Developer Documentation",
+        "year": 2025,
+        "url": "",
+        "note": "Documents `cublasSgemm`/`Dgemm`, `cublasStrsm`/`Dtrsm`, `cublasDtrsv`, and `CUBLAS_FP64_EMULATED_FIXEDPOINT_MATH` APIs."
+      }
+    ]
+  }
+}

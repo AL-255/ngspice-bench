@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const DATA_URL = 'data/lineage.json?v=1';
+  const DATA_URL = 'data/lineage.json?v=2';
 
   const state = {
     data: null,
@@ -27,6 +27,151 @@
 
   function fmtInt(n) {
     return Number(n || 0).toLocaleString('en-US');
+  }
+
+  /* Format inline text: preserve $...$ / $$...$$ math and `code` spans while supporting **bold** and *italic* across them */
+  function formatInlineRichText(str) {
+    const raw = String(str == null ? '' : str);
+    if (!raw) return '';
+    const placeholders = [];
+    const protectedStr = raw.replace(
+      /(\$\$[\s\S]*?\$\$|\$(?:\\.|[^$\\])+\$|`[^`\n]+`)/g,
+      (match) => {
+        const idx = placeholders.length;
+        if (match.startsWith('`') && match.endsWith('`')) {
+          placeholders.push(`<code>${esc(match.slice(1, -1))}</code>`);
+        } else {
+          placeholders.push(esc(match));
+        }
+        return `\uE000${idx}\uE001`;
+      }
+    );
+    let html = formatProseFormatting(protectedStr);
+    html = html.replace(/\uE000(\d+)\uE001/g, (_, idx) => placeholders[Number(idx)]);
+    return html;
+  }
+
+  function formatProseFormatting(text) {
+    let s = esc(text);
+    // Convert **bold** -> <strong>bold</strong>
+    s = s.replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>');
+    // Convert word-bounded *italic* -> <em>italic</em> (never matches spaced multiplication like 2 * 3 * 4)
+    s = s.replace(/(^|[\s(\[{—–\-:,;])\*([^\s*](?:[^*\n]*?[^\s*])?)\*(?=$|[\s)\]}.,;:!?—–\-])/g, '$1<em>$2</em>');
+    return s;
+  }
+
+  function formatParagraphsHtml(str) {
+    const raw = String(str == null ? '' : str).trim();
+    if (!raw) return '';
+    const paras = raw.split(/\n\s*\n+/).map((p) => p.trim()).filter(Boolean);
+    return paras.map((p) => `<p>${formatInlineRichText(p.replace(/\s*\n\s*/g, ' '))}</p>`).join('');
+  }
+
+  function sanitizeUrl(url) {
+    if (!url || typeof url !== 'string') return '';
+    const u = url.trim();
+    if (/^https?:\/\/\S+$/i.test(u)) return u;
+    return '';
+  }
+
+  function cleanDisplayLatex(latex) {
+    return String(latex == null ? '' : latex)
+      .trim()
+      .replace(/^\$\$\s*/, '')
+      .replace(/\s*\$\$$/, '')
+      .trim();
+  }
+
+  let graphResyncRaf = 0;
+  function scheduleGraphResync() {
+    if (graphResyncRaf) return;
+    graphResyncRaf = requestAnimationFrame(() => {
+      graphResyncRaf = 0;
+      drawGraphSvg();
+    });
+  }
+
+  /* Render all display equations (.eq-math[data-latex]) and inline $...$ math inside container */
+  function renderMathInContainer(container) {
+    if (!container) return;
+    const hasKatex = typeof window.katex !== 'undefined' && typeof window.katex.render === 'function';
+    const hasAutoRender = typeof window.renderMathInElement === 'function';
+    let didRender = false;
+
+    if (hasKatex) {
+      container.querySelectorAll('.eq-math[data-latex]').forEach((el) => {
+        if (el.dataset.mathRendered === '1') return;
+        const latex = cleanDisplayLatex(el.dataset.latex);
+        if (!latex) return;
+        try {
+          window.katex.render(latex, el, {
+            displayMode: true,
+            throwOnError: false,
+            strict: 'ignore',
+          });
+          el.dataset.mathRendered = '1';
+          el.classList.add('is-rendered');
+          didRender = true;
+        } catch (err) {
+          console.warn('KaTeX display render error:', err);
+        }
+      });
+    }
+
+    if (hasAutoRender) {
+      container.querySelectorAll('.commit-details').forEach((det) => {
+        if (det.dataset.inlineMathRendered === '1') return;
+        try {
+          window.renderMathInElement(det, {
+            delimiters: [
+              { left: '$$', right: '$$', display: true },
+              { left: '$', right: '$', display: false },
+            ],
+            ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
+            ignoredClasses: ['eq-math'],
+            throwOnError: false,
+            strict: 'ignore',
+          });
+          det.dataset.inlineMathRendered = '1';
+          didRender = true;
+        } catch (err) {
+          console.warn('KaTeX inline auto-render error:', err);
+        }
+      });
+    }
+
+    if (didRender) {
+      // Force style/layout flush so newly inserted KaTeX glyphs trigger webfont loads
+      void container.offsetHeight;
+      scheduleGraphResync();
+      setTimeout(scheduleGraphResync, 80);
+      setTimeout(scheduleGraphResync, 250);
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          scheduleGraphResync();
+        }).catch(() => {});
+      }
+    }
+  }
+
+  function wireKatexReadyCallbacks() {
+    const rerender = () => {
+      const rowsEl = document.getElementById('lineage-rows');
+      if (rowsEl) renderMathInContainer(rowsEl);
+    };
+    ['katex-js', 'katex-autorender-js'].forEach((id) => {
+      const sc = document.getElementById(id);
+      if (sc) sc.addEventListener('load', rerender);
+    });
+    window.addEventListener('load', rerender);
+    if (document.fonts) {
+      if (typeof document.fonts.addEventListener === 'function') {
+        document.fonts.addEventListener('loadingdone', scheduleGraphResync);
+      }
+      if (document.fonts.ready) {
+        document.fonts.ready.then(scheduleGraphResync).catch(() => {});
+      }
+    }
   }
 
   function svgEl(tag, attrs, text) {
@@ -436,6 +581,11 @@
       if (q) {
         const hay = [
           c.sha, c.branch, c.stage, c.title, c.subject, c.annotation,
+          c.algorithm_overview || '',
+          c.invariants || '',
+          (c.mechanism_steps || []).join(' '),
+          (c.equations || []).map((eq) => `${eq.label || ''} ${eq.explanation || ''}`).join(' '),
+          (c.citations || []).map((cit) => `${cit.authors || ''} ${cit.title || ''} ${cit.venue || ''} ${cit.year || ''}`).join(' '),
           (c.highlights || []).join(' '),
           (c.categories || []).join(' '),
           (c.stats && c.stats.top_files ? c.stats.top_files.join(' ') : ''),
@@ -590,19 +740,22 @@
 
     canvasEl.style.setProperty('--graph-col-w', graphWidth + 'px');
 
-    const totalH = Math.max(rowsEl.scrollHeight, 60);
+    const totalH = Math.max(rowsEl.offsetHeight, rowsEl.scrollHeight, 60);
     svg.setAttribute('width', graphWidth);
     svg.setAttribute('height', totalH);
     svg.setAttribute('viewBox', `0 0 ${graphWidth} ${totalH}`);
     svg.innerHTML = '';
 
-    // Measure exact y position of each commit node aligned to its top meta/title header
+    // Measure exact y position of each commit node aligned to its .commit-meta center in SVG coordinates
+    const svgRect = svg.getBoundingClientRect();
     const yBySha = new Map();
     const rowNodes = rowsEl.querySelectorAll('.commit-row[data-sha]');
     for (const el of rowNodes) {
       const sha = el.dataset.sha;
-      const top = el.offsetTop;
-      yBySha.set(sha, top + 24);
+      const metaEl = el.querySelector('.commit-meta');
+      const rect = (metaEl || el).getBoundingClientRect();
+      const y = (rect.top - svgRect.top) + (metaEl ? rect.height / 2 : 20);
+      yBySha.set(sha, Math.round(y * 2) / 2);
     }
 
     const colX = (col) => padLeft + col * laneStep;
@@ -726,16 +879,107 @@
       `<a class="bench-chip bench-chip-${esc(bm.kind)}" href="${esc(bm.href)}" title="${esc(bm.title)}">${esc(bm.label)}</a>`
     ).join('');
 
+    // Subtle richness pill indicating equations & citations available upon unfolding
+    const eqCount = Array.isArray(c.equations) ? c.equations.length : 0;
+    const refCount = Array.isArray(c.citations) ? c.citations.length : 0;
+    const hasOverview = Boolean(c.algorithm_overview && c.algorithm_overview.trim());
+    const richParts = [];
+    if (eqCount > 0) richParts.push(`${eqCount} ${eqCount === 1 ? 'eqn' : 'eqns'}`);
+    if (refCount > 0) richParts.push(`${refCount} ${refCount === 1 ? 'ref' : 'refs'}`);
+    let richnessPill = '';
+    if (richParts.length > 0) {
+      richnessPill = `<span class="richness-pill${eqCount > 0 ? ' has-math' : ''}" title="Unfold for mathematical formulation, equations &amp; citations">${richParts.join(' &middot; ')}</span>`;
+    } else if (hasOverview) {
+      richnessPill = `<span class="richness-pill" title="Unfold for algorithmic formulation &amp; implementation notes">algo notes</span>`;
+    }
+
     // Expandable detail body
     let detailHtml = '';
     if (isExpanded) {
+      // 1. Algorithm & Mathematical Formulation
+      const algoHtml = hasOverview
+        ? `<div class="algo-section">` +
+          `<div class="algo-section-title">Algorithm &amp; Mathematical Formulation</div>` +
+          `<div class="algo-prose">${formatParagraphsHtml(c.algorithm_overview)}</div>` +
+          `</div>`
+        : '';
+
+      // 2. Key Equations
+      const eqsHtml = eqCount > 0
+        ? `<div class="algo-section">` +
+          `<div class="algo-section-title">Key Equations</div>` +
+          `<div class="eq-list">` +
+          c.equations.map((eq, idx) => {
+            const latex = cleanDisplayLatex(eq.latex);
+            const lbl = eq.label
+              ? `<div class="eq-label"><span class="eq-num">(${idx + 1})</span><span>${formatInlineRichText(eq.label)}</span></div>`
+              : `<div class="eq-label"><span class="eq-num">(${idx + 1})</span></div>`;
+            const mathEl = latex
+              ? `<div class="eq-math" data-latex="${esc(latex)}"><code class="eq-fallback">${esc(latex)}</code></div>`
+              : '';
+            const explEl = eq.explanation
+              ? `<div class="eq-expl">${formatInlineRichText(eq.explanation)}</div>`
+              : '';
+            return `<div class="eq-card">${lbl}${mathEl}${explEl}</div>`;
+          }).join('') +
+          `</div></div>`
+        : '';
+
+      // 3. Implementation Mechanics
+      const steps = Array.isArray(c.mechanism_steps) ? c.mechanism_steps.filter((s) => s && String(s).trim()) : [];
+      const mechHtml = steps.length > 0
+        ? `<div class="algo-section">` +
+          `<div class="algo-section-title">Implementation Mechanics</div>` +
+          `<ol class="mechanism-steps">` +
+          steps.map((s) => `<li>${formatInlineRichText(s)}</li>`).join('') +
+          `</ol></div>`
+        : '';
+
+      // 4. Numerical Stability, Complexity & Invariants
+      const invHtml = (c.invariants && String(c.invariants).trim())
+        ? `<div class="algo-section">` +
+          `<div class="algo-section-title">Numerical Stability, Complexity &amp; Invariants</div>` +
+          `<div class="invariants-box">${formatParagraphsHtml(c.invariants)}</div>` +
+          `</div>`
+        : '';
+
+      // 5. References & Citations
+      const citsHtml = refCount > 0
+        ? `<div class="algo-section">` +
+          `<div class="algo-section-title">References &amp; Citations</div>` +
+          `<ol class="citations-list">` +
+          c.citations.map((cit, idx) => {
+            const authors = cit.authors ? `<span class="citation-authors">${esc(cit.authors)}</span>` : '';
+            const year = cit.year ? ` (${esc(cit.year)}).` : (authors ? '.' : '');
+            const title = cit.title ? ` <span class="citation-title">&ldquo;${esc(cit.title)}&rdquo;</span>.` : '';
+            const venue = cit.venue ? ` <span class="citation-venue">${esc(cit.venue)}</span>.` : '';
+            const safeUrl = sanitizeUrl(cit.url);
+            const link = safeUrl
+              ? ` <a class="citation-link" href="${esc(safeUrl)}" target="_blank" rel="noopener">[DOI / Link &nearr;]</a>`
+              : '';
+            const note = cit.note
+              ? `<div class="citation-note">${formatInlineRichText(cit.note)}</div>`
+              : '';
+            return (
+              `<li class="citation-item">` +
+              `<span class="citation-num">[${idx + 1}]</span>` +
+              `<div class="citation-body">` +
+              `<div class="citation-ref">${authors}${year}${title}${venue}${link}</div>` +
+              `${note}` +
+              `</div></li>`
+            );
+          }).join('') +
+          `</ol></div>`
+        : '';
+
+      // 6. Original Commit Breakdown, Key Modified Files, Parents & GitHub Diff Link
       const origSubj = c.subject && c.subject !== c.title
         ? `<div class="detail-orig-subj"><strong>Git commit subject:</strong> <code>${esc(c.subject)}</code></div>`
         : '';
 
       const hlList = (c.highlights && c.highlights.length)
         ? `<div class="detail-section"><div class="detail-label">Commit Breakdown</div><ul class="detail-bullets">` +
-          c.highlights.map((h) => `<li>${esc(h)}</li>`).join('') +
+          c.highlights.map((h) => `<li>${formatInlineRichText(h)}</li>`).join('') +
           `</ul></div>`
         : '';
 
@@ -753,11 +997,20 @@
           }).join(' ')
         : '<span class="muted-txt">Root baseline (upstream ngspice-47)</span>';
 
+      const hasRichBlock = Boolean(algoHtml || eqsHtml || mechHtml || invHtml || citsHtml);
+      const gitMetaInner = `${origSubj}${hlList}${filesHtml}`;
+      const gitMetaHtml = gitMetaInner
+        ? (hasRichBlock ? `<div class="detail-meta-block">${gitMetaInner}</div>` : gitMetaInner)
+        : '';
+
       detailHtml = `
         <div class="commit-details">
-          ${origSubj}
-          ${hlList}
-          ${filesHtml}
+          ${algoHtml}
+          ${eqsHtml}
+          ${mechHtml}
+          ${invHtml}
+          ${citsHtml}
+          ${gitMetaHtml}
           <div class="detail-footer">
             <div class="detail-parents"><span class="detail-label-inline">Parent(s):</span> ${parentLinks}</div>
             <a class="inline-link detail-gh-link" href="${esc(c.url)}" target="_blank" rel="noopener">View full diff on GitHub &nearr;</a>
@@ -785,9 +1038,12 @@
             ${ancPill}
             <span class="commit-date">${esc(c.date)}</span>
             ${statStr}
-            <button type="button" class="commit-toggle-btn" data-toggle="${esc(c.sha)}" aria-expanded="${isExpanded ? 'true' : 'false'}">
-              ${isExpanded ? 'Hide details &#9652;' : 'Details &#9662;'}
-            </button>
+            <span class="commit-meta-right">
+              ${richnessPill}
+              <button type="button" class="commit-toggle-btn" data-toggle="${esc(c.sha)}" aria-expanded="${isExpanded ? 'true' : 'false'}">
+                ${isExpanded ? 'Hide details &#9652;' : 'Details &#9662;'}
+              </button>
+            </span>
           </div>
           <h3 class="commit-title">${esc(c.title)}</h3>
           <p class="commit-annotation">${esc(c.annotation)}</p>
@@ -832,7 +1088,7 @@
       statusEl.textContent =
         `Showing ${visCommits.length} of ${total} ${useMs ? 'milestone' : 'total'} commits` +
         (filterBits.length ? ` (${filterBits.join(' · ')})` : '') +
-        ' · Click any commit row to expand technical breakdown & modified files.';
+        ' · Click any commit row to unfold mathematical formulation, equations & citations.';
     }
 
     if (visCommits.length === 0) {
@@ -849,6 +1105,9 @@
     }
     rowsEl.innerHTML = htmlParts.join('');
 
+    // Render KaTeX display & inline math inside any expanded drawers
+    renderMathInContainer(rowsEl);
+
     // Wire interactions
     rowsEl.querySelectorAll('.commit-toggle-btn').forEach((btn) => {
       btn.addEventListener('click', (ev) => {
@@ -859,7 +1118,7 @@
 
     rowsEl.querySelectorAll('.commit-card').forEach((card) => {
       card.addEventListener('click', (ev) => {
-        if (ev.target.closest('a, button')) return;
+        if (ev.target.closest('a, button, .commit-details')) return;
         const row = card.closest('.commit-row');
         if (row) toggleCommit(row.dataset.sha);
       });
@@ -1027,9 +1286,51 @@
       if (fullBtn) fullBtn.textContent = `Full Git History (${data.total_commits})`;
 
       wireControls();
+      wireKatexReadyCallbacks();
+
+      // Optional URL query deep-link support (?granularity=full&branch=...&expand=sha1,sha2)
+      let scrollTargetSha = null;
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const qMode = params.get('granularity');
+        if (qMode === 'full' || qMode === 'milestones') {
+          state.granularity = qMode;
+          syncGranularityButtons();
+        }
+        const qBranch = params.get('branch');
+        if (qBranch && state.branchById.has(qBranch)) {
+          state.branchFilter = qBranch;
+        }
+        const qExpand = params.get('expand');
+        if (qExpand) {
+          if (qExpand === 'all') {
+            for (const c of data.commits) state.expanded.add(c.sha);
+          } else {
+            for (const rawSha of qExpand.split(',')) {
+              const s = rawSha.trim();
+              if (s && state.bySha.has(s)) {
+                state.expanded.add(s);
+                if (!scrollTargetSha) scrollTargetSha = s;
+                if (!state.bySha.get(s).milestone) {
+                  state.granularity = 'full';
+                  syncGranularityButtons();
+                }
+              }
+            }
+          }
+        }
+      } catch (e) {}
+
       renderBranchOverview();
       renderBranchPills();
       renderTree();
+
+      if (scrollTargetSha) {
+        requestAnimationFrame(() => {
+          const el = document.querySelector(`.commit-row[data-sha="${scrollTargetSha}"]`);
+          if (el) el.scrollIntoView({ behavior: 'auto', block: 'start' });
+        });
+      }
     } catch (err) {
       const statusEl = document.getElementById('tree-status');
       if (statusEl) statusEl.textContent = 'Failed to load lineage data: ' + err.message;

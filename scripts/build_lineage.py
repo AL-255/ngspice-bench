@@ -1041,6 +1041,95 @@ def compute_reduced_parents(
     return reduced
 
 
+def load_algorithm_notes(notes_dir: Path) -> tuple[dict[str, dict], list[str]]:
+    """Load and merge all scripts/lineage_notes/*.json files keyed by 9-char SHA."""
+    merged: dict[str, dict] = {}
+    loaded_files: list[str] = []
+    if not notes_dir.exists() or not notes_dir.is_dir():
+        return merged, loaded_files
+
+    for path in sorted(notes_dir.glob("*.json")):
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            raise ValueError(f"{path} must contain a JSON object keyed by 9-char commit SHA")
+        loaded_files.append(path.name)
+        for sha_key, entry in raw.items():
+            sha9 = str(sha_key).strip()[:9]
+            if not sha9 or not isinstance(entry, dict):
+                continue
+            if sha9 in merged:
+                print(
+                    f"WARNING: duplicate algorithm note for {sha9} in {path.name} (overwriting previous entry)",
+                    file=sys.stderr,
+                )
+            merged[sha9] = entry
+    return merged, loaded_files
+
+
+def normalize_note_fields(note: dict) -> dict:
+    """Normalize and sanitize algorithm note fields for a commit record."""
+    overview = sanitize_text(str(note.get("algorithm_overview") or "").strip())
+
+    raw_eqs = note.get("equations") or []
+    equations = []
+    if isinstance(raw_eqs, list):
+        for eq in raw_eqs:
+            if not isinstance(eq, dict):
+                continue
+            latex = sanitize_text(str(eq.get("latex") or "").strip())
+            if not latex:
+                continue
+            equations.append({
+                "label": sanitize_text(str(eq.get("label") or "").strip()),
+                "latex": latex,
+                "explanation": sanitize_text(str(eq.get("explanation") or "").strip()),
+            })
+
+    raw_steps = note.get("mechanism_steps") or []
+    mechanism_steps = []
+    if isinstance(raw_steps, list):
+        for step in raw_steps:
+            s = sanitize_text(str(step or "").strip())
+            if s:
+                mechanism_steps.append(s)
+
+    invariants = sanitize_text(str(note.get("invariants") or "").strip())
+
+    raw_cits = note.get("citations") or []
+    citations = []
+    if isinstance(raw_cits, list):
+        for cit in raw_cits:
+            if not isinstance(cit, dict):
+                continue
+            title = sanitize_text(str(cit.get("title") or "").strip())
+            authors = sanitize_text(str(cit.get("authors") or "").strip())
+            if not title and not authors:
+                continue
+            year_val = cit.get("year")
+            if isinstance(year_val, int):
+                year = year_val
+            elif isinstance(year_val, str) and year_val.strip().isdigit():
+                year = int(year_val.strip())
+            else:
+                year = sanitize_text(str(year_val or "").strip())
+            citations.append({
+                "authors": authors,
+                "title": title,
+                "venue": sanitize_text(str(cit.get("venue") or "").strip()),
+                "year": year,
+                "url": str(cit.get("url") or "").strip(),
+                "note": sanitize_text(str(cit.get("note") or "").strip()),
+            })
+
+    return {
+        "algorithm_overview": overview,
+        "equations": equations,
+        "mechanism_steps": mechanism_steps,
+        "invariants": invariants,
+        "citations": citations,
+    }
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument(
@@ -1053,10 +1142,22 @@ def main() -> int:
         default=str(Path(__file__).resolve().parent.parent / "docs" / "data" / "lineage.json"),
         help="Output JSON path",
     )
+    ap.add_argument(
+        "--notes-dir",
+        default=str(Path(__file__).resolve().parent / "lineage_notes"),
+        help="Directory containing per-shard algorithm notes JSON files",
+    )
+    ap.add_argument(
+        "--strict-notes",
+        action="store_true",
+        help="Fail with non-zero exit code if any commit is missing algorithm_overview",
+    )
     args = ap.parse_args()
 
     repo = args.repo
     bench_data_dir = Path(args.out).resolve().parent
+    notes_dir = Path(args.notes_dir).resolve()
+    algo_notes, loaded_note_files = load_algorithm_notes(notes_dir)
 
     # 1. Resolve branch tips & first-parent / reachable sets
     fp_sets: dict[str, set[str]] = {}
@@ -1177,6 +1278,7 @@ def main() -> int:
                 annotation = subject
 
         categories = cur.get("categories") or infer_categories(subject, top_files)
+        note_fields = normalize_note_fields(algo_notes.get(sha9, {}))
 
         full_parents_map[sha9] = raw_parents
         commits.append({
@@ -1196,6 +1298,11 @@ def main() -> int:
             "subject": subject,
             "annotation": annotation,
             "highlights": highlights,
+            "algorithm_overview": note_fields["algorithm_overview"],
+            "equations": note_fields["equations"],
+            "mechanism_steps": note_fields["mechanism_steps"],
+            "invariants": note_fields["invariants"],
+            "citations": note_fields["citations"],
             "categories": categories,
             "refs": refs_by_sha.get(sha9, []),
             "benchmarks": bench_badges.get(sha9, []),
@@ -1248,6 +1355,41 @@ def main() -> int:
             "milestone_count": len(ms_owned),
         })
 
+    # 7. Validate algorithm notes coverage
+    missing_overview = [c for c in commits if not c["algorithm_overview"]]
+    ms_missing_eq = [c for c in commits if c["milestone"] and not c["equations"]]
+    ms_missing_cit = [c for c in commits if c["milestone"] and not c["citations"]]
+    orphan_notes = sorted(set(algo_notes.keys()) - in_dag)
+    total_eqs = sum(len(c["equations"]) for c in commits)
+    total_cits = sum(len(c["citations"]) for c in commits)
+    covered = len(commits) - len(missing_overview)
+
+    print(
+        f"Algorithm notes ({len(loaded_note_files)} files: {', '.join(loaded_note_files) or 'none'}): "
+        f"{covered}/{len(commits)} commits covered, {total_eqs} equations, {total_cits} citations"
+    )
+    if orphan_notes:
+        print(f"WARNING: {len(orphan_notes)} note SHA(s) not in DAG: {', '.join(orphan_notes[:10])}", file=sys.stderr)
+    if ms_missing_eq:
+        print(
+            f"WARNING: {len(ms_missing_eq)} milestone commit(s) missing equations: "
+            + ", ".join(c["sha"] for c in ms_missing_eq[:15]),
+            file=sys.stderr,
+        )
+    if ms_missing_cit:
+        print(
+            f"WARNING: {len(ms_missing_cit)} milestone commit(s) missing citations: "
+            + ", ".join(c["sha"] for c in ms_missing_cit[:15]),
+            file=sys.stderr,
+        )
+    if missing_overview:
+        sample = ", ".join(f"{c['sha']}({c['branch']})" for c in missing_overview[:20])
+        msg = f"{len(missing_overview)} commit(s) missing algorithm_overview: {sample}"
+        if args.strict_notes:
+            print(f"ERROR (--strict-notes): {msg}", file=sys.stderr)
+            return 1
+        print(f"WARNING: {msg}", file=sys.stderr)
+
     payload = {
         "generated_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "repo_url": REPO_URL,
@@ -1255,6 +1397,12 @@ def main() -> int:
         "root_sha": ROOT_SHA,
         "total_commits": len(commits),
         "milestone_commits": len(milestone_set),
+        "notes_coverage": {
+            "covered_commits": covered,
+            "total_equations": total_eqs,
+            "total_citations": total_cits,
+            "note_files": loaded_note_files,
+        },
         "branches": branch_out,
         "categories": CATEGORY_META,
         "commits": commits,

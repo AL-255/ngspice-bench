@@ -1664,8 +1664,36 @@ code {
   font-weight: 600;
 }
 
-.commit-toggle-btn {
+.commit-meta-right {
   margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.richness-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.richness-pill.has-math {
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+  color: var(--accent);
+}
+
+.commit-toggle-btn {
   background: transparent;
   border: 1px solid var(--border);
   color: var(--muted);
@@ -1757,15 +1785,270 @@ code {
 }
 
 .commit-details {
-  margin-top: 10px;
-  padding-top: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
   border-top: 1px dashed var(--border);
-  font-size: 12.2px;
+  font-size: 12.6px;
+  color: var(--text);
+  cursor: default;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.algo-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.algo-section-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.055em;
+  color: var(--muted);
+}
+
+.algo-section-title::before {
+  content: "";
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--row-color, var(--accent));
+  flex-shrink: 0;
+}
+
+.algo-prose {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 96ch;
+}
+
+.algo-prose p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.62;
   color: var(--text);
 }
 
+.eq-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.eq-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--row-color, var(--accent));
+  border-radius: 8px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.eq-label {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 12.2px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.eq-num {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.eq-math {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 9px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  text-align: center;
+}
+
+.eq-math .katex-display {
+  margin: 0.15em 0;
+}
+
+.eq-math .katex {
+  font-size: 1.05em;
+  color: var(--text);
+}
+
+.eq-fallback {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  padding: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.eq-expl {
+  font-size: 12.3px;
+  line-height: 1.54;
+  color: var(--muted);
+}
+
+.mechanism-steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-width: 96ch;
+}
+
+.mechanism-steps li {
+  font-size: 12.7px;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.mechanism-steps li::marker {
+  color: var(--accent);
+  font-family: var(--mono);
+  font-weight: 700;
+  font-size: 11.5px;
+}
+
+.invariants-box {
+  background: color-mix(in srgb, var(--teal) 8%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--teal) 32%, var(--border));
+  border-left: 3px solid var(--teal);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 12.6px;
+  line-height: 1.58;
+  color: var(--text);
+  max-width: 96ch;
+}
+
+.invariants-box p {
+  margin: 0 0 6px;
+}
+
+.invariants-box p:last-child {
+  margin-bottom: 0;
+}
+
+.citations-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.citation-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: baseline;
+  padding: 8px 11px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  font-size: 12.2px;
+  line-height: 1.5;
+}
+
+.citation-num {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.citation-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.citation-ref {
+  color: var(--text);
+}
+
+.citation-authors {
+  font-weight: 600;
+}
+
+.citation-title {
+  font-weight: 600;
+}
+
+.citation-venue {
+  font-style: italic;
+  color: var(--muted);
+}
+
+.citation-link {
+  display: inline-block;
+  margin-left: 4px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.citation-link:hover {
+  text-decoration: underline;
+}
+
+.citation-note {
+  font-size: 11.9px;
+  line-height: 1.46;
+  color: var(--muted);
+}
+
+.commit-details .katex {
+  font-size: 1.02em;
+  color: var(--text);
+}
+
+.commit-details code {
+  font-size: 11.6px;
+  overflow-wrap: anywhere;
+}
+
+.detail-meta-block {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .detail-orig-subj {
-  margin-bottom: 8px;
+  margin-bottom: 0;
   color: var(--muted);
   font-size: 11.8px;
 }
@@ -1776,7 +2059,7 @@ code {
 }
 
 .detail-section {
-  margin-bottom: 9px;
+  margin-bottom: 0;
 }
 
 .detail-label {
