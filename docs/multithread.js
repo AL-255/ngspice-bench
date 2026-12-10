@@ -2414,7 +2414,7 @@
       return;
     }
     try {
-      const resp = await fetch("data/leaderboard_mt.json?v=8", { cache: "no-cache" });
+      const resp = await fetch("data/leaderboard_mt.json?v=9", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       DATA = await resp.json();
       populateThreadFilter();
