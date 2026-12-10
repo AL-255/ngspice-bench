@@ -1,0 +1,313 @@
+{
+  "08e20640c": {
+    "algorithm_overview": "Single-threaded circuit optimizations from `opt/experiment-1T` encounter a severe memory-bandwidth and cache-coherency wall when scaled to 64–96 cores on dual-socket AMD EPYC 9B45 (Zen 5, 192 physical cores across 24 CCDs, 32 MiB shared L3 per CCD). In conventional OpenMP SPICE assembly, each thread maintains full private Thread-Local Storage (TLS) copies of the sparse Jacobian value vector (`KLUmatrixAxTls`) and right-hand-side vector (`KLUmatrixRhsTls`) to avoid write races during device stamping, followed by a parallel zero-fill and reduction pass on every Newton-Raphson iteration. On super-large-scale (SLS) post-PEX SoC netlists with $N \\approx 1.10\\text{–}1.35 \\times 10^6$ equations and $\\mathrm{nnz}(A) \\approx 7.9\\text{–}10 \\times 10^6$ nonzeros, per-thread TLS balloons to $7.6\\text{ GiB}$ for `Ax` plus $1.04\\text{ GiB}$ for `RHS` at $P = 64\\text{–}96$ threads—overflowing aggregate L3 capacity by an order of magnitude and turning every `CKTload` call into a cross-CCD, DRAM-bandwidth-saturated memory storm.\n\nTo eliminate TLS buffer bloat completely, commit `08e20640c` introduces a **Three-Tier Zero-TLS Direct Atomic+Rail Stamping** engine (`BSIM4v{5,6}DirectStampTable` in `bsim4_avx512_glue.h`, wired into `b4v5ld.c`, `b4v6ld.c`, and `cktload.c`). Triggered whenever $P \\cdot \\mathrm{nnz}(A) > 4\\times 10^6$ (full load) or $P \\cdot N_{\\mathrm{rhs}} > 2\\times 10^6$ (RHS-only chord load), a one-time topological pass counts the exact BSIM4 write fanout $d_{\\mathrm{ax}}(o)$ of every KLU CSC offset $o$ and $d_{\\mathrm{rhs}}(u)$ of every MNA node $u$. Offsets and nodes are classified into three disjoint tiers: (1) **single-owner** ($d \\le 1$, slot `-2`) stamped directly into `KLUmatrixAx`/`CKTrhs` via unsynchronized scalar `+=`; (2) **low-fanout** ($2 \\le d \\le 32$, slot `-1`) stamped directly via relaxed lock-free 64-bit compare-and-swap (`atomicAddF64`, virtually uncontended because disjoint local logic gates rarely collide on the same cache line); and (3) **high-fanout global rails** ($d > 32$, slot $\\ge 0$, such as `VDD`, `VSS`, and global clock/bias trees) accumulated into tiny, 64-byte-aligned L1-resident per-thread rail arrays (`rail_ax_tls`, `rail_rhs_tls`) reduced in parallel after a single `#pragma omp barrier`. This shrinks per-thread stamping memory from $\\sim 90\\text{ MiB}$ to a few kilobytes of L1 cache while cutting `CKTload` DRAM traffic by over an order of magnitude.\n\nA second major SLS bottleneck stemmed from `.option bypass=1` (standard on large digital/mixed-signal decks), which previously gated off both 8-wide AVX-512 BSIM4 evaluation (`isAvxEligibleTran`, `isAvxEligibleDcOp`) and `CKTloadRhsOnly`. Removing the `CKTbypass` veto unlocks vectorized BSIM4 evaluation, parallel active-block latent freezing (`BSIM4v{5,6}latentSync` under OpenMP with a dynamically scaled `KLUmatrixLatentOps` ceiling $\\max(65536, 4\\,n_{\\mathrm{blocks}})$ so million-transistor circuits do not prematurely flush frozen blocks), and parallel chord RHS assembly. Inside `CKTloadRhsOnly`, the legacy sequential CSC matrix-vector product $y = A_{\\mathrm{lin}} x_{\\mathrm{old}}$ suffered row-scattering race hazards; `ckt_ensure_lin_csr` builds a cached CSR transpose index (`CktLinCsrCache` storing `rp`, `cj`, `csc_pos`) enabling completely lock-free row-parallel SpMV alongside parallel `KLUmatrixAxResCapBase` synthesis ($\\mathrm{nnz} \\ge 65536$).\n\nFinally, the linear-solver phase is co-tuned to Zen 5's hierarchical CCD topology and Newton-Raphson convergence dynamics. Because sparse triangular solves (`SpTRSV`) are strictly memory-latency and synchronization bound ($\\approx 0.17\\text{ FLOP/B}$) with fine-grained DAG level-set dependencies, spanning multiple CCDs induces severe xGMI barrier stalls and atomic `row_done` cache-line snoop thrashing. `klu_solve_sched_build` and narrow-wavefront execution (`w_nth <= 8`) in `klu_sptrsv.c` clamp SpTRSV to a single 8-core Zen 5 CCD (32 MiB shared L3, overridable via `NGSPICE_SPTRSV_THREADS`), while `klu_solve_small_block` adds bit-exact zero-RHS skipping across BTF blocks. Complementing this, `klu_refactor_parallel_exec` relaxes the quasi-Newton incremental column-refactor tolerance from $2.0\\times 10^{-4}$ to $1.5\\times 10^{-3}$ (for $N \\ge 32768$, safeguarded by 1-step iterative refinement) and unclamps the medium-large circuit OpenMP thread ceiling in `klu_refactor.c` and `misc_time.c` from 16 to 32 threads.",
+    "equations": [
+      {
+        "label": "Zero-TLS Memory Footprint Collapse",
+        "latex": "M_{\\mathrm{TLS}}(P) = 8 P \\bigl(\\mathrm{nnz}(A) + N\\bigr) \\;\\longrightarrow\\; M_{\\mathrm{direct}}(P) = 12\\bigl(\\mathrm{nnz}(A) + N\\bigr) + 8 P \\bigl(R_{\\mathrm{ax}} + R_{\\mathrm{rhs}}\\bigr)",
+        "explanation": "Here $P$ is the OpenMP thread count, $\\mathrm{nnz}(A)$ is the KLU Jacobian nonzero count, $N$ is the MNA equation count, and $R_{\\mathrm{ax}} = |\\{o : d_{\\mathrm{ax}}(o) > 32\\}|$, $R_{\\mathrm{rhs}} = |\\{u : d_{\\mathrm{rhs}}(u) > 32\\}|$ are the counts of high-fanout global rail entries ($R_{\\mathrm{ax}} \\ll \\mathrm{nnz}(A)$, $R_{\\mathrm{rhs}} \\ll N$). Replacing $P$ full FP64 copies with a shared 4-byte slot map plus tiny per-thread rail buffers eliminates $\\approx 8.6\\text{ GiB}$ of DRAM zero-fill and reduction traffic at $P = 64\\text{–}96$ on 1.1M–1.35M equation SoCs."
+      },
+      {
+        "label": "Three-Tier Fanout Classification Stamping Operator",
+        "latex": "\\mathcal{U}(o, \\Delta a) = \\begin{cases} A_{\\mathrm{ax}}[o] \\mathrel{+}= \\Delta a, & d_{\\mathrm{ax}}(o) \\le 1 \\;\\;(\\text{slot} = -2,\\; \\text{single-owner}) \\\\ \\mathrm{CAS}_{\\mathrm{f64}}\\!\\left(\\&A_{\\mathrm{ax}}[o],\\, \\Delta a\\right), & 2 \\le d_{\\mathrm{ax}}(o) \\le 32 \\;\\;(\\text{slot} = -1,\\; \\text{low-fanout}) \\\\ \\tau_{t,\\,\\mathrm{slot}[o]} \\mathrel{+}= \\Delta a, & d_{\\mathrm{ax}}(o) > 32 \\;\\;(\\text{slot} \\ge 0,\\; \\text{L1 rail TLS}) \\end{cases}",
+        "explanation": "Every KLU matrix offset $o$ (and analogously every RHS node $u$) is statically mapped by its device write degree $d_{\\mathrm{ax}}(o)$. Single-owner entries incur zero synchronization, low-fanout local gates use uncontended relaxed 64-bit CAS (`atomicAddF64`), and global power/clock rails accumulate contention-free in L1-resident per-thread buffers $\\tau_{t,s}$ followed by a parallel post-barrier reduction $A_{\\mathrm{ax}}[\\mathrm{rail}[s]] \\mathrel{+}= \\sum_{t=0}^{P-1} \\tau_{t,s}$."
+      },
+      {
+        "label": "Lock-Free Parallel CSR Linear Residual SpMV",
+        "latex": "b_r \\leftarrow b_r - \\left( g_{\\min}\\, x_r^{\\mathrm{old}} + \\sum_{p = \\mathrm{rp}[r]}^{\\mathrm{rp}[r+1] - 1} A_{\\mathrm{lin}}\\bigl[\\mathrm{csc\\_pos}[p]\\bigr]\\, x_{\\mathrm{cj}[p]}^{\\mathrm{old}} \\right), \\qquad r \\in \\{0, \\dots, N-1\\}",
+        "explanation": "Inside `CKTloadRhsOnly`, `CktLinCsrCache` transposes KLU's CSC index `(Ap, Ai)` once into a row-major CSR view `(rp, cj, csc_pos)` pointing back to `KLUmatrixAxResCapBase` (`A_lin`). Partitioning rows $r$ statically across OpenMP threads eliminates atomic writes during the linear $A_{\\mathrm{lin}} x^{\\mathrm{old}}$ subtraction while preserving exact IEEE-754 row-dot accumulation."
+      },
+      {
+        "label": "Quasi-Newton Incremental Column-Skip Criterion",
+        "latex": "\\left\\| a_k^{(m)} - a_k^{\\mathrm{prev}} \\right\\|_\\infty \\le \\tau_{\\mathrm{rel}} \\left\\| a_k^{\\mathrm{prev}} \\right\\|_\\infty, \\qquad \\tau_{\\mathrm{rel}} = 1.5 \\times 10^{-3} \\;\\; (N \\ge 32768)",
+        "explanation": "During parallel KLU refactoring (`klu_refactor_parallel_exec`), any column $k$ whose Jacobian entries moved by less than $\\tau_{\\mathrm{rel}} = 1.5\\times 10^{-3}$ relative to the last factored snapshot reuses its cached $L_k, U_k$ factors. The resulting approximate factorization $\\tilde{J} = J + \\Delta J$ satisfies $\\|\\Delta J\\| = O(\\tau_{\\mathrm{rel}}\\|J\\|)$, preserving rapid quasi-Newton convergence while 1-step iterative refinement restores full Newton step accuracy."
+      }
+    ],
+    "mechanism_steps": [
+      "During `BSIM4v{5,6}kluPrep`, when $P \\cdot \\mathrm{nnz} > 4\\times 10^6$ or $P \\cdot N_{\\mathrm{rhs}} > 2\\times 10^6$ and `AvxFallbackCount == 0`, call `BSIM4v{5,6}ensureDirectStamp` to scan all 16 core + 6 parasitic-resistance (`m_has_dint`, `m_has_sint`) KLU offsets and 4 terminal nodes across `BSIM4Avx512Block`/`BSIM4Avx512Dyn`, populating `ax_slot[]`, `rhs_slot[]`, and 64-byte-aligned `rail_ax_tls`/`rail_rhs_tls` buffers.",
+      "In `CKTload` and `CKTloadRhsOnly` (`cktload.c`), query `ckt_can_direct_stamp_dev` to bypass `SMPkluEnsureTls` allocation entirely; initialize `ax_main` and `rhs_main` in parallel directly from `res_base`, `cap_unit`, and frozen latent snapshots (`KLUmatrixAxLatentDC`, `KLUmatrixAxLatentCap`, `KLUmatrixRhsLatent{DC,Cap}`), then dispatch `BSIM4v{5,6}loadKluPar` with `my_ax = KLUmatrixAx` and `my_rhs = CKTrhs`.",
+      "Inside `BSIM4v{5,6}loadKluPar`, bind thread-local pointers `tls_my_rail_ax` and `tls_my_rail_rhs`, zero only the tiny L1-resident rail slice, invoke `evalAvxRangeList` / `evalAvxRangeListRhsOnly` with `directAddAx`/`directAddRhs` routing through `-2` (plain `+=`), `-1` (`atomicAddF64` CAS loop), or `>= 0` (rail buffer), hit one `#pragma omp barrier`, and reduce only the $R_{\\mathrm{ax}}$ and $R_{\\mathrm{rhs}}$ rail slots into `ax_main`/`rhs_main`.",
+      "Remove the `ckt->CKTbypass` rejection guards from `BSIM4v{5,6}isAvxEligibleTran`, `isAvxEligibleDcOp`, `BSIM4v{5,6}canStep0Delta`, and `CKTcanLoadRhsOnly`; wire `lat->activeList`/`lat->cfFastList` into OpenMP parallel BSIM4 execution and scale the `KLUmatrixLatentOps` flush limit in `BSIM4v{5,6}latentSync` to `max(65536, 4 * nBlocks)`.",
+      "Build and cache `CktLinCsrCache` (`ckt_ensure_lin_csr`) on first chord RHS load when `nz >= 65536`, executing both `KLUmatrixAxResCapBase` synthesis and the $A_{\\mathrm{lin}} x_{\\mathrm{old}}$ SpMV via `#pragma omp parallel for schedule(static)` over rows.",
+      "Clamp `klu_solve_sched_build` and narrow-wavefront loops (`w_nth <= 8`) in `klu_sptrsv.c` to $\\le 8$ threads (one Zen 5 CCD / 32 MiB shared L3) to eliminate cross-CCD barrier and atomic snoop overhead, while short-circuiting `klu_solve_small_block` whenever all entries of `X[k1..k2-1]` remain identically `0.0` after off-diagonal updates.",
+      "Raise the default `klu_refactor_parallel_exec` incremental skip tolerance to `1.5e-3` (tunable via `NGSPICE_KLU_INC_REL`) and expand medium-large circuit thread caps (`w < 120000` in `misc_time.c`, `n < 100000` in `klu_refactor.c`) from 16 to 32 threads."
+    ],
+    "invariants": "Zero-TLS stamping preserves exact algebraic equivalence up to IEEE-754 floating-point addition associativity (bounded by $O(d \\cdot u_{\\mathrm{mach}})$ where $u_{\\mathrm{mach}} = 2^{-53}$); single-owner slots have zero race risk by construction of the static fanout audit, and relaxed FP64 CAS guarantees atomicity without memory-fence overhead prior to the single OpenMP barrier. Zero-RHS BTF block skipping in `klu_solve_small_block` is bit-exact because $L_b^{-1} \\mathbf{0} = \\mathbf{0}$ and $U_b^{-1} \\mathbf{0} = \\mathbf{0}$ for every nonsingular triangular block. Quasi-Newton incremental refactoring ($\\tau_{\\mathrm{rel}} = 1.5\\times 10^{-3}$) is paired with 1-step iterative refinement in `klu_ir_solve_compressed` so Newton convergence tolerances (`reltol`, `vntol`, `abstol`) remain strictly satisfied. Verified on dual-socket AMD EPYC 9B45 (Zen 5): SLS `io_sram_2p` (1.10M eqns, 735K MOSFETs) drops from 90.4s to 45.0s (8t) and 57.2s to 32.6s (32t), with `CKTload` accelerating $7.0\\times$ from 56.3s to 8.1s at 64t; SLS `probe_50ns` (1.35M eqns, 1.18M MOSFETs) drops from 446.5s to 368.2s (96t default) and 243.0s to 113.3s (64t `exp_fast`, $3.94\\times$ vs default baseline); `riscv_picorv32_120ns` (51.7K eqns) drops from 37.68s to 34.72s (16t) and 41.30s to 35.40s (32t); 1T `all7` passes 14/14 (default 7.85s / $2.82\\times$, `exp_fast` 2.29s / $9.66\\times$) with 20/20 regression tests passing.",
+    "citations": [
+      {
+        "authors": "Timothy A. Davis and Ekanathan Palamadai Natarajan",
+        "title": "Algorithm 907: KLU, A Direct Sparse Solver for Circuit Simulation Problems",
+        "venue": "ACM Transactions on Mathematical Software (TOMS), Vol. 37, No. 3, Article 36",
+        "year": 2010,
+        "url": "https://doi.org/10.1145/1824801.1824814",
+        "note": "Defines the BTF decomposition, left-looking Gilbert-Peierls LU factorization, and sparse refactoring architecture underlying `klu_refactor.c` and `klu_sptrsv.c`."
+      },
+      {
+        "authors": "C. T. Kelley",
+        "title": "Iterative Methods for Linear and Nonlinear Equations",
+        "venue": "SIAM Frontiers in Applied Mathematics, Vol. 16",
+        "year": 1995,
+        "url": "https://doi.org/10.1137/1.9781611970944",
+        "note": "Establishes convergence theory for inexact, chord, and quasi-Newton methods that justifies incremental Jacobian column reuse ($\\tau_{\\mathrm{rel}} = 1.5\\times 10^{-3}$) paired with iterative refinement."
+      },
+      {
+        "authors": "Joseph W. H. Liu",
+        "title": "The Role of Elimination Trees in Sparse Factorization",
+        "venue": "SIAM Journal on Matrix Analysis and Applications (SIMAX), Vol. 11, No. 1, pp. 134–172",
+        "year": 1990,
+        "url": "https://doi.org/10.1137/0611010",
+        "note": "Provides the elimination-tree and DAG dependency foundations governing sparse triangular solve level sets and BTF block-reach sparsity exploited by zero-RHS block skipping."
+      },
+      {
+        "authors": "Jongsoo Park, Mikhail Smelyanskiy, Narayanan Sundaram, and Pradeep Dubey",
+        "title": "Sparsifying Synchronization for High-Performance Shared-Memory Sparse Triangular Solver",
+        "venue": "International Supercomputing Conference (ISC 2014), LNCS Vol. 8488, pp. 124–140",
+        "year": 2014,
+        "url": "https://doi.org/10.1007/978-3-319-07518-1_8",
+        "note": "Analyzes shared-memory SpTRSV synchronization bottlenecks, motivating 1-CCD ($\\le 8$ threads, shared 32 MiB L3) clamping to prevent cross-CCD atomic snoop and barrier thrashing."
+      },
+      {
+        "authors": "N. B. G. Rabbat, A. L. Sangiovanni-Vincentelli, and H. Y. Hsieh",
+        "title": "A Multilevel Newton Algorithm with Macromodeling and Latency for the Analysis of Large-Scale Nonlinear Circuits in the Time Domain",
+        "venue": "IEEE Transactions on Circuits and Systems, Vol. CAS-26, No. 9, pp. 733–741",
+        "year": 1979,
+        "url": "https://doi.org/10.1109/TCS.1979.1084693",
+        "note": "Formulates circuit-level temporal latency exploitation underpinning the parallel active-block latent freezing (`BSIM4v{5,6}latentSync`) unlocked on SLS SoC decks."
+      }
+    ]
+  },
+  "a218e0a26": {
+    "algorithm_overview": "Fine-grained OpenMP parallelism inside `CKTload` and sparse LU hits a hard Amdahl's Law ceiling on small-to-medium analog and mixed-signal circuits ($N \\sim 10^2\\text{–}10^4$ equations), where a single Newton iteration takes tens of microseconds—comparable to multi-CCD OpenMP barrier latency ($1\\text{–}5\\ \\mu\\text{s}$) and the sequential critical path of scalar KLU solves. Yet real analog verification workloads expose massive coarse-grained concurrency along two orthogonal dimensions: (1) multi-design Process-Voltage-Temperature (PVT) parameter sweeps written as nested `.control` `foreach` loops, and (2) long-horizon transient integration $[0, T_{\\mathrm{end}}]$. Standard NGSPICE cannot exploit either axis via threads because its frontend interpreter (`plot_cur`, `cp_vset`), global device tables, and `CKTcircuit` structures carry pervasive mutable global state.\n\nCommit `a218e0a26` overcomes global-state non-reentrancy with zero invasive thread-safety rewrites by introducing a **Fork-Parallel PVT Foreach Engine** (`control_par_foreach.h`, hooked into `doblock()` in `control.c`). When `control_try_parallel_foreach` detects a nested `CO_FOREACH` AST chain (depth $\\le 8$) whose innermost body decomposes into $N_{\\mathrm{chunks}} \\ge 4$ independent `source ... remcirc; let <k> = <k> + 1` design blocks writing into pre-allocated permanent `plot_cur` vectors (`VF_PERMANENT`) with at least 16 total tasks, it allocates a single `MAP_SHARED | MAP_ANONYMOUS` `mmap` slab and forks $P = \\min(\\text{req\\_t}, N_{\\mathrm{chunks}}, 64)$ isolated single-threaded worker processes (`omp_set_num_threads(1)`). Linux virtual-memory Copy-on-Write (COW) shares read-only code and heap pages instantaneously with near-zero fork overhead, while each worker is pinned 1-to-1 to a distinct physical core via `sched_setaffinity` using OpenMP place discovery (`omp_get_num_places` / `omp_get_place_proc_ids`, bypassing the `OMP_PROC_BIND` single-CPU affinity trap). Crucially, the engine applies **design-outer / corner-inner loop interchange**: each worker iterates over its assigned design shard $[c_{\\mathrm{lo}}, c_{\\mathrm{hi}})$ as the outer loop and all PVT corners as the inner loop, maximizing warm-stash hit rate and L1/L2 cache locality before writing its disjoint slices back into shared memory for bit-exact equivalence to serial execution.\n\nFor single-circuit transient runs whose intra-timestep work is too small to saturate many cores, the same commit adds an opt-in **Fork-Parareal Parallel-in-Time Engine** (`dctran_parareal.h`, hooked into `DCtran()` in `dctran.c`, enabled via `NGSPICE_PARAREAL=1`). Based on the Lions-Maday-Turinici predictor-corrector framework, `dctran_run_parareal` partitions $[0, T_{\\mathrm{end}}]$ into $P \\le 64$ time slices $[T_j, T_{j+1}]$ of duration $\\Delta T = T_{\\mathrm{end}}/P$, optionally prepending a warm-up overlap $\\Delta T_{\\mathrm{ovl}} = \\alpha\\,\\Delta T$ (default $\\alpha = 0.15$) in single-iteration polishing mode ($K_{\\max} = 1$). First, a serial 1T coarse propagator $\\mathcal{G}$ integrates $[0, T_{\\mathrm{end}}]$ using `CKTexpFast = 1` at exact user tolerances (preserving digital latch states, comparator decisions, and PLL clock phase to $< 10^{-3}$) and captures both MNA node voltages (`CKTrhsOld`) and device companion states (`CKTstate0`) at every slice boundary via `parareal_on_accepted_point`.\n\nIn each Parareal iteration $k = 0, \\dots, K_{\\max} - 1$, the parent forks $P - j_{\\mathrm{conv}}$ isolated 1T COW workers pinned 1-to-1 to physical cores; every worker invokes the exact fine propagator $\\mathcal{F}$ with the full 1T optimization stack (`klu_jit_x64`, `Step0Delta`, `latentSync`) and streams accepted waveform samples `[t, rhs[1..neq-1]]` into a demand-paged `MAP_SHARED` `mmap` buffer (up to 128 MiB virtual per slice, `wf_cap` $\\in [256, 16384]$). Because communication occurs strictly once per time slice at `waitpid()`, multi-CCD and cross-socket xGMI latency is completely amortized over milliseconds to seconds of fine integration. After joining, the parent locks exact front slice $j_{\\mathrm{conv}}$, updates remaining boundaries via the serial coarse correction $U_{j+1}^{k+1} = \\mathcal{G}(U_j^{k+1}) + \\mathcal{F}(U_j^k) - \\mathcal{G}(U_j^k)$ (on both voltages and device states), advances $j_{\\mathrm{conv}}$ for every contiguous slice with $\\ell_\\infty$ jump $\\le \\varepsilon_{\\mathrm{pr}}$ (`2e-3`), and finally replays the concatenated fine waveforms transparently through `CKTdump()` into `job->TRANplot`.",
+    "equations": [
+      {
+        "label": "Parareal Predictor-Corrector Recurrence on Full DAE State",
+        "latex": "U_{j+1}^{k+1} = \\mathcal{G}\\bigl(T_{j+1}, T_j, U_j^{k+1}\\bigr) + \\mathcal{F}\\bigl(T_{j+1}, T_j, U_j^k\\bigr) - \\mathcal{G}\\bigl(T_{j+1}, T_j, U_j^k\\bigr), \\qquad U_j = \\begin{bmatrix} v_j \\\\ s_j \\end{bmatrix} \\in \\mathbb{R}^{N_{\\mathrm{eq}}} \\times \\mathbb{R}^{N_{\\mathrm{states}}}",
+        "explanation": "At Parareal iteration $k$, the exact fine propagator $\\mathcal{F}$ runs in parallel across all unconverged slices $j \\in [j_{\\mathrm{conv}}, P-1]$ via forked 1T workers, while the fast coarse propagator $\\mathcal{G}$ sequentially propagates boundary corrections forward across both MNA node/branch unknowns $v_j$ (`CKTrhsOld`) and companion energy-storage states $s_j$ (`CKTstate0`)."
+      },
+      {
+        "label": "Gander-Vandewalle Superlinear Convergence Bound",
+        "latex": "\\max_{1 \\le n \\le P} \\left\\| U_n^k - u(T_n) \\right\\| \\le \\frac{C^k}{k!} \\left(\\prod_{j=1}^{k}(P - j)\\right) \\bigl| R_{\\mathcal{F}}(\\lambda \\Delta T) - R_{\\mathcal{G}}(\\lambda \\Delta T) \\bigr|^k \\max_{n} \\left\\| U_n^0 - u(T_n) \\right\\|",
+        "explanation": "For dissipative circuit eigenmodes $\\mathrm{Re}(\\lambda) < 0$ (RC interconnects and damped MOSFET stages), the discrepancy between fine and coarse stability functions $|R_{\\mathcal{F}} - R_{\\mathcal{G}}|$ combined with the $1/k!$ factorial damping produces rapid superlinear convergence across slices, while front-locking ($j_{\\mathrm{conv}} \\ge k$) guarantees exactness in at most $P$ iterations."
+      },
+      {
+        "label": "Parareal Parallel Speedup & Warm-Overlap Latency Model",
+        "latex": "S_{\\mathrm{PR}}(P, K) = \\frac{P \\cdot T_{\\mathcal{F}}}{T_{\\mathcal{G}}^{\\mathrm{init}} + K (1 + \\alpha_{\\mathrm{ovl}}) T_{\\mathcal{F}} + (K - 1) T_{\\mathcal{G}}^{\\mathrm{upd}} + K\\, T_{\\mathrm{fork}}} \\;\\xrightarrow{K=1}\\; \\frac{P}{\\gamma P + (1 + \\alpha_{\\mathrm{ovl}}) + T_{\\mathrm{fork}}/T_{\\mathcal{F}}}",
+        "explanation": "Here $\\gamma = T_{\\mathcal{G}}^{\\mathrm{init}} / (P T_{\\mathcal{F}}) \\ll 1$ is the coarse-to-fine cost ratio, $\\alpha_{\\mathrm{ovl}} = \\Delta T_{\\mathrm{ovl}} / \\Delta T = 0.15$ is the warm-up overlap fraction (absorbing boundary startup transients before `t_dump_start`), and $T_{\\mathrm{fork}}$ is the COW process spawn+reap cost. Because $T_{\\mathrm{fork}} \\sim 0.2\\text{ ms} \\ll T_{\\mathcal{F}}$, interconnect latency is amortized by $10^3\\times$."
+      },
+      {
+        "label": "PVT Foreach Loop-Interchange Bijection & Disjoint Sharding",
+        "latex": "\\mathrm{idx}(c_i, c) = k_0 + c_i \\cdot N_{\\mathrm{chunks}} + c, \\qquad c \\in \\left[ \\left\\lfloor \\frac{w N_{\\mathrm{chunks}}}{P} \\right\\rfloor,\\, \\left\\lfloor \\frac{(w+1) N_{\\mathrm{chunks}}}{P} \\right\\rfloor \\right), \\quad c_i \\in \\{0,\\dots,C_{\\mathrm{tot}}-1\\}",
+        "explanation": "Worker $w \\in \\{0, \\dots, P-1\\}$ owns a contiguous shard of design chunks $c$ (outer loop for warm-stash and L1/L2 reuse) and sweeps all $C_{\\mathrm{tot}} = \\prod_d |V_d|$ PVT corner tuples $c_i$ (inner loop), writing strictly disjoint offsets $\\mathrm{idx}(c_i, c)$ into the `MAP_SHARED` slab to reproduce the exact serial corner-outer / design-inner `plot_cur` vector layout."
+      }
+    ],
+    "mechanism_steps": [
+      "In `control.c` (`doblock` `CO_FOREACH` case), invoke `control_try_parallel_foreach(bl)` (`control_par_foreach.h`), which walks nested `CO_FOREACH` loops up to `PAR_FOREACH_MAX_DEPTH = 8`, verifies that the body partitions into $N_{\\mathrm{chunks}} \\ge 4$ independent `source ... remcirc; let <k> = <k> + 1` blocks, resolves scalar counter `k_vec` via `control_expand_word_fast`, and collects all permanent real output vectors in `plot_cur` with length $\\ge k_0 + C_{\\mathrm{tot}} N_{\\mathrm{chunks}}$.",
+      "Discover allocated physical CPU IDs via `par_foreach_req_threads` (querying `omp_get_num_places()`/`omp_get_place_proc_ids()` first, falling back to `sched_getaffinity`), allocate a cache-line-aligned `MAP_SHARED | MAP_ANONYMOUS` `mmap` slab seeded with existing vector values, `fflush(NULL)`, and `fork()` $P = \\min(\\text{req\\_t}, N_{\\mathrm{chunks}}, 64)$ child processes.",
+      "Pin each PVT worker 1-to-1 to `cpus[w % ncpu]` via `sched_setaffinity`, set `omp_set_num_threads(1)`, execute design-outer / corner-inner `doblock` loops (preserving `control_try_peephole_probe`), copy only its disjoint `[c_lo, c_hi)` slice per corner into `shm_data`, mark `shm_ok[w] = 1`, and exit cleanly via `_exit(0)`; the parent reaps all children via `waitpid`, copies `shm_data` back into `plot_cur`, and advances `k_vec` and loop variables to final serial values.",
+      "In `dctran.c` (`DCtran`), intercept transient startup with `parareal_eligible(ckt, job)` (`NGSPICE_PARAREAL=1`, excluding XSPICE, sensitivity, probe-only, and stash runs) and dispatch `dctran_run_parareal(ckt, job)` (`dctran_parareal.h`), computing slice boundaries $T_b[0..P]$ and warm-up starts $T_{\\mathrm{warm}}[j] = \\max(0, T_b[j] - \\Delta T_{\\mathrm{ovl}})$.",
+      "Run the initial serial 1T coarse sweep $\\mathcal{G}$ (`CKTexpFast = 1`, exact user tolerances unless `NGSPICE_PARAREAL_COARSE_RELTOL` is set) via recursive `DCtran(ckt, 0)` with `g_pr.is_coarse = 1`; `parareal_reset_breaks` inserts every boundary as a hard breakpoint so `parareal_on_accepted_point` snapshots exact `(CKTrhsOld, CKTstate0)` pairs into `U_rhs` and `U_st`.",
+      "On each Parareal iteration $k < K_{\\max}$, fork $P - j_{\\mathrm{conv}}$ pinned 1T fine workers from `U_rhs[j], U_st[j]` (resetting `CKTorder = 1`, `CKTjobEpoch++`, and invalidating `KLUmatrixStep0Valid`/`KLUmatrixResCapValid` via `parareal_load_state`); workers integrate $[T_{\\mathrm{start}}, T_b[j+1]]$ at exact default tolerances, record post-warmup samples `[t, rhs[1..neq-1]]` into per-slice `MAP_SHARED` `WF_all`, and write terminal states to `F_rhs[j], F_st[j]`.",
+      "After `waitpid()`, lock exact front slice $j_{\\mathrm{conv}}$ (`U[j_conv+1] = F[j_conv]`), execute the serial coarse predictor-corrector loop with relaxed update tolerances when $k + 1 < K_{\\max}$, advance $j_{\\mathrm{conv}}$ while $\\max_i |U_{j+1,i}^{k+1} - U_{j+1,i}^k| \\le \\varepsilon_{\\mathrm{pr}}$, and finally replay all $P$ slices' waveforms sequentially through `CKTdump(ckt, t_pt, job->TRANplot)` while accumulating `STATnumIter`, `STATaccepted`, and `STATrejected`."
+    ],
+    "invariants": "OS process-level Copy-on-Write (COW) isolation guarantees zero data races on NGSPICE's global interpreter, device, and matrix state without mutex overhead. For Fork-Parallel PVT Foreach, disjoint output-slice mapping and per-chunk `remcirc` hygiene guarantee bit-exact equivalence to serial execution; if any worker exits abnormally or `mmap`/`fork` fails, `control_try_parallel_foreach` returns `FALSE` and falls back seamlessly to the standard sequential `CO_FOREACH` interpreter loop. For Fork-Parareal, every iteration strictly advances the exact converged front ($j_{\\mathrm{conv}} \\ge k + 1$), ensuring finite termination in at most $P$ iterations; if the coarse sweep fails, a fine worker fails, or `wf_overflow` triggers, `dctran_run_parareal` restores the exact $t = 0$ state (`CKTrhsOld`, `CKTstate0`, `CKTbreaks`, tolerances) and returns `-1` for transparent serial `DCtran` fallback. Measured scaling on dual-socket Zen 5: Fork-Parallel PVT achieves $17.4\\times$ multi-thread scaling on `opa1k_pvt16`; the `opt/experiment-MT` branch delivers 17.21s on the 16-cycle SAR ADC MT Hero at 32 threads and 34.90s on the 1.10M-equation `soc_tinycoral_io_sram_ecg` SLS benchmark at 48 cores.",
+    "citations": [
+      {
+        "authors": "Jacques-Louis Lions, Yvon Maday, and Gabriel Turinici",
+        "title": "A \"parareal\" in time discretization of PDE's",
+        "venue": "Comptes Rendus de l'Académie des Sciences - Series I - Mathematics, Vol. 332, No. 7, pp. 661–668",
+        "year": 2001,
+        "url": "https://doi.org/10.1016/S0764-4442(00)01793-6",
+        "note": "Introduces the original Parareal predictor-corrector recurrence $U_{j+1}^{k+1} = \\mathcal{G}(U_j^{k+1}) + \\mathcal{F}(U_j^k) - \\mathcal{G}(U_j^k)$ implemented directly in `dctran_parareal.h`."
+      },
+      {
+        "authors": "Martin J. Gander and Stefan Vandewalle",
+        "title": "Analysis of the Parareal Time-Parallel Time-Integration Method",
+        "venue": "SIAM Journal on Scientific Computing, Vol. 29, No. 2, pp. 556–578",
+        "year": 2007,
+        "url": "https://doi.org/10.1137/05064607X",
+        "note": "Establishes superlinear convergence bounds for diffusive/dissipative ODE systems and characterizes stability-function mismatch between coarse and fine integrators."
+      },
+      {
+        "authors": "Martin J. Gander",
+        "title": "50 Years of Time Parallel Time Integration",
+        "venue": "Multiple Shooting and Time Domain Decomposition Methods, Contributions in Mathematical and Computational Sciences, Vol. 9, Springer, pp. 69–113",
+        "year": 2015,
+        "url": "https://doi.org/10.1007/978-3-319-23321-5_3",
+        "note": "Surveys parallel-in-time speedup limits, coarse-to-fine cost ratio constraints, and overlap/shooting variants informing the warm-up overlap $\\Delta T_{\\mathrm{ovl}}$ design."
+      },
+      {
+        "authors": "N. B. G. Rabbat, A. L. Sangiovanni-Vincentelli, and H. Y. Hsieh",
+        "title": "A Multilevel Newton Algorithm with Macromodeling and Latency for the Analysis of Large-Scale Nonlinear Circuits in the Time Domain",
+        "venue": "IEEE Transactions on Circuits and Systems, Vol. CAS-26, No. 9, pp. 733–741",
+        "year": 1979,
+        "url": "https://doi.org/10.1109/TCS.1979.1084693",
+        "note": "Provides circuit-domain decomposition and DAE state-partitioning principles governing consistent restart of node voltages (`CKTrhsOld`) and companion states (`CKTstate0`) at time-slice boundaries."
+      }
+    ]
+  },
+  "94032d065": {
+    "algorithm_overview": "Fine-grained shared-memory sparse direct solvers (`klu_refactor`, `klu_sptrsv`) require hundreds to thousands of barrier synchronizations per linear solve across elimination-tree levels and BTF blocks. While manageable within a single 8-core Zen 5 CCD ($\\sim 25\\text{ ns}$ L3 latency), this fine-grained chatter collapses on high-latency hierarchical interconnects: multi-CCD Infinity Fabric/xGMI links ($\\sim 120\\text{–}200\\text{ ns}$), dual-socket NUMA fabrics ($\\sim 300\\text{–}400\\text{ ns}$), and multi-machine USB4/RDMA interconnects ($\\sim 2\\text{–}10\\ \\mu\\text{s}$). Commit `94032d065` introduces a complete **Coarse-Grained $D$-Way Schur-Complement Domain Decomposition** engine (`klu_dd.h`, 1,864 lines, integrated into `klusmp.c`), restructuring sparse factorization and solve so that all $D$ subdomains operate 100% independently with **only one coarse gather per factorization and two $O(m)$ coarse synchronizations per linear solve**.\n\nStage 1 (`dd_partition_mna_bbd`) rearranges the global Modified Nodal Analysis (MNA) matrix $A \\in \\mathbb{R}^{n \\times n}$ into exact **Bordered Block Diagonal (BBD)** form. After constructing the deduplicated symmetrized adjacency graph $G = |A| + |A^T|$, global high-fanout hub nodes ($\\deg(i) \\ge \\max(64, \\lfloor n/150 \\rfloor)$, capturing `VDD`, `VSS`, and global clocks) are extracted directly into the separator $\\Gamma$. The remaining vertices are recursively bisected into $D \\in \\{4, 8, 16, \\dots, 64\\}$ balanced subdomains via 2-pass George-Liu pseudo-peripheral BFS seeding followed by 2-pass Fiduccia-Mattheyses (FM) boundary-gain refinement (42% minimum side balance). A greedy minimum-vertex-cover pass promotes the higher cross-degree endpoint of every cut edge into $\\Gamma$, mathematically guaranteeing zero inter-domain edges ($A_{ij} = 0$ for $i \\neq j$). Crucially for MNA circuit matrices containing zero-diagonal branch equations (voltage sources, inductors, VCVS), a post-bisection structural nonsingularity rule retains any branch equation inside its subdomain when all coupled terminals belong to that same subdomain, and promotes straddling branch equations together with their incident terminals into $\\Gamma$ so every interior block $A_{dd}$ remains structurally nonsingular.\n\nStage 2 (`dd_factor_or_refactor`) executes local factorization and Schur assembly embarrassingly in parallel across all $D$ domains (`#pragma omp parallel for schedule(dynamic, 1) num_threads(D)`). Each domain $d$ gathers its interior CSC block $A_{dd}$ (sized to fit inside a single 32 MiB CCD L3 cache), interface blocks $B_d \\in \\mathbb{R}^{n_d \\times m_d}$ (CSC) and $C_d \\in \\mathbb{R}^{r_d \\times n_d}$ (CSR), checks a relative dirty-domain skip predicate ($\\tau_{\\mathrm{rel}} = 10^{-4}$ for $n \\ge 16384$) to bypass unchanged subcircuits completely, and factors/refactors $A_{dd} = L_d U_d$ with local KLU (guarded by `klu_rgrowth >= 1e-8`). When the global separator is compact ($m \\le 256$), each domain computes its exact local Schur contribution $S_d = C_d A_{dd}^{-1} B_d$ using an AVX-512 8-wide batched multi-RHS sparse triangular solver (`dd_klu_solve_batch_avx512`, using pre-allocated 64B-aligned `[n_d * 8]` buffers with `_mm512_cmp_pd_mask` zero-column skipping and `_mm512_fnmadd_pd` FMA updates), optionally caching $W_d = A_{dd}^{-1} B_d$ (when $m_d \\le 256$ and $n_d m_{d,\\mathrm{pad}} \\le 8\\text{M}$ doubles) so Phase-3 back-substitution collapses to a single AVX-512 GEMV (`x_d = y_d - W_d x_S`). After one coarse gather, the global separator $S = A_{\\Gamma\\Gamma} - \\sum_d S_d$ is factored via AVX-512 dense LU with partial pivoting (`dd_dense_lu_avx512`).\n\nWhen $m > 256$ (as on large post-PEX SoC matrices where separators span thousands of equations), forming dense $S \\in \\mathbb{R}^{m \\times m}$ and performing $O(m^3)$ LU is prohibitive. Commit `94032d065` switches automatically to a **Matrix-Free Right-Preconditioned FGMRES(64)** solver (`dd_solve_schur_fgmres`, up to 4 restarts, relative tolerance $10^{-10}$) where each Schur matvec $w = S z = A_{\\Gamma\\Gamma} z - \\sum_d C_d A_{dd}^{-1} (B_d z)$ executes in parallel across all $D$ domains via `dd_schur_matvec`. To precondition $S$ without materializing dense fill-in, `dd_build_mf_precond` constructs an ultra-sparse CSC preconditioner $M_S = A_{\\Gamma\\Gamma} - \\operatorname{diag}(\\hat{d}_S)$ factored with KLU, estimating the Schur diagonal $\\hat{d}_S$ in a single 8-wide AVX-512 batched triangular solve per domain via Hutchinson / Bekas-Kokiopoulou-Saad stochastic probing with fixed Xorshift64* Rademacher $\\pm 1$ probe vectors $Z \\in \\{-1, +1\\}^{m \\times 8}$.",
+    "equations": [
+      {
+        "label": "Exact Bordered Block Diagonal (BBD) MNA Permutation",
+        "latex": "P A P^T = \\begin{bmatrix} A_{00} & 0 & \\cdots & 0 & B_0 \\\\ 0 & A_{11} & \\cdots & 0 & B_1 \\\\ \\vdots & \\vdots & \\ddots & \\vdots & \\vdots \\\\ 0 & 0 & \\cdots & A_{D-1,D-1} & B_{D-1} \\\\ C_0 & C_1 & \\cdots & C_{D-1} & A_{\\Gamma\\Gamma} \\end{bmatrix}",
+        "explanation": "Hub extraction, recursive BFS+FM bisection, and minimum-vertex-cover promotion partition all $n$ MNA unknowns into $D$ completely decoupled interior blocks $A_{dd} \\in \\mathbb{R}^{n_d \\times n_d}$ coupled solely through the $m$-dimensional global separator $\\Gamma$ via sparse boundary operators $B_d$ and $C_d$."
+      },
+      {
+        "label": "N-Way Schur Complement Reduction & Two-Sync Exact Solve",
+        "latex": "S = A_{\\Gamma\\Gamma} - \\sum_{d=0}^{D-1} C_d A_{dd}^{-1} B_d, \\qquad S x_\\Gamma = b_\\Gamma - \\sum_{d=0}^{D-1} C_d A_{dd}^{-1} b_d, \\qquad x_d = A_{dd}^{-1}\\bigl(b_d - B_d x_\\Gamma\\bigr)",
+        "explanation": "Block Gaussian elimination decouples the global solve into three phases: independent local solves $y_d = A_{dd}^{-1} b_d$ and projections $g_d = C_d y_d$, Coarse Sync #1 ($O(m)$ reduce + separator solve for $x_\\Gamma$), and Coarse Sync #2 ($O(m)$ broadcast + independent back-substitution $x_d = y_d - W_d x_\\Gamma$ or $A_{dd}^{-1}(b_d - B_d x_\\Gamma)$)."
+      },
+      {
+        "label": "Matrix-Free Right-Preconditioned FGMRES(64) Subspace",
+        "latex": "z_j = M_S^{-1} v_j, \\qquad S Z_k = V_{k+1} \\bar{H}_k, \\qquad x_\\Gamma^{(k)} = x_\\Gamma^{(0)} + Z_k y_k, \\qquad y_k = \\arg\\min_{y \\in \\mathbb{R}^k} \\left\\| \\beta e_1 - \\bar{H}_k y \\right\\|_2",
+        "explanation": "For large separators ($m > 256$), Flexible GMRES with restart dimension $M = 64$ builds an orthonormal Arnoldi basis $V_{k+1}$ using matrix-free parallel Schur products `dd_schur_matvec` and right-preconditioned basis vectors $Z_k = M_S^{-1} V_k$, solving the $(k+1) \\times k$ Hessenberg least-squares system incrementally via Givens rotations."
+      },
+      {
+        "label": "AVX-512 8-Wide Stochastic Hutchinson Schur Diagonal Estimator",
+        "latex": "\\hat{d}_S = \\frac{1}{K} \\sum_{\\ell=1}^{K} z^{(\\ell)} \\odot \\left( \\sum_{d=0}^{D-1} C_d A_{dd}^{-1} B_d z^{(\\ell)} \\right), \\qquad z_i^{(\\ell)} \\stackrel{\\text{i.i.d.}}{\\sim} \\mathrm{Unif}\\{-1, +1\\}, \\qquad \\mathbb{E}[\\hat{d}_S] = \\operatorname{diag}\\!\\left(\\sum_{d=0}^{D-1} S_d\\right)",
+        "explanation": "Packing $K = 8$ Rademacher probe vectors into a single 512-bit AVX-512 register (`__m512d`) lets each subdomain estimate its diagonal Schur contribution $g_d$ in one batched triangular solve `dd_klu_solve_batch_avx512`, forming the sparse preconditioner $M_S = A_{\\Gamma\\Gamma} - \\operatorname{diag}(\\hat{d}_S)$ in $O(m)$ cross-domain communication with zero dense fill-in."
+      },
+      {
+        "label": "High-Latency Interconnect Solve Cost Model",
+        "latex": "T_{\\mathrm{solve}}^{\\mathrm{DD}} = 2 \\max_{0 \\le d < D} T_{\\mathrm{KLU}}(n_d) + 2 \\left( \\alpha_{\\mathrm{lat}} + \\frac{8 D m}{\\beta_{\\mathrm{bw}}} \\right) + T_{\\mathrm{sep}}(m)",
+        "explanation": "With only two $O(m)$ synchronization barriers per solve (total communication volume $16 D m$ bytes, independent of interior size $n$), interconnect latency $\\alpha_{\\mathrm{lat}}$ across CCDs ($0.2\\ \\mu\\text{s}$), sockets ($0.4\\ \\mu\\text{s}$), or USB4/RDMA ($2\\text{–}10\\ \\mu\\text{s}$) is amortized over full subdomain KLU solves rather than paid per elimination-tree level."
+      }
+    ],
+    "mechanism_steps": [
+      "Hook `klu_dd.h` into `klusmp.c` (`SMPluFac`, `klu_ir_solve_compressed`, `SMPkluChordSolve`, `SMPkluDeltaSolve`, `SMPdestroy`, `SMPdestroyKLUforCIDER`) via a thread-safe spinlocked pointer registry (`g_dd_table`), keeping `klu.h` ABI untouched; gate activation via opt-in `NGSPICE_DD=1` (`n >= 256`, `max_t >= 2`, real matrices only) and choose $D \\in \\{4, 8, 16, \\dots, 64\\}$ automatically or via `NGSPICE_DD_DOMAINS`.",
+      "Execute `dd_partition_mna_bbd` to build the deduplicated symmetrized graph $G = |A| + |A^T|$, extract hubs with $\\deg(i) \\ge \\max(64, \\lfloor n/150 \\rfloor)$, run recursive bisection with 2-pass pseudo-peripheral BFS seeding and 2-pass FM boundary-gain refinement (42% balance floor), promote a greedy vertex cover of cut edges into $\\Gamma$, and apply the post-bisection zero-diagonal branch nonsingularity rule.",
+      "Construct per-domain CSC $A_{dd}$, CSC $B_d$, CSR $C_d$, global COO $A_{\\Gamma\\Gamma}$, and direct index gather maps (`map_A`, `map_B`, `map_C`, `map_SS`), then run parallel symbolic analysis `klu_analyze` (AMD ordering) across all $D$ subdomains simultaneously.",
+      "In `dd_factor_or_refactor`, run all $D$ domains in parallel with `schedule(dynamic, 1)`: gather MNA values, skip quiescent domains whose relative change is $\\le 10^{-4}$ (when $n \\ge 16384$), execute `klu_refactor` with `klu_rgrowth >= 1e-8` validation (falling back to full `klu_factor` on pivot growth), and snapshot `Ax_prev`/`Bx_prev`/`Cx_prev`.",
+      "For dense separators ($m \\le 256$), assemble local $S_d = C_d A_{dd}^{-1} B_d$ in 8-column batches via `dd_klu_solve_batch_avx512` (zero-malloc `W_batch`/`X_batch` with AVX-512 zero-column masks), optionally caching $W_d = A_{dd}^{-1} B_d$ (`Wd_cache`), gather $S = A_{\\Gamma\\Gamma} - \\sum_d S_d$, and factor $S$ using AVX-512 16-wide unrolled `dd_dense_lu_avx512`.",
+      "For large separators ($m > 256$), compute each domain's 8-probe Rademacher Hutchinson Schur diagonal via one batched `dd_klu_solve_batch_avx512` pass, reduce the $O(m)$ diagonal sum into `M_Ax` (`M_S = A_SS - diag(S_hutch_diag)`), and factor/refactor ultra-sparse `M_S` via KLU (`ordering = 0`, `tol = 0.1`).",
+      "In `klu_dd_solve`, run Phase 1 independent local solves $y_d = A_{dd}^{-1} b_d$ and $g_d = C_d y_d$, execute Coarse Sync #1 to reduce $b_\\Gamma' = b_\\Gamma - \\sum_d g_d$ and solve $S x_\\Gamma = b_\\Gamma'$ via either `dd_dense_solve_avx512` or `dd_solve_schur_fgmres` (Modified Gram-Schmidt + Givens rotations + parallel `dd_schur_matvec`), and execute Coarse Sync #2 for parallel back-substitution via cached AVX-512 GEMV (`y_d - W_d x_\\Gamma`) or second local `klu_solve`."
+    ],
+    "invariants": "Minimum-vertex-cover promotion guarantees strictly zero cross-domain nonzeros in the BBD permutation (verified explicitly during Pass 1 matrix assembly, aborting cleanly if violated). The post-bisection zero-diagonal branch rule preserves structural nonsingularity of every local MNA block $A_{dd}$ by preventing orphaned voltage-source/inductor equations from decoupling from their terminal nodes. Local numeric refactoring enforces `klu_rgrowth >= 1e-8` before accepting reused pivots, automatically triggering fresh `klu_factor` on pivot shrinkage; dirty-domain skipping (`rel_tol = 1e-4` for $n \\ge 16384$) is disabled on initial factorizations and configurable via `NGSPICE_DD_RELTOL`. Complexity per solve scales as $O(\\max_d \\mathrm{nnz}(L_d + U_d) + T_{\\mathrm{sep}}(m))$ with exact communication volume $16 D m$ bytes per solve. Known v1 numerical limitations—unequilibrated dense LU on 12-order MNA scaling, right-preconditioned FGMRES residual bias toward $1\\text{ V}$ branch rows over $10^{-12}\\text{ A}$ KCL rows, and 8-probe Hutchinson variance—are systematically resolved in DD v6 (`183bc85ff`).",
+    "citations": [
+      {
+        "authors": "Alan George",
+        "title": "Nested Dissection of a Regular Finite Element Mesh",
+        "venue": "SIAM Journal on Numerical Analysis, Vol. 10, No. 2, pp. 345–363",
+        "year": 1973,
+        "url": "https://doi.org/10.1137/0710032",
+        "note": "Establishes recursive vertex-separator dissection that bounds separator size $m \\ll n$ and enables independent subdomain elimination."
+      },
+      {
+        "authors": "Youcef Saad",
+        "title": "A Flexible Inner-Outer Preconditioned GMRES Algorithm",
+        "venue": "SIAM Journal on Scientific Computing, Vol. 14, No. 2, pp. 461–469",
+        "year": 1993,
+        "url": "https://doi.org/10.1137/0914028",
+        "note": "Defines the right-preconditioned Flexible GMRES (FGMRES) subspace iteration (`V`, `Z`, `H` recurrence) implemented in `dd_solve_schur_fgmres`."
+      },
+      {
+        "authors": "M. F. Hutchinson",
+        "title": "A stochastic estimator of the trace of the influence matrix for Laplacian smoothing splines",
+        "venue": "Communications in Statistics - Simulation and Computation, Vol. 19, No. 2, pp. 433–450",
+        "year": 1990,
+        "url": "https://doi.org/10.1080/03610919008812866",
+        "note": "Introduces the minimum-variance Rademacher $\\pm 1$ stochastic estimator underlying the matrix-free Schur probing vectors `S_probe_z`."
+      },
+      {
+        "authors": "C. Bekas, E. Kokiopoulou, and Y. Saad",
+        "title": "An estimator for the diagonal of a matrix",
+        "venue": "Applied Numerical Mathematics, Vol. 57, No. 11–12, pp. 1214–1229",
+        "year": 2007,
+        "url": "https://doi.org/10.1016/j.apnum.2007.01.003",
+        "note": "Extends Hutchinson's trace estimator to unbiased matrix-diagonal extraction $\\hat{d} = \\frac{1}{K}\\sum z_\\ell \\odot (A z_\\ell)$, directly powering the AVX-512 8-wide Schur diagonal preconditioner `M_S`."
+      },
+      {
+        "authors": "Andrea Toselli and Olof Widlund",
+        "title": "Domain Decomposition Methods — Algorithms and Theory",
+        "venue": "Springer Series in Computational Mathematics, Vol. 34, Springer-Verlag",
+        "year": 2005,
+        "url": "https://doi.org/10.1007/b137868",
+        "note": "Provides the definitive mathematical framework for non-overlapping Schur-complement substructuring, BBD elimination, and iterative Krylov solvers on interface systems."
+      }
+    ]
+  },
+  "183bc85ff": {
+    "algorithm_overview": "Deploying DD v1 (`94032d065`) onto production 1.10M-equation post-PEX SoC transient and DC operating-point workloads revealed four severe numerical and architectural scaling limits: (1) MNA circuit matrices span 12 orders of magnitude between $O(1\\text{ V})$ voltage-source branch equations and $O(10^{-12}\\text{ A})$ subthreshold KCL rows, which degraded unequilibrated dense LU pivoting and rendered Right-Preconditioned FGMRES blind to $10^{-12}\\text{ A}$ KCL residuals inside the unscaled $\\|\\tilde{b}_\\Gamma - S x_\\Gamma\\|_2$ norm; (2) medium separators ($256 < m$ with bounded per-domain width $\\max_d m_d \\le 640$) suffered high Krylov iteration counts under diagonal-only Hutchinson preconditioning yet were too large for $O(m^3)$ dense LU; (3) allocating subdomain buffers serially on thread 0 pinned all memory onto Socket 0 DRAM, saturating cross-socket xGMI links on dual-socket servers; and (4) flat $D$-way partitioning causes root separator size $m$ to grow superlinearly with $D$ across sockets or USB4-RDMA nodes. Commit `183bc85ff` (DD v6) resolves all four bottlenecks in `klu_dd.h` and `klusmp.c`.\n\nFirst, to guarantee rock-solid numerical accuracy across 12-order MNA scaling, `dd_dense_lu_avx512` adds AVX-512 **row-max equilibration** (`S_rscale[i] = 1 / max_j |S[i,j]|`) before partial pivoting and 16-wide unrolled rank-1 updates (OpenMP-parallelized for trailing blocks $\\ge 128 \\times 128$), with `dd_dense_solve_avx512` applying `rscale` before $P, L, U$ solves. For iterative separator solves, `dd_solve_schur_fgmres` is upgraded from right-preconditioned FGMRES to **Left-Preconditioned Voltage-Norm GMRES(64)** solving $M_S^{-1} S x_\\Gamma = M_S^{-1} \\tilde{b}_\\Gamma$. Left multiplication by $M_S^{-1}$ converts every heterogeneous row—both $1\\text{ V}$ branch constraints and $10^{-12}\\text{ A}$ KCL equations—into uniform Voltage units, restoring quadratic Newton-Raphson DC OP and transient convergence. Inner iterations target $10^{-10}\\|M_S^{-1} \\tilde{b}_\\Gamma\\|_2$, and after up to 4 restarts an explicit verification gate checks finiteness and $\\|M_S^{-1}(\\tilde{b}_\\Gamma - S x_\\Gamma)\\|_2 \\le 10^{-8}\\|M_S^{-1} \\tilde{b}_\\Gamma\\|_2$; on any failure, `rhs` is left untouched, `n_gmres_fallbacks` increments, and `klusmp.c` invokes `klu_dd_fallback_ensure_numeric` for a **transparent exact KLU fallback** across `klu_ir_solve_compressed`, `SMPkluChordSolve`, and `SMPkluDeltaSolve`.\n\nSecond, DD v6 establishes a four-mode adaptive separator hierarchy controlled by $(m, \\max_d m_d)$: (1) **Dense AVX-512 Equilibrated LU** for $m \\le 256$; (2) **Exact Sparse Schur KLU** (`is_exact_S = 1`, `drop_tol = 0.0`, 0 GMRES iterations) for $256 < m \\le 512$ and $\\max_d m_d \\le 640$; (3) **Thresholded Sparse-Drop Schur Preconditioner** (`use_sparse_S = 1`, `drop_tol = 1e-2`, overridable via `NGSPICE_DD_DROP` and `NGSPICE_DD_SPARSE_CAP = 640`) for $m > 512$ and $\\max_d m_d \\le 640$; and (4) **Multi-Batch Matrix-Free Hutchinson Preconditioner** (upgraded from 8 to 32 Rademacher probes = 4 AVX-512 batches via `n_hutch_batches = 4`, cutting estimator variance by $4\\times$) when $\\max_d m_d > 640$. In `dd_build_sparse_schur_precond`, each domain's dense $S_d$ is pruned column-wise keeping entries $|(S_d)_{rc}| > \\tau_{\\mathrm{drop}} \\max_{r'} |(S_d)_{r'c}|$, deduplicated into sparse CSC $M_S$ with precomputed $O(1)$ scatter maps (`sd_to_S_ax`, `SS_to_M_ax`), and factored with KLU (`tol = 0.01`)—yielding a $9\\times$ faster separator factor while retaining strong off-diagonal Schur coupling for rapid Left-GMRES convergence. Large-separator Krylov BLAS primitives (`dd_vec_dot`, `dd_vec_axpy`) also auto-parallelize with OpenMP when $m \\ge 16384$.\n\nThird, `klu_dd_build_from_csc` eliminates cross-socket NUMA thrashing by moving every subdomain array allocation (`Ax`, `Ax_prev`, `Bx`, `Cx`, `Sd`, `W_batch`, `X_batch`, `y_loc`, `b_loc`, `g_loc`, `Wd_cache`) and its `memset(..., 0, ...)` first-touch initialization inside the `#pragma omp parallel for schedule(static) num_threads(D)` symbolic-analysis loop. Under Linux first-touch physical page placement, each domain's matrices and scratch buffers reside strictly in the local NUMA DRAM attached to the socket and CCD executing that domain.\n\nFinally, DD v6 introduces opt-in **2-Level Hierarchical Tree-DD / Distributed Subtree LU** (`NGSPICE_DD_TREE=1`, `NGSPICE_DD_COARSE` defaulting to $D_{\\mathrm{coarse}} = 2$, enabling `omp_set_max_active_levels(2)`). Rather than flatly cutting $D$ domains at the root, `klu_dd_build_from_csc` partitions the circuit into $D_{\\mathrm{coarse}}$ coarse super-domains (mapping 1-to-1 to physical sockets or USB4-RDMA machines) and recursively attaches a nested `KLUDDContext *child_dd` (`tree_level = 1`) decomposing each super-domain into $D_{\\mathrm{sub}} = D / D_{\\mathrm{coarse}}$ leaf domains (for $n_d \\ge 512$). Because a 2-way root bisection severs far fewer global nets than a flat 16-way or 64-way cut, the root separator shrinks by $30.1\\times$ and cross-socket / USB4-RDMA communication volume drops by $481\\times$, enabling $7.74\\times$ local-factor scaling from 8 to 128 cores on the 1.10M-equation TinyCoral SoC benchmark.",
+    "equations": [
+      {
+        "label": "Row-Equilibrated AVX-512 Dense Schur LU ($m \\le 256$)",
+        "latex": "D_r S = P^T L U, \\qquad (D_r)_{ii} = \\frac{1}{\\max_{0 \\le j < m} |S_{ij}|}, \\qquad U x_\\Gamma = L^{-1} P \\bigl( D_r \\tilde{b}_\\Gamma \\bigr)",
+        "explanation": "Row-max equilibration $D_r$ rescales heterogeneous MNA separator rows (ranging from $10^{-12}\\text{ S}$ subthreshold conductances to $10^{0}$ branch equations) to unit $\\ell_\\infty$ norm prior to partial pivoting, bounding pivot growth and preventing catastrophic cancellation in AVX-512 dense LU."
+      },
+      {
+        "label": "Left-Preconditioned Voltage-Norm GMRES & Newton-Safety Gate",
+        "latex": "M_S^{-1} S x_\\Gamma = M_S^{-1} \\tilde{b}_\\Gamma, \\qquad \\frac{\\left\\| M_S^{-1}\\bigl(\\tilde{b}_\\Gamma - S x_\\Gamma\\bigr) \\right\\|_2}{\\left\\| M_S^{-1} \\tilde{b}_\\Gamma \\right\\|_2} \\le \\varepsilon_{\\mathrm{gate}} = 10^{-8}",
+        "explanation": "Left preconditioning by $M_S^{-1}$ maps the residual norm from raw mixed-unit currents/voltages into uniform Voltage units, ensuring $10^{-12}\\text{ A}$ KCL equations are solved to full Newton precision (inner Krylov target $10^{-10}$, post-restart acceptance gate $10^{-8}$; failure triggers zero-corruption exact KLU fallback)."
+      },
+      {
+        "label": "Column-Relative Thresholded Sparse-Drop Schur Preconditioner",
+        "latex": "M_S = A_{\\Gamma\\Gamma} - \\sum_{d=0}^{D-1} \\mathcal{T}_{\\tau}(S_d), \\qquad \\bigl[\\mathcal{T}_{\\tau}(S_d)\\bigr]_{rc} = \\begin{cases} (S_d)_{rc}, & |(S_d)_{rc}| > \\tau_{\\mathrm{drop}} \\max_{r'} |(S_d)_{r'c}| \\text{ or } r = c \\\\ 0, & \\text{otherwise} \\end{cases}",
+        "explanation": "For $m > 512$ and $\\max_d m_d \\le 640$, dropping weak Schur entries below $\\tau_{\\mathrm{drop}} = 10^{-2}$ per local column preserves dominant off-diagonal interface coupling in ultra-sparse CSC form, accelerating separator KLU factorization by $9\\times$ while keeping Left-GMRES iteration counts low (for $256 < m \\le 512$, $\\tau_{\\mathrm{drop}} = 0$ gives exact sparse Schur with 0 GMRES iterations)."
+      },
+      {
+        "label": "Multi-Batch AVX-512 Hutchinson Variance Reduction ($K = 8 N_{\\mathrm{bat}} = 32$)",
+        "latex": "\\operatorname{Var}\\!\\left([\\hat{d}_S]_i\\right) = \\frac{2}{K} \\sum_{j \\neq i} \\left( \\sum_{d=0}^{D-1} (S_d)_{ij} \\right)^2 = \\frac{1}{4 N_{\\mathrm{bat}}} \\sum_{j \\neq i} \\left( \\sum_{d=0}^{D-1} (S_d)_{ij} \\right)^2",
+        "explanation": "Upgrading from $N_{\\mathrm{bat}} = 1$ (8 probes) in DD v1 to $N_{\\mathrm{bat}} = 4$ (32 Rademacher probes across four 8-wide AVX-512 batches, configurable via `NGSPICE_DD_PROBES`) cuts stochastic diagonal estimator variance by $4\\times$ on ultra-wide separators ($\\max_d m_d > 640$)."
+      },
+      {
+        "label": "2-Level Hierarchical Tree-DD Recursive Schur Complement ($D = D_{\\mathrm{coarse}} \\times D_{\\mathrm{sub}}$)",
+        "latex": "S_{\\mathrm{root}} = A_{\\Gamma_0 \\Gamma_0} - \\sum_{c=0}^{D_{\\mathrm{coarse}}-1} C_c A_{cc}^{-1} B_c, \\qquad P_c A_{cc} P_c^T = \\begin{bmatrix} \\operatorname{blkdiag}\\bigl(A_{c,0}, \\dots, A_{c,D_{\\mathrm{sub}}-1}\\bigr) & B_c^{\\mathrm{loc}} \\\\ C_c^{\\mathrm{loc}} & A_{\\Gamma_c \\Gamma_c} \\end{bmatrix}",
+        "explanation": "Each coarse super-domain $A_{cc}$ (mapped to one NUMA socket or USB4-RDMA node) is itself solved recursively via a child DD context (`child_dd`) across $D_{\\mathrm{sub}}$ local leaves. Only $S_{\\mathrm{root}}$ traverses high-latency inter-socket/RDMA fabrics, cutting root separator size by $30.1\\times$ and cross-fabric traffic by $481\\times$."
+      }
+    ],
+    "mechanism_steps": [
+      "Upgrade `dd_dense_lu_avx512` and `dd_dense_solve_avx512` with `S_rscale` row-max equilibration (vectorized via `_mm512_mul_pd`) prior to partial pivoting and rank-1 updates, fixing 12-order MNA scaling distortion on dense separators ($m \\le 256$).",
+      "Replace right-preconditioned FGMRES in `dd_solve_schur_fgmres` with Left-Preconditioned Voltage-Norm GMRES(64): precondition `V[0] = M_S^{-1} rhs` and every Arnoldi step `w = M_S^{-1} (S v_j)` via `klu_solve(S_Sym, S_Num, ...)`, update `x += sum_j y_j V_j`, and enforce a strict post-restart verification gate (`||M_S^{-1}(rhs - S x)||_2 <= 1e-8 * bnorm` and all finite), returning `0` with `rhs` untouched upon failure.",
+      "Add `klu_dd_fallback_ensure_numeric(KLUmatrix *km)` in `klusmp.c` and guard all three DD solve entry points (`klu_ir_solve_compressed`, `SMPkluChordSolve`, `SMPkluDeltaSolve`) so that any GMRES gate miss transparently refactors or factors the global KLU matrix and completes the exact linear solve without aborting Newton-Raphson.",
+      "Implement the 4-mode separator selector in `klu_dd_build_from_csc` (`use_dense_S` for $m \\le 256$; `use_sparse_S = 1, is_exact_S = 1` for $256 < m \\le 512$ and $\\max_d m_d \\le 640$; `use_sparse_S = 1, is_exact_S = 0` with `drop_tol = 1e-2` for $m > 512$ and $\\max_d m_d \\le 640$; `mf-gmres` with 32-probe 4-batch AVX-512 Hutchinson otherwise) and build `dd_build_sparse_schur_precond` with $O(1)$ scatter maps `sd_to_S_ax` and `SS_to_M_ax`.",
+      "Parallelize `dd_vec_dot` and `dd_vec_axpy` via OpenMP whenever $m \\ge 16384$ and tighten local `klu_rgrowth` refactor threshold in `dd_factor_or_refactor` from `1e-8` to `1e-10` to avoid unnecessary full local refactorizations while maintaining numeric stability.",
+      "Move all per-domain heap allocations (`Ax`, `Ax_prev`, `Bx`, `Cx`, `Sd`, `W_batch`, `X_batch`, `y_loc`, `b_loc`, `g_loc`, `Wd_cache`) and `memset` zero-initializations inside the `#pragma omp parallel for schedule(static) num_threads(D)` symbolic-analysis loop in `klu_dd_build_from_csc` to enforce strict Linux NUMA first-touch physical page locality.",
+      "Refactor `klu_dd_build_and_factor` to split $D$ into $D_{\\mathrm{coarse}} \\times D_{\\mathrm{sub}}$ when `NGSPICE_DD_TREE=1` (`omp_set_max_active_levels(2)`), recursively constructing `s->child_dd = klu_dd_build_from_csc(..., D_sub_req, 0, tree_level + 1, ...)` for domains with $n_d \\ge 512$ and dispatching local solves through `dd_sub_solve1` / `dd_sub_solve_batch` into `dd_solve_ctx(s->child_dd, ...)`.",
+      "Extend `[KLU_DD] SUMMARY` telemetry to report exact separator mode (`dense`, `sparse-exact`, `sparse-drop`, `mf-gmres`), nested tree geometry (`tree_children x D_sub`), average GMRES iterations, and fallback counts (`fb`)."
+    ],
+    "invariants": "Row equilibration bounds dense pivot growth across 12-order MNA row scaling; Left-Preconditioned Voltage-Norm GMRES guarantees uniform convergence across both $1\\text{ V}$ branch equations and $10^{-12}\\text{ A}$ KCL equations with a strict $10^{-8}$ relative residual gate and non-destructive exact KLU fallback (`klu_dd_fallback_ensure_numeric`), preserving bit-safe Newton-Raphson convergence even on severely ill-conditioned operating points. Exact sparse Schur mode ($256 < m \\le 512$, $\\max_d m_d \\le 640$) solves $S x_\\Gamma = \\tilde{b}_\\Gamma$ directly in 0 GMRES iterations; sparse-drop mode (`drop_tol = 1e-2`) cuts separator factorization cost by $9\\times$. NUMA first-touch guarantees local DRAM residency for every subdomain's factors and scratch buffers. Measured on dual-socket AMD EPYC 9B45 (Zen 5) running the 1.10M-equation, 735K-MOSFET `soc_tinycoral_io_sram_ecg` benchmark: DD v6 reaches 42.12s wall time at 64 cores, scales local factorization by $7.74\\times$ from 8 to 128 cores, and 2-Level Tree-DD shrinks the root separator by $30.1\\times$ while reducing cross-socket / USB4-RDMA communication traffic by $481\\times$.",
+    "citations": [
+      {
+        "authors": "Youcef Saad and Martin H. Schultz",
+        "title": "GMRES: A Generalized Minimal Residual Algorithm for Solving Nonsymmetric Linear Systems",
+        "venue": "SIAM Journal on Scientific and Statistical Computing, Vol. 7, No. 3, pp. 856–869",
+        "year": 1986,
+        "url": "https://doi.org/10.1137/0907058",
+        "note": "Defines the restarted GMRES Arnoldi + Givens-rotation formulation and left-preconditioned minimal-residual convergence properties used in Voltage-Norm `dd_solve_schur_fgmres`."
+      },
+      {
+        "authors": "Nicholas J. Higham",
+        "title": "Accuracy and Stability of Numerical Algorithms (2nd Edition)",
+        "venue": "Society for Industrial and Applied Mathematics (SIAM)",
+        "year": 2002,
+        "url": "https://doi.org/10.1137/1.9780898718027",
+        "note": "Analyzes backward stability of LU factorization with partial pivoting and row equilibration (`S_rscale`) for badly scaled linear systems spanning many orders of magnitude."
+      },
+      {
+        "authors": "Patrick R. Amestoy, Iain S. Duff, Jean-Yves L'Excellent, and Jacko Koster",
+        "title": "A Fully Asynchronous Multifrontal Solver Using Distributed Dynamic Scheduling",
+        "venue": "SIAM Journal on Matrix Analysis and Applications (SIMAX), Vol. 23, No. 1, pp. 15–41",
+        "year": 2001,
+        "url": "https://doi.org/10.1137/S0895479899358194",
+        "note": "Establishes distributed multifrontal elimination-tree decomposition (MUMPS) and hierarchical Schur-complement assembly principles inspiring 2-Level Tree-DD."
+      },
+      {
+        "authors": "Xiaoye S. Li and James W. Demmel",
+        "title": "SuperLU_DIST: A Scalable Distributed-Memory Sparse Direct Solver for Unsymmetric Linear Systems",
+        "venue": "ACM Transactions on Mathematical Software (TOMS), Vol. 29, No. 2, pp. 110–140",
+        "year": 2003,
+        "url": "https://doi.org/10.1145/779359.779361",
+        "note": "Introduces static equilibration, distributed unsymmetric sparse LU, and communication-minimizing subdomain mapping relevant to NUMA first-touch and hierarchical Tree-DD."
+      },
+      {
+        "authors": "Pieter Ghysels, Xiaoye S. Li, François-Henry Rouet, Samuel Williams, and Artem Napov",
+        "title": "An Efficient Multicore Implementation of a Novel HSS-Structured Multifrontal Solver Using Randomized Sampling",
+        "venue": "SIAM Journal on Scientific Computing, Vol. 38, No. 5, pp. S358–S384",
+        "year": 2016,
+        "url": "https://doi.org/10.1137/15M1010117",
+        "note": "Demonstrates hierarchical separator compression and randomized probing (STRUMPACK) to break the $O(m^3)$ separator bottleneck, directly paralleling thresholded sparse-drop Schur preconditioning and multi-batch randomized probing."
+      }
+    ]
+  }
+}
