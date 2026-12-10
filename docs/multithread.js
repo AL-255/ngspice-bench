@@ -339,6 +339,34 @@
   const mtHiddenSeries = new Set();
   const slsHiddenSeries = new Set();
 
+  function addPlotLabelBackdrops(container) {
+    const svg = container && container.querySelector("svg");
+    if (!svg) return;
+    const ns = "http://www.w3.org/2000/svg";
+    svg.querySelectorAll("text.plot-label-bg").forEach((txt) => {
+      try {
+        const bb = txt.getBBox();
+        if (!bb || bb.width <= 0 || bb.height <= 0) return;
+        const padX = 4;
+        const padY = 2;
+        const rect = document.createElementNS(ns, "rect");
+        rect.setAttribute("x", (bb.x - padX).toFixed(1));
+        rect.setAttribute("y", (bb.y - padY).toFixed(1));
+        rect.setAttribute("width", (bb.width + padX * 2).toFixed(1));
+        rect.setAttribute("height", (bb.height + padY * 2).toFixed(1));
+        rect.setAttribute("rx", "4");
+        rect.setAttribute("ry", "4");
+        rect.setAttribute("fill", "var(--surface)");
+        rect.setAttribute("fill-opacity", "0.84");
+        rect.setAttribute("stroke", "var(--border)");
+        rect.setAttribute("stroke-opacity", "0.55");
+        rect.setAttribute("stroke-width", "0.75");
+        rect.setAttribute("pointer-events", "none");
+        txt.parentNode.insertBefore(rect, txt);
+      } catch (_) {}
+    });
+  }
+
   function renderBarChart(rows, workload) {
     const container = $("mt-scaling-chart-container");
     const legendEl = $("mt-scaling-legend");
@@ -663,7 +691,7 @@
       }
     }
     endLabels.forEach((lbl) => {
-      svgHtml += `<text x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="10.5" font-family="var(--mono)" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× (${esc(lbl.commit)})</text>`;
+      svgHtml += `<text class="plot-label-bg" x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="10.5" font-family="var(--mono)" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× (${esc(lbl.commit)})</text>`;
     });
 
     // Hover vertical rule, active point ring & interactive columns
@@ -681,6 +709,7 @@
 
     svgHtml += `</svg>`;
     container.innerHTML = svgHtml;
+    addPlotLabelBackdrops(container);
 
     // Bind single-trace hover tooltip + vertical rule + active point ring
     const hoverLine = container.querySelector("#mt-hover-line");
@@ -2078,7 +2107,7 @@
     }
     peakLabels.forEach((lbl) => {
       const midDur = lbl.singlePtDur ? ` · ${esc(lbl.singlePtDur)}` : "";
-      svgHtml += `<text x="${lbl.px.toFixed(1)}" y="${lbl.py.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}×${midDur} <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)} @ ${lbl.cores}${esc(lbl.unitSuffix || "c")})</tspan></text>`;
+      svgHtml += `<text class="plot-label-bg" x="${lbl.px.toFixed(1)}" y="${lbl.py.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}×${midDur} <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)} @ ${lbl.cores}${esc(lbl.unitSuffix || "c")})</tspan></text>`;
     });
 
     // Sort right-gutter end-of-line labels top-to-bottom and enforce >= 16px vertical separation
@@ -2113,11 +2142,11 @@
       }
       const endUnit = lbl.series && lbl.series.id && lbl.series.id.startsWith("cuda_") ? "u" : "c";
       if (lbl.singlePtDur) {
-        svgHtml += `<text x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× · ${esc(lbl.singlePtDur)} <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)} @ ${lbl.singlePtCores}${endUnit})</tspan></text>`;
+        svgHtml += `<text class="plot-label-bg" x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× · ${esc(lbl.singlePtDur)} <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)} @ ${lbl.singlePtCores}${endUnit})</tspan></text>`;
       } else if (lbl.endCores < maxAxisCore) {
-        svgHtml += `<text x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)} @ ${lbl.endCores}${endUnit})</tspan></text>`;
+        svgHtml += `<text class="plot-label-bg" x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)} @ ${lbl.endCores}${endUnit})</tspan></text>`;
       } else {
-        svgHtml += `<text x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)})</tspan></text>`;
+        svgHtml += `<text class="plot-label-bg" x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)})</tspan></text>`;
       }
     });
 
@@ -2142,6 +2171,7 @@
 
     svgHtml += `</svg>`;
     container.innerHTML = svgHtml;
+    addPlotLabelBackdrops(container);
 
     const hoverRule = container.querySelector("#scaling-hover-rule");
     const hoverRing = container.querySelector("#scaling-hover-ring");
