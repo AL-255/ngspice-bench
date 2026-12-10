@@ -200,10 +200,10 @@
             <tr>
               <td><strong>TinyCoral IO+SRAM</strong> (1.10M)</td>
               <td>KLU-std (baseline)</td>
-              <td class="num">8 &rarr; 64t</td>
-              <td class="num">45.6 &rarr; 41.5</td>
+              <td class="num">8 &rarr; 128t</td>
+              <td class="num">45.6 &rarr; 106.7</td>
               <td class="num">&mdash;</td>
-              <td class="num">9.68 &rarr; <strong>18.73</strong> (1.93&times; slower)</td>
+              <td class="num">9.68 &rarr; <strong>68.19</strong> (7.0&times; slower)</td>
               <td class="num">&mdash;</td>
               <td class="num">Fine-grained</td>
               <td class="num">0</td>
@@ -212,14 +212,14 @@
             <tr>
               <td><strong>TinyCoral IO+SRAM</strong> (1.10M)</td>
               <td>DD Flat (V6, <code>mf-gmres</code>)</td>
-              <td class="num">8 &rarr; 32t (D=8..32)</td>
-              <td class="num">106.2 &rarr; <strong>59.7</strong> (1.78&times;)</td>
-              <td class="num">4.03 &rarr; <strong>0.86</strong> (4.70&times;)</td>
-              <td class="num">64.8 &rarr; <strong>34.0</strong> (1.90&times; faster)</td>
-              <td class="num">53.9K &rarr; 113.3K</td>
-              <td class="num">6.7 &rarr; 56.7 MB</td>
+              <td class="num">8 &rarr; 96t (D=8..64)</td>
+              <td class="num">106.2 &rarr; <strong>59.7</strong> (32t) / 124.8 (96t)</td>
+              <td class="num">4.03 &rarr; <strong>0.52</strong> (<strong>7.74&times;</strong>)</td>
+              <td class="num">64.8 &rarr; <strong>34.0</strong> (32t) / 97.1 (96t)</td>
+              <td class="num">53.9K &rarr; 134.2K</td>
+              <td class="num">6.7 &rarr; 134.2 MB</td>
               <td class="num">10.9 &ndash; 12.3</td>
-              <td class="col-acc">PASS (11/11)</td>
+              <td class="col-acc">PASS (D=8..64)</td>
             </tr>
             <tr>
               <td><strong>TinyCoral IO+SRAM</strong> (1.10M)</td>
