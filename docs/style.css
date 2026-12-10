@@ -1110,7 +1110,7 @@ code {
 
 .scaling-legend {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 5px 8px;
   width: 100%;
   font-size: 11.5px;
@@ -1164,9 +1164,9 @@ code {
 .legend-label {
   flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: break-word;
+  line-height: 1.3;
   font-weight: 600;
 }
 
