@@ -1570,7 +1570,10 @@
       }
     }
 
-    const builds = Array.isArray(wObj.builds) ? wObj.builds : [];
+    const SLS_EXCLUDED_BUILD_IDS = new Set(["787bf6739", "d2d76d1cc", "m6_56614c131"]);
+    const builds = (Array.isArray(wObj.builds) ? wObj.builds : []).filter(
+      (b) => !SLS_EXCLUDED_BUILD_IDS.has(b.id)
+    );
     renderScalingLegend(wObj, builds);
 
     const presentDefs = SCALING_SERIES_DEFS.filter((def) => {
@@ -1832,12 +1835,15 @@
       <text x="${x8.toFixed(2)}" y="${margin.top - 12}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--muted)">1 CCD (8 cores · 32 MiB L3)</text>
     `;
 
-    // X axis ticks and labels
+    // X axis vertical grid lines, ticks and labels
     axisCores.forEach((c) => {
       const xPos = getX(c);
       const hasPt = presentCoreSet.has(c);
       const labelFill = hasPt ? "var(--text)" : "var(--muted)";
       const labelOpacity = hasPt ? "1" : "0.55";
+      if (c !== 8) {
+        svgHtml += `<line x1="${xPos.toFixed(2)}" y1="${margin.top}" x2="${xPos.toFixed(2)}" y2="${margin.top + plotH}" stroke="var(--border)" stroke-dasharray="3,3" stroke-width="1" opacity="0.65" />`;
+      }
       svgHtml += `
         <line x1="${xPos.toFixed(2)}" y1="${margin.top + plotH}" x2="${xPos.toFixed(2)}" y2="${margin.top + plotH + 6}" stroke="var(--border)" stroke-width="1.5" />
         <text x="${xPos.toFixed(2)}" y="${margin.top + plotH + 22}" text-anchor="middle" font-size="11.5" font-family="var(--mono)" font-weight="600" fill="${labelFill}" opacity="${labelOpacity}">${c}c</text>
@@ -2045,6 +2051,10 @@
       }
     });
 
+    // Hover vertical rule & active point ring (updated dynamically on mousemove)
+    svgHtml += `<line id="scaling-hover-rule" x1="0" y1="${margin.top}" x2="0" y2="${margin.top + plotH}" stroke="var(--text)" stroke-dasharray="4,3" stroke-width="1.4" opacity="0.55" style="pointer-events:none;display:none;" />`;
+    svgHtml += `<circle id="scaling-hover-ring" cx="0" cy="0" r="8.5" fill="none" stroke="var(--text)" stroke-width="2.2" opacity="0.9" style="pointer-events:none;display:none;" />`;
+
     // Voronoi hover columns over present core counts (incl. 6c & 12c on M6 or arbitrary core subsets)
     presentCores.forEach((c, idx) => {
       const x = getX(c);
@@ -2063,104 +2073,152 @@
     svgHtml += `</svg>`;
     container.innerHTML = svgHtml;
 
+    const hoverRule = container.querySelector("#scaling-hover-rule");
+    const hoverRing = container.querySelector("#scaling-hover-ring");
+    const svgElemTop = container.querySelector("svg");
+    const hideHover = () => {
+      if (tooltip) tooltip.style.display = "none";
+      if (hoverRule) hoverRule.style.display = "none";
+      if (hoverRing) hoverRing.style.display = "none";
+    };
+    if (svgElemTop) {
+      svgElemTop.addEventListener("mouseleave", hideHover);
+    }
+
     const hoverCols = container.querySelectorAll(".hover-col");
     hoverCols.forEach((col) => {
-      const handleHover = () => {
+      const handleHover = (evt) => {
         const cores = parseInt(col.getAttribute("data-cores"), 10);
-        showTooltip(cores, col);
+        showTooltip(cores, col, evt);
       };
       col.addEventListener("mouseenter", handleHover);
       col.addEventListener("mousemove", handleHover);
-      col.addEventListener("mouseleave", () => {
-        if (tooltip) tooltip.style.display = "none";
-      });
+      col.addEventListener("mouseleave", hideHover);
     });
 
-    function showTooltip(cores, colElem) {
+    function showTooltip(cores, colElem, evt) {
       if (!tooltip) return;
-      const hasZen5AtCore = processedSeries.some(
-        (s) => !s.id.startsWith("m6_") && s.id !== "spectre_x_25_1" && s.points.some((p) => p.cores === cores)
-      );
-      const onlySpectreAtCore = !hasZen5AtCore && !processedSeries.some(
-        (s) => s.id.startsWith("m6_") && s.points.some((p) => p.cores === cores)
-      );
-      const ccdInfo = !hasZen5AtCore
-        ? (onlySpectreAtCore && cores > 6 ? `6 Physical + ${cores - 6} SMT` : `${cores} Core${cores === 1 ? "" : "s"}`)
+      const svgElem = container.querySelector("svg");
+      const cxAttr = parseFloat(colElem.getAttribute("data-cx") || "0");
+      if (hoverRule) {
+        hoverRule.setAttribute("x1", cxAttr.toFixed(2));
+        hoverRule.setAttribute("x2", cxAttr.toFixed(2));
+        hoverRule.style.display = "";
+      }
+
+      // Compute cursor Y in SVG viewBox coordinates and pick the SINGLE closest trace under the cursor
+      let mouseSvgY = margin.top + plotH / 2;
+      if (svgElem && evt && typeof evt.clientY === "number") {
+        const svgRect = svgElem.getBoundingClientRect();
+        if (svgRect.height > 0) {
+          mouseSvgY = ((evt.clientY - svgRect.top) / svgRect.height) * height;
+        }
+      }
+
+      let bestMatch = null;
+      let bestDist = Infinity;
+      processedSeries.forEach((s) => {
+        const pt = s.points.find((p) => p.cores === cores);
+        if (!pt) return;
+        const d = Math.abs(pt.y - mouseSvgY);
+        if (d < bestDist) {
+          bestDist = d;
+          bestMatch = { s, pt };
+        }
+      });
+
+      if (!bestMatch) {
+        if (hoverRing) hoverRing.style.display = "none";
+        tooltip.style.display = "none";
+        return;
+      }
+
+      const { s, pt } = bestMatch;
+      if (hoverRing) {
+        hoverRing.setAttribute("cx", pt.x.toFixed(2));
+        hoverRing.setAttribute("cy", pt.y.toFixed(2));
+        hoverRing.setAttribute("stroke", s.color);
+        hoverRing.style.display = "";
+      }
+
+      const isZen5Pt = !s.id.startsWith("m6_") && s.id !== "spectre_x_25_1";
+      const isSpectrePt = s.id === "spectre_x_25_1";
+      const ccdInfo = !isZen5Pt
+        ? (isSpectrePt && cores > 6 ? `6 Physical + ${cores - 6} SMT` : `${cores} Core${cores === 1 ? "" : "s"}`)
         : cores === 8
           ? "1 CCD · 32 MiB L3"
           : cores < 8
             ? `${cores} Core${cores === 1 ? "" : "s"}`
             : `${Math.ceil(cores / 8)} CCDs`;
-      const titleLeft = onlySpectreAtCore && cores > 6
+      const titleLeft = isSpectrePt && cores > 6
         ? `${cores} Threads`
         : `${cores} Core${cores === 1 ? "" : "s"} / Thread${cores === 1 ? "" : "s"}`;
-      let content = `<div class="tooltip-title"><span>${titleLeft}</span><span style="font-weight:400;color:var(--muted);">${ccdInfo}</span></div>`;
 
-      processedSeries.forEach((s) => {
-        const pt = s.points.find((p) => p.cores === cores);
-        if (!pt) return;
-        const wallVal = fmtDuration(pt.wall_s);
-        const tranVal = fmtDuration(pt.tran_wall_s);
-        const setupVal = fmtSec(pt.setup_wall_s);
-        const ownVal = pt.scalingVsOwn ? pt.scalingVsOwn.toFixed(2) + "×" : "1.00×";
-        const refValStr = pt.speedupVsRef ? pt.speedupVsRef.toFixed(2) + "×" : "1.00×";
-        const mixSub = pt.core_mix ? ` <span style="font-weight:400;color:var(--muted);">(${esc(pt.core_mix)})</span>` : "";
-        const verifRow =
-          pt.rawRun && (pt.rawRun.rtl_golden_match || pt.rawRun.rx_status)
-            ? `<div class="tooltip-row"><span class="label">Verification:</span><span style="color:var(--green);font-weight:600;">PASS · RTL ${esc(String(pt.rawRun.rx_status || "0x0b").toUpperCase())}</span></div>`
-            : "";
+      const wallVal = fmtDuration(pt.wall_s);
+      const tranVal = fmtDuration(pt.tran_wall_s);
+      const setupVal = fmtSec(pt.setup_wall_s);
+      const ownVal = pt.scalingVsOwn ? pt.scalingVsOwn.toFixed(2) + "×" : "1.00×";
+      const refValStr = pt.speedupVsRef ? pt.speedupVsRef.toFixed(2) + "×" : "1.00×";
+      const mixSub = pt.core_mix ? ` <span style="font-weight:400;color:var(--muted);">(${esc(pt.core_mix)})</span>` : "";
+      const verifRow =
+        pt.rawRun && (pt.rawRun.rtl_golden_match || pt.rawRun.rx_status)
+          ? `<div class="tooltip-row"><span class="label">Verification:</span><span style="color:var(--green);font-weight:600;">PASS · RTL ${esc(String(pt.rawRun.rx_status || "0x0b").toUpperCase())}</span></div>`
+          : "";
 
-        const ptRunDef =
-          pt.rawRun && pt.rawRun.commit
-            ? SCALING_SERIES_DEFS.find((d) => d.id === pt.rawRun.commit || d.commit === pt.rawRun.commit)
-            : null;
-        const ptSeriesName = (ptRunDef && ptRunDef.name) || s.name;
-        const ptCommitNote =
-          pt.rawRun && pt.rawRun.commit && !ptRunDef && pt.rawRun.commit !== (s.legendCode || s.commit)
-            ? ` <code style="font-size:10.5px;">${esc(pt.rawRun.commit)}</code>`
-            : "";
-        content += `
-          <div class="tooltip-series">
-            <div class="tooltip-header" style="color:${s.color};">
-              <span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${s.color};"></span>
-              <strong>${esc(ptSeriesName)}</strong>${ptCommitNote}${mixSub}
-            </div>
-            <div class="tooltip-row"><span class="label">Wall Time:</span><strong>${wallVal}</strong> (${refValStr} vs ${esc(refLabel)})</div>
-            <div class="tooltip-row"><span class="label">Transient:</span><span>${tranVal} (setup ${setupVal})</span></div>
-            <div class="tooltip-row"><span class="label">Self-Scaling:</span><span style="color:var(--brand);">${ownVal} vs own ${pt.ownRefCores}c</span></div>
-            ${verifRow}
-          </div>`;
-      });
+      const ptRunDef =
+        pt.rawRun && pt.rawRun.commit
+          ? SCALING_SERIES_DEFS.find((d) => d.id === pt.rawRun.commit || d.commit === pt.rawRun.commit)
+          : null;
+      const ptSeriesName = (ptRunDef && ptRunDef.name) || s.name;
+      const ptCommitNote =
+        pt.rawRun && pt.rawRun.commit && !ptRunDef && pt.rawRun.commit !== (s.legendCode || s.commit)
+          ? ` <code style="font-size:10.5px;">${esc(pt.rawRun.commit)}</code>`
+          : "";
+
+      const content =
+        `<div class="tooltip-title"><span>${titleLeft}</span><span style="font-weight:400;color:var(--muted);">${ccdInfo}</span></div>` +
+        `<div class="tooltip-series">` +
+          `<div class="tooltip-header" style="color:${s.color};">` +
+            `<span style="display:inline-block;width:8px;height:8px;border-radius:2px;background:${s.color};"></span>` +
+            `<strong>${esc(ptSeriesName)}</strong>${ptCommitNote}${mixSub}` +
+          `</div>` +
+          `<div class="tooltip-row"><span class="label">Wall Time:</span><strong>${wallVal}</strong> (${refValStr} vs ${esc(refLabel)})</div>` +
+          `<div class="tooltip-row"><span class="label">Transient:</span><span>${tranVal} (setup ${setupVal})</span></div>` +
+          `<div class="tooltip-row"><span class="label">Self-Scaling:</span><span style="color:var(--brand);">${ownVal} vs own ${pt.ownRefCores}c</span></div>` +
+          verifRow +
+        `</div>`;
 
       tooltip.innerHTML = content;
       tooltip.style.display = "block";
 
       const containerRect = container.getBoundingClientRect();
-      const svgElem = container.querySelector("svg");
       let colCenterX = 0;
+      let ptScreenY = margin.top + 10;
       if (svgElem) {
         const svgRect = svgElem.getBoundingClientRect();
-        const cxAttr = parseFloat(colElem.getAttribute("data-cx") || "0");
         colCenterX = svgRect.left - containerRect.left + (cxAttr / width) * svgRect.width;
+        ptScreenY = svgRect.top - containerRect.top + (pt.y / height) * svgRect.height;
       } else {
         const colRect = colElem.getBoundingClientRect();
         colCenterX = colRect.left - containerRect.left + colRect.width / 2;
       }
-      const top = margin.top + 10;
 
       const ttWidth = tooltip.offsetWidth || 260;
+      const ttHeight = tooltip.offsetHeight || 130;
       const cardWidth = containerRect.width;
+      const placeBelow = ptScreenY - ttHeight - 16 < 6;
+      const yTrans = placeBelow ? "14px" : "calc(-100% - 14px)";
 
       if (cores >= 48 || colCenterX + ttWidth / 2 > cardWidth - 20) {
-        tooltip.style.transform = "translate(-92%, -100%)";
+        tooltip.style.transform = `translate(-92%, ${yTrans})`;
       } else if (colCenterX - ttWidth / 2 < 20) {
-        tooltip.style.transform = "translate(-8%, -100%)";
+        tooltip.style.transform = `translate(-8%, ${yTrans})`;
       } else {
-        tooltip.style.transform = "translate(-50%, -100%)";
+        tooltip.style.transform = `translate(-50%, ${yTrans})`;
       }
 
       tooltip.style.left = `${colCenterX}px`;
-      tooltip.style.top = `${top}px`;
+      tooltip.style.top = `${ptScreenY}px`;
     }
 
     renderSuperLargeTable(wObj, builds, refRun, refLabel);
