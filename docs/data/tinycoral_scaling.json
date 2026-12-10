@@ -1428,6 +1428,90 @@
           "norm_own_1c_tran": 2.37
         }
       ]
+    },
+    {
+      "id": "domdecomp_183bc85ff",
+      "name": "opt/domain-decomposite (183bc85ff \u00b7 N-Way Schur DD + AVX-512)",
+      "host": "2x AMD EPYC 9B45 (192c, Zen 5)",
+      "git_ref": "opt/domain-decomposite@183bc85ff",
+      "commit": "183bc85ff",
+      "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/183bc85ff",
+      "compiler": "GCC 14.2.0 -O3 -march=znver5 -flto",
+      "solver": "klu-dd",
+      "runs": [
+        {
+          "cores": 8,
+          "wall_s": 106.24,
+          "setup_wall_s": 13.25,
+          "tran_wall_s": 92.99,
+          "load_s": 21.84,
+          "fact_s": 4.06,
+          "solv_s": 64.78,
+          "trunc_s": 0.0,
+          "reorder_s": 0.45,
+          "tot_iter": 784,
+          "accepted_pts": 223,
+          "rejected_pts": 2,
+          "norm_stock_1c_wall": 7.8305,
+          "norm_stock_1c_tran": 6.5583,
+          "norm_own_1c_wall": 1.0,
+          "norm_own_1c_tran": 1.0
+        },
+        {
+          "cores": 16,
+          "wall_s": 93.09,
+          "setup_wall_s": 13.37,
+          "tran_wall_s": 79.72,
+          "load_s": 14.0,
+          "fact_s": 2.3,
+          "solv_s": 61.78,
+          "trunc_s": 0.0,
+          "reorder_s": 0.37,
+          "tot_iter": 797,
+          "accepted_pts": 225,
+          "rejected_pts": 2,
+          "norm_stock_1c_wall": 8.9366,
+          "norm_stock_1c_tran": 7.65,
+          "norm_own_1c_wall": 1.1413,
+          "norm_own_1c_tran": 1.1665
+        },
+        {
+          "cores": 32,
+          "wall_s": 59.73,
+          "setup_wall_s": 13.22,
+          "tran_wall_s": 46.51,
+          "load_s": 9.94,
+          "fact_s": 1.2,
+          "solv_s": 34.02,
+          "trunc_s": 0.0,
+          "reorder_s": 0.41,
+          "tot_iter": 760,
+          "accepted_pts": 223,
+          "rejected_pts": 2,
+          "norm_stock_1c_wall": 13.9278,
+          "norm_stock_1c_tran": 13.1124,
+          "norm_own_1c_wall": 1.7787,
+          "norm_own_1c_tran": 1.9994
+        },
+        {
+          "cores": 64,
+          "wall_s": 42.12,
+          "setup_wall_s": 13.37,
+          "tran_wall_s": 28.75,
+          "load_s": 8.32,
+          "fact_s": 0.36,
+          "solv_s": 18.53,
+          "trunc_s": 0.0,
+          "reorder_s": 0.65,
+          "tot_iter": 704,
+          "accepted_pts": 222,
+          "rejected_pts": 1,
+          "norm_stock_1c_wall": 19.7509,
+          "norm_stock_1c_tran": 21.2125,
+          "norm_own_1c_wall": 2.5223,
+          "norm_own_1c_tran": 3.2344
+        }
+      ]
     }
   ],
   "workloads": [
@@ -2851,6 +2935,90 @@
               "norm_own_1c_tran": 2.37
             }
           ]
+        },
+        {
+          "id": "domdecomp_183bc85ff",
+          "name": "opt/domain-decomposite (183bc85ff \u00b7 N-Way Schur DD + AVX-512)",
+          "host": "2x AMD EPYC 9B45 (192c, Zen 5)",
+          "git_ref": "opt/domain-decomposite@183bc85ff",
+          "commit": "183bc85ff",
+          "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/183bc85ff",
+          "compiler": "GCC 14.2.0 -O3 -march=znver5 -flto",
+          "solver": "klu-dd",
+          "runs": [
+            {
+              "cores": 8,
+              "wall_s": 106.24,
+              "setup_wall_s": 13.25,
+              "tran_wall_s": 92.99,
+              "load_s": 21.84,
+              "fact_s": 4.06,
+              "solv_s": 64.78,
+              "trunc_s": 0.0,
+              "reorder_s": 0.45,
+              "tot_iter": 784,
+              "accepted_pts": 223,
+              "rejected_pts": 2,
+              "norm_stock_1c_wall": 7.8305,
+              "norm_stock_1c_tran": 6.5583,
+              "norm_own_1c_wall": 1.0,
+              "norm_own_1c_tran": 1.0
+            },
+            {
+              "cores": 16,
+              "wall_s": 93.09,
+              "setup_wall_s": 13.37,
+              "tran_wall_s": 79.72,
+              "load_s": 14.0,
+              "fact_s": 2.3,
+              "solv_s": 61.78,
+              "trunc_s": 0.0,
+              "reorder_s": 0.37,
+              "tot_iter": 797,
+              "accepted_pts": 225,
+              "rejected_pts": 2,
+              "norm_stock_1c_wall": 8.9366,
+              "norm_stock_1c_tran": 7.65,
+              "norm_own_1c_wall": 1.1413,
+              "norm_own_1c_tran": 1.1665
+            },
+            {
+              "cores": 32,
+              "wall_s": 59.73,
+              "setup_wall_s": 13.22,
+              "tran_wall_s": 46.51,
+              "load_s": 9.94,
+              "fact_s": 1.2,
+              "solv_s": 34.02,
+              "trunc_s": 0.0,
+              "reorder_s": 0.41,
+              "tot_iter": 760,
+              "accepted_pts": 223,
+              "rejected_pts": 2,
+              "norm_stock_1c_wall": 13.9278,
+              "norm_stock_1c_tran": 13.1124,
+              "norm_own_1c_wall": 1.7787,
+              "norm_own_1c_tran": 1.9994
+            },
+            {
+              "cores": 64,
+              "wall_s": 42.12,
+              "setup_wall_s": 13.37,
+              "tran_wall_s": 28.75,
+              "load_s": 8.32,
+              "fact_s": 0.36,
+              "solv_s": 18.53,
+              "trunc_s": 0.0,
+              "reorder_s": 0.65,
+              "tot_iter": 704,
+              "accepted_pts": 222,
+              "rejected_pts": 1,
+              "norm_stock_1c_wall": 19.7509,
+              "norm_stock_1c_tran": 21.2125,
+              "norm_own_1c_wall": 2.5223,
+              "norm_own_1c_tran": 3.2344
+            }
+          ]
         }
       ]
     },
@@ -4219,6 +4387,54 @@
               "norm_ref_1c_tran": 18.392,
               "norm_own_1c_wall": 2.2823,
               "norm_own_1c_tran": 2.775
+            }
+          ]
+        },
+        {
+          "id": "domdecomp_183bc85ff",
+          "name": "opt/domain-decomposite (183bc85ff \u00b7 N-Way Schur DD + AVX-512)",
+          "host": "2x AMD EPYC 9B45 (192c, Zen 5)",
+          "git_ref": "opt/domain-decomposite@183bc85ff",
+          "commit": "183bc85ff",
+          "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/183bc85ff",
+          "compiler": "GCC 14.2.0 -O3 -march=znver5 -flto",
+          "solver": "klu-dd",
+          "runs": [
+            {
+              "cores": 32,
+              "wall_s": 97.21,
+              "setup_wall_s": 25.45,
+              "tran_wall_s": 71.76,
+              "load_s": 40.21,
+              "fact_s": 6.5,
+              "solv_s": 6.81,
+              "trunc_s": 0.0,
+              "reorder_s": 17.76,
+              "tot_iter": 194,
+              "accepted_pts": 66,
+              "rejected_pts": 1,
+              "norm_stock_1c_wall": null,
+              "norm_stock_1c_tran": null,
+              "norm_own_1c_wall": 1.0,
+              "norm_own_1c_tran": 1.0
+            },
+            {
+              "cores": 64,
+              "wall_s": 96.46,
+              "setup_wall_s": 25.91,
+              "tran_wall_s": 70.55,
+              "load_s": 39.62,
+              "fact_s": 4.02,
+              "solv_s": 8.59,
+              "trunc_s": 0.0,
+              "reorder_s": 17.85,
+              "tot_iter": 193,
+              "accepted_pts": 66,
+              "rejected_pts": 1,
+              "norm_stock_1c_wall": null,
+              "norm_stock_1c_tran": null,
+              "norm_own_1c_wall": 1.0078,
+              "norm_own_1c_tran": 1.0172
             }
           ]
         }
