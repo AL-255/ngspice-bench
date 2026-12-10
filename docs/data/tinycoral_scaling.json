@@ -5040,7 +5040,7 @@
       "tstep": "2n",
       "tstop": "136375n",
       "uic": true,
-      "note": "Complete 136.375 \u00b5s (1,364 clocks @ 10 MHz) transistor-level RISC-V + SPI + 10-bit ECG/SAR boot verified 100% against RTL golden (halted=1, fault=0, event=1, gpio0=1, gpio5=1, clk_mon=48 [96 transitions], adc_mon=1, chop_mon=1, SPI MISO rx_status=0x0b). 7a6b463b1 finishes in 115677.4 s (32.13 h) @ 96c (1.51\u00d7 vs 32c), vs 0.66 ns UIC stall on 765aacb74.",
+      "note": "Complete 136.375 \u00b5s (1,364 clocks @ 10 MHz) transistor-level RISC-V + SPI + 10-bit ECG/SAR boot verified 100% against RTL golden (halted=1, fault=0, event=1, gpio0=1, gpio5=1, clk_mon=48, adc_mon=1, chop_mon=1, SPI MISO rx_status=0x0b). opt/experiment-MT (a218e0a26) finishes in 94704.97 s (26.31 h) @ 96c (1.22x faster / 5.82 h saved vs 7a6b463b1's 115677.4 s / 32.13 h @ 96c).",
       "unavailable_builds": {
         "stock": "not run",
         "787bf6739": "not run",
@@ -5151,6 +5151,37 @@
               "norm_ref_1c_tran": 1.5053,
               "norm_own_1c_wall": 1.5052,
               "norm_own_1c_tran": 1.5053
+            }
+          ]
+        },
+        {
+          "id": "exp_mt_a218e0a26",
+          "name": "opt/experiment-MT (a218e0a26 \u00b7 Zero-TLS + Bypass AVX-512)",
+          "host": "2x AMD EPYC 9B45 (192c, Zen 5)",
+          "git_ref": "opt/experiment-MT@a218e0a26",
+          "commit": "a218e0a26",
+          "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/a218e0a26",
+          "compiler": "GCC 14.2.0 -O3 -march=znver5 -flto",
+          "solver": "klu",
+          "runs": [
+            {
+              "cores": 96,
+              "wall_s": 94704.97,
+              "setup_wall_s": 51.98,
+              "tran_wall_s": 94652.99,
+              "load_s": 10551.1,
+              "fact_s": 42872.5,
+              "solv_s": 38756.2,
+              "trunc_s": 469.41,
+              "reorder_s": 26.98,
+              "tot_iter": 981585,
+              "accepted_pts": 166956,
+              "rejected_pts": 6687,
+              "norm_ref_1c_wall": 1.8385,
+              "norm_ref_1c_tran": 1.8392,
+              "norm_own_1c_wall": 1.0,
+              "norm_own_1c_tran": 1.0,
+              "rtl_golden_match": true
             }
           ]
         }
