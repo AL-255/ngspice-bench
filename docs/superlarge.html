@@ -122,6 +122,10 @@
             <span class="legend-marker"><svg width="14" height="14" viewBox="0 0 14 14"><defs><linearGradient id="lg-m6-gpu" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#374151"/><stop offset="50%" stop-color="#374151"/><stop offset="50%" stop-color="#9ca3af"/><stop offset="100%" stop-color="#9ca3af"/></linearGradient></defs><polygon points="7,1.4 12.6,7 7,12.6 1.4,7" fill="url(#lg-m6-gpu)" stroke="#fff" stroke-width="1.6"/></svg></span>
             <strong>Apple M6 &middot; opt/apple-silicon-gpu</strong> (<code>82e4c7779</code> &middot; 1..12c CPU &rarr; +1..12 GPU (Metal 4 Ozaki-II FP64))
           </a>
+          <a class="legend-item" href="https://github.com/AL-255/ngspice-sf-mirror/commit/183bc85ff" target="_blank" rel="noopener" title="View opt/domain-decomposite commit 183bc85ff">
+            <span class="legend-marker"><svg width="14" height="14" viewBox="0 0 14 14"><rect x="2.5" y="2.5" width="9" height="9" rx="1.5" fill="#d946ef" stroke="#fff" stroke-width="1.6"/></svg></span>
+            <strong>opt/domain-decomposite</strong> (<code>183bc85ff</code> &middot; N-Way Schur DD + AVX-512)
+          </a>
           <span class="legend-item legend-static" title="Cadence Spectre X 25.1 (+preset=mx) on Intel Xeon E5-1650 v4 (6c/12t)">
             <span class="legend-marker"><svg width="14" height="14" viewBox="0 0 14 14"><polygon points="7,1.8 12.4,11.6 1.6,11.6" fill="#7c3aed" stroke="#fff" stroke-width="1.5"/></svg></span>
             <strong>Xeon E5-1650 v4 &middot; Spectre X 25.1</strong> (<code>+preset=mx</code> &middot; 6c/12t)
@@ -167,6 +171,96 @@
         </table>
       </div>
     </section>
+
+    <section class="card table-card" id="dd-study-card">
+      <div class="card-header scaling-card-header">
+        <div class="scaling-title-block">
+          <h2>Coarse-Grained Domain Decomposition (<code>opt/domain-decomposite@183bc85ff</code>)</h2>
+          <div class="subtitle">Multi-CCD / Multi-Socket / USB4-RDMA Scaling Study on 2&times; AMD EPYC 9B45 (Zen 5, <code>OMP_PROC_BIND=spread</code>)</div>
+        </div>
+        <span class="hint">Exact BBD MNA Rearrangement &middot; AVX-512 Batched Schur &middot; Left-Preconditioned GMRES &middot; 2-Level Tree-DD</span>
+      </div>
+      <div class="table-wrap">
+        <table style="font-size:12.5px;">
+          <thead>
+            <tr>
+              <th>Workload (Eqns)</th>
+              <th>Solver Mode</th>
+              <th class="num">Cores / D</th>
+              <th class="num">Wall (s)</th>
+              <th class="num">Local Fac (s)</th>
+              <th class="num">Solve (s)</th>
+              <th class="num">Separator <em>m</em></th>
+              <th class="num">Comm / Solve</th>
+              <th class="num">GMRES Iters</th>
+              <th class="col-acc">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>TinyCoral IO+SRAM</strong> (1.10M)</td>
+              <td>KLU-std (baseline)</td>
+              <td class="num">8 &rarr; 64t</td>
+              <td class="num">45.6 &rarr; 41.5</td>
+              <td class="num">&mdash;</td>
+              <td class="num">9.68 &rarr; <strong>18.73</strong> (1.93&times; slower)</td>
+              <td class="num">&mdash;</td>
+              <td class="num">Fine-grained</td>
+              <td class="num">0</td>
+              <td class="col-acc">PASS</td>
+            </tr>
+            <tr>
+              <td><strong>TinyCoral IO+SRAM</strong> (1.10M)</td>
+              <td>DD Flat (V6, <code>mf-gmres</code>)</td>
+              <td class="num">8 &rarr; 32t (D=8..32)</td>
+              <td class="num">106.2 &rarr; <strong>59.7</strong> (1.78&times;)</td>
+              <td class="num">4.03 &rarr; <strong>0.86</strong> (4.70&times;)</td>
+              <td class="num">64.8 &rarr; <strong>34.0</strong> (1.90&times; faster)</td>
+              <td class="num">53.9K &rarr; 113.3K</td>
+              <td class="num">6.7 &rarr; 56.7 MB</td>
+              <td class="num">10.9 &ndash; 12.3</td>
+              <td class="col-acc">PASS (11/11)</td>
+            </tr>
+            <tr>
+              <td><strong>TinyCoral IO+SRAM</strong> (1.10M)</td>
+              <td>DD 2-Level Tree (<code>D<sub>c</sub>=2 &times; 16</code>)</td>
+              <td class="num">32t (2 sockets)</td>
+              <td class="num"><em>Study (nested GMRES)</em></td>
+              <td class="num">3.09</td>
+              <td class="num">&mdash;</td>
+              <td class="num"><strong>3,768</strong> (0.34%, <strong>30.1&times; smaller</strong>)</td>
+              <td class="num"><strong>117.8 KB</strong> (<strong>481&times; less</strong>)</td>
+              <td class="num"><strong>5.0</strong></td>
+              <td class="col-acc">USB4: ~0.42 ms/slv</td>
+            </tr>
+            <tr>
+              <td><strong>ti12_full_300ns</strong> (7.22K)</td>
+              <td>DD <code>sparse-drop</code> (V6)</td>
+              <td class="num">8t (D=4 &rarr; 8)</td>
+              <td class="num">31.4 &rarr; <strong>22.8</strong></td>
+              <td class="num">14.09 &rarr; <strong>5.26</strong> (2.68&times;)</td>
+              <td class="num">5.51 &rarr; 7.91</td>
+              <td class="num">889 &rarr; 1,061</td>
+              <td class="num">55.6 &rarr; 132.6 KB</td>
+              <td class="num">8.7 &ndash; 14.9</td>
+              <td class="col-acc">PASS (RMS 5.7e-6)</td>
+            </tr>
+            <tr>
+              <td><strong>sar12_probe_2cyc</strong> (1.56K)</td>
+              <td>DD Row-Equil Dense AVX-512</td>
+              <td class="num">4t (D=2 &rarr; 4)</td>
+              <td class="num">5.93 / 7.34</td>
+              <td class="num">1.89 &rarr; 1.28</td>
+              <td class="num">0.53 / 0.52</td>
+              <td class="num">98 / 198</td>
+              <td class="num">3.1 / 12.4 KB</td>
+              <td class="num">0.0 (Exact)</td>
+              <td class="col-acc">PASS (RMS 0.02257)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </main>
 
   <footer class="site-footer">
@@ -176,6 +270,6 @@
     </div>
   </footer>
 
-  <script src="multithread.js?v=115"></script>
+  <script src="multithread.js?v=116"></script>
 </body>
 </html>
