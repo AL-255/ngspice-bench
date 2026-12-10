@@ -1720,7 +1720,7 @@
 
     const ownRefCoresSet = new Set();
 
-    const processedSeries = SCALING_SERIES_DEFS.map((def) => {
+    const processedSeries = presentDefs.map((def) => {
       const bData = builds.find((b) => b.id === def.id);
       if (!bData || !Array.isArray(bData.runs) || !bData.runs.length) {
         return { ...def, points: [] };
