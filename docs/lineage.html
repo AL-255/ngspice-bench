@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Optimization Lineage — ngspice-bench Git Branch Tree</title>
+  <meta name="description" content="Interactive git branch tree and per-commit optimization annotations across AL-255/ngspice-sf-mirror branches from stock ngspice-47 through Zen 4/5 AVX-512, Apple Silicon NEON/SME2/Metal 4, CUDA, experiment-1T/MT, and Domain Decomposition." />
+  <meta name="theme-color" content="#d9423a" />
+  <link rel="stylesheet" href="style.css?v=26" />
+  <script>try{var t=localStorage.getItem('ngspice-bench-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="header-main">
+        <div class="eyebrow">AL-255/ngspice-sf-mirror &middot; Annotated Git Branch Tree &amp; Optimization History</div>
+        <h1><span class="brand-mark">ngspice</span>-bench <span class="badge-mode">Repo Lineage</span></h1>
+        <p class="subtitle">
+          Commit-by-commit git branch graph of <a class="inline-link" href="https://github.com/AL-255/ngspice-sf-mirror" target="_blank" rel="noopener"><code>AL-255/ngspice-sf-mirror</code></a>
+          from upstream stock <code>ngspice-47</code> (<code>a80f6e3e9</code>) through Zen 4/5 AVX-512, Apple Silicon NEON/SME2/Metal 4, CUDA, aggressive 1T/MT research tracks, and N-way Schur-complement Domain Decomposition.
+        </p>
+        <nav class="header-links" aria-label="Primary navigation">
+          <a class="btn-link btn-secondary" href="index.html">Single-Core</a>
+          <a class="btn-link btn-secondary" href="multithread.html">Multi-Thread</a>
+          <a class="btn-link btn-secondary btn-multiline" href="superlarge.html">Super-Large-Scale<br>Multi-Thread</a>
+          <a class="btn-link" href="lineage.html" aria-current="page">Lineage</a>
+          <a class="btn-link btn-secondary" href="workloads.html">Workloads</a>
+          <a class="btn-link btn-secondary" href="settings.html">Settings</a>
+          <a class="btn-link btn-secondary" href="https://github.com/AL-255/ngspice-bench" target="_blank" rel="noopener">GitHub Repo</a>
+          <a class="btn-link btn-secondary" href="https://github.com/AL-255/ngspice-bench#quick-start--run-guide" target="_blank" rel="noopener">Run &amp; Submit</a>
+          <button class="iconbtn" id="theme" title="Toggle light / dark theme" aria-label="Toggle theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg></button>
+        </nav>
+      </div>
+      <a class="brand-logo-link" href="https://analogmiko.com/" target="_blank" rel="noopener" title="AnalogMiko" aria-label="AnalogMiko"><img class="brand-logo" src="https://analogmiko.com/static/AMK1.png" alt="AnalogMiko" width="149" height="144" /></a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="kpi-grid" id="lineage-kpis">
+      <div class="kpi-card">
+        <div class="kpi-label">Optimization Branches</div>
+        <div class="kpi-value" id="kpi-branches">—</div>
+        <div class="kpi-sub">Forked from upstream stock ngspice-47</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Annotated Commits</div>
+        <div class="kpi-value" id="kpi-commits">—</div>
+        <div class="kpi-sub" id="kpi-commits-sub">Milestones + full git DAG history</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Peak 1-Core Probe Speedup</div>
+        <div class="kpi-value">104.3&times;</div>
+        <div class="kpi-sub"><code>opt/experiment-1T</code> (<code>ba4560943</code>, Zen 5)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Peak Full-Chip SoC Scaling</div>
+        <div class="kpi-value">128 cores</div>
+        <div class="kpi-sub"><code>opt/domain-decomposite</code> (<code>183bc85ff</code>, 1.10M eqns)</div>
+      </div>
+    </section>
+
+    <section class="card lineage-map-card">
+      <div class="card-header">
+        <div>
+          <h2>Branch Architecture Map</h2>
+          <div class="subtitle">High-level fork &amp; merge lineage across x86-64, Apple Silicon, GPU, and Distributed Domain Decomposition tracks. Click any branch to trace its ancestry below.</div>
+        </div>
+        <div class="lineage-map-actions">
+          <button class="toggle-btn active" id="btn-all-branches" type="button">Show All Branches</button>
+        </div>
+      </div>
+      <div class="lineage-overview-wrap">
+        <svg id="branch-overview-svg" class="branch-overview-svg" role="img" aria-label="High-level git branch architecture diagram"></svg>
+      </div>
+      <div class="lineage-branch-pills" id="branch-pills" aria-label="Filter by branch"></div>
+    </section>
+
+    <section class="controls-bar lineage-controls">
+      <div class="control-group">
+        <label>Graph Granularity</label>
+        <div class="toggle-group" id="granularity-toggles" role="group" aria-label="Commit graph granularity">
+          <button class="toggle-btn active" data-mode="milestones" type="button">Key Milestones</button>
+          <button class="toggle-btn" data-mode="full" type="button">Full Git History (All)</button>
+        </div>
+      </div>
+      <div class="control-group">
+        <label for="category-select">Optimization Area</label>
+        <select id="category-select">
+          <option value="all">All Subsystems</option>
+        </select>
+      </div>
+      <div class="control-group control-search">
+        <label for="lineage-search">Search Commits &amp; Optimizations</label>
+        <input id="lineage-search" type="search" placeholder="SHA, stage, AVX-512, KLU, SME2, JIT, Hermite, GMRES, Metal..." />
+      </div>
+      <div class="control-group lineage-expand-group">
+        <label>Details</label>
+        <div class="toggle-group" role="group">
+          <button class="toggle-btn" id="btn-expand-all" type="button">Expand All</button>
+          <button class="toggle-btn" id="btn-collapse-all" type="button">Collapse All</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card lineage-tree-card">
+      <div class="card-header">
+        <div>
+          <h2 id="tree-heading">Git Branch Tree</h2>
+          <div class="subtitle" id="tree-status">Loading commit graph...</div>
+        </div>
+        <div class="lineage-legend-mini" aria-hidden="true">
+          <span class="mini-leg-item"><span class="mini-dot mini-dot-tip"></span>Branch Tip / Root</span>
+          <span class="mini-leg-item"><span class="mini-dot mini-dot-merge"></span>Merge Commit</span>
+          <span class="mini-leg-item"><span class="mini-dot mini-dot-std"></span>Optimization Commit</span>
+        </div>
+      </div>
+      <div class="lineage-tree-scroll">
+        <div class="lineage-tree-canvas" id="lineage-tree-canvas">
+          <svg class="lineage-graph-svg" id="lineage-graph-svg" aria-hidden="true"></svg>
+          <div class="lineage-rows" id="lineage-rows"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>ngspice-bench &middot; <a href="https://github.com/AL-255/ngspice-sf-mirror" target="_blank" rel="noopener">AL-255/ngspice-sf-mirror</a> Optimization Lineage</span>
+      <span><a href="index.html">&larr; Back to Single-Core Leaderboard</a></span>
+    </div>
+  </footer>
+
+  <script src="lineage.js?v=1"></script>
+</body>
+</html>
