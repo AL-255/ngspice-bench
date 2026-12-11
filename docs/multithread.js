@@ -1161,13 +1161,13 @@
       markerRadius: 5.8,
     },
     {
-      id: "hub_ccc_6fa722d5f",
+      id: "hub_ccc_a5b3245c1",
       shortLabel: "opt/domain-decomposite",
-      legendCode: "6fa722d5f",
-      badgeSub: " · Hub-CCC Schur DD (V8)",
-      name: "opt/domain-decomposite (6fa722d5f · Hub-CCC Schur DD V8)",
-      commit: "6fa722d5f",
-      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/6fa722d5f",
+      legendCode: "a5b3245c1",
+      badgeSub: " · Hub-CCC V9 Fused GMRES",
+      name: "opt/domain-decomposite (a5b3245c1 · Hub-CCC V9 Fused GMRES)",
+      commit: "a5b3245c1",
+      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/a5b3245c1",
       color: "#4f46e5",
       strokeWidth: 3.8,
       markerType: "diamond",
@@ -2328,7 +2328,7 @@
 
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json?v=127", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=128", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
 

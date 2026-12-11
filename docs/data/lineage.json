@@ -1,14 +1,14 @@
 {
-  "generated_utc": "2026-12-11T06:26:44Z",
+  "generated_utc": "2026-12-11T06:55:59Z",
   "repo_url": "https://github.com/AL-255/ngspice-sf-mirror",
   "repo_name": "AL-255/ngspice-sf-mirror",
   "root_sha": "a80f6e3e9",
-  "total_commits": 157,
-  "milestone_commits": 89,
+  "total_commits": 158,
+  "milestone_commits": 90,
   "notes_coverage": {
-    "covered_commits": 157,
-    "total_equations": 239,
-    "total_citations": 275,
+    "covered_commits": 158,
+    "total_equations": 241,
+    "total_citations": 277,
     "note_files": [
       "apple_gpu.json",
       "exp1t.json",
@@ -146,11 +146,11 @@
       "arch": "NUMA / Distributed Schur DD",
       "fork_from": "opt/experiment-MT",
       "fork_sha": "a218e0a26",
-      "tip_sha": "6fa722d5f",
+      "tip_sha": "a5b3245c1",
       "url": "https://github.com/AL-255/ngspice-sf-mirror/tree/opt/domain-decomposite",
       "summary": "Coarse-grained N-Way Schur-Complement Domain Decomposition (BBD MNA rearrangement, AVX-512 dense LU, Left-Preconditioned GMRES, sparse-drop Schur, NUMA first-touch, 2-level Tree-DD).",
-      "commit_count": 3,
-      "milestone_count": 3
+      "commit_count": 4,
+      "milestone_count": 4
     }
   ],
   "categories": {
@@ -209,6 +209,94 @@
   },
   "commits": [
     {
+      "sha": "a5b3245c1",
+      "full_sha": "a5b3245c1281c1d3c4cf3f22494121590c36d588",
+      "url": "https://github.com/AL-255/ngspice-sf-mirror/commit/a5b3245c1281c1d3c4cf3f22494121590c36d588",
+      "parents": [
+        "6fa722d5f"
+      ],
+      "milestone_parents": [
+        "6fa722d5f"
+      ],
+      "date": "2026-12-11",
+      "timestamp": 1796972049,
+      "branch": "opt/domain-decomposite",
+      "is_first_parent": true,
+      "is_merge": false,
+      "milestone": true,
+      "stage": "DD v9 (HEAD)",
+      "title": "DD v9: Fused Persistent-Team GMRES + 1e-12 Voltage-Norm Tol (#1 TinyCoral SoC)",
+      "subject": "perf(dd-v9): Fused Persistent-Team GMRES + 1e-12 Voltage-norm tol (31.86s @ 32c / 32.28s @ 64c / 40.34s @ 128c on 1.10M SoC; 83.41s @ 64c / 90.95s @ 128c on 1.35M SoC)",
+      "annotation": "Fuses Phase 1, all Left-Preconditioned GMRES(64) Arnoldi iterations, and Phase 3 into one persistent OpenMP team (eliminating ~10 team fork/joins per solve) and tightens inner GMRES tol to 1e-12 to match exact Newton iteration counts. Sets new #1 TinyCoral records: 31.86s @ 32c / 32.28s @ 64c / 40.34s @ 128c on 1.10M SoC (2.11x faster solve than KLU-std) and 83.41s @ 64c / 90.95s @ 128c on 1.35M SoC (29x faster factor).",
+      "highlights": [],
+      "algorithm_overview": "Profiling V8 `Hub-CCC` (`6fa722d5f`) across $8\\text{c}$–$160\\text{c}$ on dual-socket Zen 5 revealed two remaining overhead sources: (1) stopping Left-Preconditioned GMRES at relative tolerance $10^{-10}$ allowed $O(10^{-10})$ boundary residuals to trigger $20$–$30$ extra rejected transient timepoints on the 1.10M-equation TinyCoral SoC ($1{,}173$–$1{,}495$ Newton iterations vs `KLU-std`'s $704$), wasting $\\sim 40\\%$ extra BSIM4 load and solve time; and (2) launching a separate `#pragma omp parallel for` team for Phase 1, every GMRES matvec (`dd_schur_matvec`), and Phase 3 incurred $\\sim 10$ OpenMP fork/join barriers per linear solve ($\\sim 10{,}000$ per transient run), causing severe cross-socket barrier amplification at $96\\text{c}$–$128\\text{c}$.\n\nCommit `a5b3245c1` (DD V9) eliminates both bottlenecks simultaneously via **`dd_solve_ctx_fused_gmres()`** and a tightened **`1e-12` Voltage-norm GMRES tolerance** (`NGSPICE_DD_GMRES_TOL`, default `1.0e-12`). A single `#pragma omp parallel num_threads(D)` team is entered once per `dd_solve_ctx()` call; each worker thread stays pinned to its NUMA-local subdomain $d$ across Phase 1 forward solve, the entire restarted Left-Preconditioned GMRES(64) Arnoldi loop, and Phase 3 back-substitution, keeping local KLU $L_d, U_d$ factors hot in private L1/L2 caches and synchronizing solely via lightweight `#pragma omp barrier` + `#pragma omp single` separator reductions on the tiny $m=4{,}595$ interface.\n\nCombined with `Hub-CCC` power-rail torn CCC partitioning, V9 achieves **new #1 wall-clock records on the 1.10M-equation and 1.35M-equation TinyCoral SoCs**: **`31.86s` at `32c`** and **`32.28s` at `64c`** (`slv = 7.89s–8.87s`, **$2.11\\times$ faster solve** than `KLU-std`'s `18.74s` and **`fac = 0.30s`** beating `KLU-std`'s `0.34s`), **`40.34s` at `128c`** (`1.29\\times` faster wall / `1.82\\times` faster solve than `KLU-std`'s `51.90s`), and on the 1.35M-equation / 1.18M-MOSFET Full SoC **`83.41s` at `64c`** and **`90.95s` at `128c`** (down **$1.94\\times$** from V8's `176.16s` with `loc_fac = 0.33s` = **$29\\times$** faster factor than `KLU-std`), with zero GMRES fallbacks (`fb = 0`).",
+      "equations": [
+        {
+          "label": "Fused Persistent-Team Synchronization Cost Reduction",
+          "latex": "T_{\\text{sync}}^{\\text{V9}} = T_{\\text{fork}} + (2 k_{\\text{gmres}} + 2)\\, T_{\\text{bar}} \\;\\ll\\; (k_{\\text{gmres}} + 2)\\, (T_{\\text{fork}} + T_{\\text{join}}) = T_{\\text{sync}}^{\\text{V8}}",
+          "explanation": "Holding one persistent OpenMP team across Phase 1, all $k_{\\text{gmres}}$ Arnoldi iterations, and Phase 3 eliminates $k_{\\text{gmres}}+1$ team fork/joins per solve and preserves private L2 residency of subdomain $L_d, U_d$ factors."
+        },
+        {
+          "label": "Tightened Voltage-Norm Krylov Accuracy for Exact Newton Steps",
+          "latex": "\\frac{\\|M_S^{-1}(\\tilde{b}_\\Gamma - S x_\\Gamma)\\|_2}{\\|M_S^{-1} \\tilde{b}_\\Gamma\\|_2} \\le \\varepsilon_{\\text{inner}} = 10^{-12} \\quad\\Longrightarrow\\quad N_{\\text{iter}}^{\\text{Hub-CCC}} \\approx N_{\\text{iter}}^{\\text{KLU-std}} \\; (721 \\text{ vs } 705)",
+          "explanation": "Tightening the inner left-preconditioned GMRES stopping tolerance by $100\\times$ ($10^{-10} \\to 10^{-12}$) eliminates spurious truncation-error rejections ($20$–$30 \\to 1$–$2$) at the cost of only $\\sim 3$ extra Krylov steps."
+        }
+      ],
+      "mechanism_steps": [
+        "Implement `dd_solve_ctx_fused_gmres()` in `klu_dd.h` for flat / Hub-CCC iterative Schur solves (`!use_dense_S && !is_exact_S && sub_threads == 1 && child_dd == NULL`).",
+        "Enter `#pragma omp parallel num_threads(D)` once with `g_klu_dd_sub_threads = 1`, executing Phase 1 (`y_loc`, `g_loc`), a state-machine driven Arnoldi / restart / verification loop (`phase_state` 1/2/3), and Phase 3 back-sub inside the same persistent thread team.",
+        "Tighten default inner GMRES tolerance from `1.0e-10` to `1.0e-12` (overridable via `NGSPICE_DD_GMRES_TOL`), preserving exact quadratic Newton convergence while retaining the `1e-8` post-restart safety gate + zero-corruption exact KLU fallback."
+      ],
+      "invariants": "Verified 20/20 `tests/regression` PASS, 14/14 TinyCoral `1.10M` & `1.35M` SoC runs PASS (`32c–160c`) with `fb = 0` (zero KLU fallbacks), matching `KLU-std` Newton iteration counts (`721–768` vs `705–711` on `1.10M`; `178–183` vs `193–194` on `1.35M`).",
+      "citations": [
+        {
+          "authors": "Y. Saad and M. H. Schultz",
+          "title": "GMRES: A Generalized Minimal Residual Algorithm for Solving Nonsymmetric Linear Systems",
+          "venue": "SIAM Journal on Scientific and Statistical Computing, 7(3):856–869",
+          "year": 1986,
+          "url": "https://doi.org/10.1137/0907058",
+          "note": "Basis for our restarted Left-Preconditioned GMRES(64) loop fused into a single persistent OpenMP team."
+        },
+        {
+          "authors": "R. S. Dembo, S. C. Eisenstat, and T. Steihaug",
+          "title": "Inexact Newton Methods",
+          "venue": "SIAM Journal on Numerical Analysis, 19(2):400–408",
+          "year": 1982,
+          "url": "https://doi.org/10.1137/0719025",
+          "note": "Establishes forcing-term bounds linking inner linear-solver tolerance (1e-12) to preserving quadratic outer Newton-Raphson convergence without extra timepoint rejections."
+        }
+      ],
+      "categories": [
+        "dd",
+        "klu",
+        "openmp"
+      ],
+      "refs": [
+        {
+          "name": "opt/domain-decomposite",
+          "branch": "opt/domain-decomposite",
+          "kind": "branch",
+          "color": "#4f46e5"
+        }
+      ],
+      "benchmarks": [
+        {
+          "kind": "sls",
+          "label": "SLS 1.1M-eqn 31.9s @ 32c",
+          "href": "superlarge.html",
+          "title": "soc_tinycoral_io_sram_ecg Multi-Core Scaling: best wall time 31.86s at 32c"
+        }
+      ],
+      "stats": {
+        "files": 1,
+        "insertions": 278,
+        "deletions": 1,
+        "top_files": [
+          "src/maths/KLU/klu_dd.h"
+        ]
+      }
+    },
+    {
       "sha": "6fa722d5f",
       "full_sha": "6fa722d5f7a506dfe1a79bc1ee6ceb27126cb17e",
       "url": "https://github.com/AL-255/ngspice-sf-mirror/commit/6fa722d5f7a506dfe1a79bc1ee6ceb27126cb17e",
@@ -224,7 +312,7 @@
       "is_first_parent": true,
       "is_merge": false,
       "milestone": true,
-      "stage": "DD v8 (HEAD)",
+      "stage": "DD v8",
       "title": "DD v8: Hub-CCC Power-Rail Torn Partitioning (Beats KLU-std), Tree-KLU, Colored Schur & RAS-2L",
       "subject": "feat(dd-v8): Hub-CCC power-rail torn CCC partitioning (29.2x smaller sep, beats KLU-std on 1.1M-1.35M SoC), Tree-KLU nested parallel KLU, Distance-2 Colored Schur, and 2-Level RAS",
       "annotation": "Introduces four decomposition architectures in klu_dd_methods.h: Hub-CCC power-rail/clock-hub torn CCC LPT partitioning (shrinks 64-way TinyCoral separator 29.2x to m=4,595, beats global parallel KLU-std end-to-end on both 1.10M and 1.35M SoCs with 17.1x faster factor @ 96c), Tree-KLU nested parallel KLU, Distance-2 Graph-Colored Schur, and 2-Level Overlapping RAS.",
@@ -301,22 +389,8 @@
         "simd",
         "openmp"
       ],
-      "refs": [
-        {
-          "name": "opt/domain-decomposite",
-          "branch": "opt/domain-decomposite",
-          "kind": "branch",
-          "color": "#4f46e5"
-        }
-      ],
-      "benchmarks": [
-        {
-          "kind": "sls",
-          "label": "SLS 1.1M-eqn 40.6s @ 64c",
-          "href": "superlarge.html",
-          "title": "soc_tinycoral_io_sram_ecg Multi-Core Scaling: best wall time 40.61s at 64c"
-        }
-      ],
+      "refs": [],
+      "benchmarks": [],
       "stats": {
         "files": 5,
         "insertions": 1589,

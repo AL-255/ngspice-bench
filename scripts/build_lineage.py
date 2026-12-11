@@ -765,10 +765,17 @@ CURATED: dict[str, dict] = {
     },
     "6fa722d5f": {
         "milestone": True,
-        "stage": "DD v8 (HEAD)",
+        "stage": "DD v8",
         "title": "DD v8: Hub-CCC Power-Rail Torn Partitioning (Beats KLU-std), Tree-KLU, Colored Schur & RAS-2L",
         "annotation": "Introduces four decomposition architectures in klu_dd_methods.h: Hub-CCC power-rail/clock-hub torn CCC LPT partitioning (shrinks 64-way TinyCoral separator 29.2x to m=4,595, beats global parallel KLU-std end-to-end on both 1.10M and 1.35M SoCs with 17.1x faster factor @ 96c), Tree-KLU nested parallel KLU, Distance-2 Graph-Colored Schur, and 2-Level Overlapping RAS.",
         "categories": ["dd", "klu", "simd", "openmp"],
+    },
+    "a5b3245c1": {
+        "milestone": True,
+        "stage": "DD v9 (HEAD)",
+        "title": "DD v9: Fused Persistent-Team GMRES + 1e-12 Voltage-Norm Tol (#1 TinyCoral SoC)",
+        "annotation": "Fuses Phase 1, all Left-Preconditioned GMRES(64) Arnoldi iterations, and Phase 3 into one persistent OpenMP team (eliminating ~10 team fork/joins per solve) and tightens inner GMRES tol to 1e-12 to match exact Newton iteration counts. Sets new #1 TinyCoral records: 31.86s @ 32c / 32.28s @ 64c / 40.34s @ 128c on 1.10M SoC (2.11x faster solve than KLU-std) and 83.41s @ 64c / 90.95s @ 128c on 1.35M SoC (29x faster factor).",
+        "categories": ["dd", "klu", "openmp"],
     },
 }
 
