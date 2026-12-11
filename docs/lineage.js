@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const DATA_URL = 'data/lineage.json?v=2';
+  const DATA_URL = 'data/lineage.json?v=3';
 
   const state = {
     data: null,

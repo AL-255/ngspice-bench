@@ -196,11 +196,35 @@
             </tr>
             <tr>
               <td><strong>TinyCoral IO+SRAM</strong> (1.10M)</td>
+              <td><strong>Hub-CCC Schur DD (V8, <code>6fa722d5f</code>)</strong></td>
+              <td class="num">32 &rarr; 64t (D=32, 64)</td>
+              <td class="num">40.8 &rarr; <strong>40.6</strong> (beats KLU-std!)</td>
+              <td class="num">1.22 &rarr; <strong>0.80</strong> (sep 0.006s)</td>
+              <td class="num"><strong>11.26 &rarr; 11.85</strong> (<strong>1.48&times;</strong> vs KLU)</td>
+              <td class="num"><strong>4,595</strong> (0.42%, <strong>29.2&times; smaller</strong>)</td>
+              <td class="num"><strong>2.3 &ndash; 4.6 MB</strong></td>
+              <td class="num"><strong>6.7 &ndash; 6.8</strong></td>
+              <td class="col-acc">PASS (fb=0)</td>
+            </tr>
+            <tr>
+              <td><strong>TinyCoral 1.18M Full SoC</strong> (1.35M)</td>
+              <td><strong>Hub-CCC Schur DD (V8, <code>6fa722d5f</code>)</strong></td>
+              <td class="num">16 &rarr; 128t (D=16..128)</td>
+              <td class="num"><strong>79.8</strong> (32t) / <strong>86.3</strong> (64t) / <strong>91.7</strong> (96t)</td>
+              <td class="num">22.6 &rarr; <strong>0.38</strong> (<strong>17.1&times;</strong> vs KLU@96c)</td>
+              <td class="num">12.3 (32t) / 24.3 (96t)</td>
+              <td class="num"><strong>13.4K &ndash; 31.9K</strong> (1.0&ndash;2.4%)</td>
+              <td class="num">3.4 &ndash; 63.8 MB</td>
+              <td class="num">13.3 &ndash; 13.8</td>
+              <td class="col-acc">PASS (beats KLU 32&ndash;96c)</td>
+            </tr>
+            <tr>
+              <td><strong>TinyCoral IO+SRAM</strong> (1.10M)</td>
               <td>DD Flat (V6, <code>mf-gmres</code>)</td>
               <td class="num">8 &rarr; 128t (D=8..64)</td>
-              <td class="num">106.2 &rarr; <strong>59.7</strong> (32t) / 124.8 (96t) / 161.5 (128t)</td>
+              <td class="num">106.2 &rarr; <strong>56.9</strong> (32t) / 124.8 (96t) / 161.5 (128t)</td>
               <td class="num">4.03 &rarr; <strong>0.52</strong> (<strong>7.74&times;</strong>)</td>
-              <td class="num">64.8 &rarr; <strong>34.0</strong> (32t) / 97.1 (96t) / 132.1 (128t)</td>
+              <td class="num">64.8 &rarr; <strong>30.2</strong> (32t) / 97.1 (96t) / 132.1 (128t)</td>
               <td class="num">53.9K &rarr; 134.2K</td>
               <td class="num">6.7 &rarr; 134.2 MB</td>
               <td class="num">10.9 &ndash; 12.3</td>
@@ -208,39 +232,51 @@
             </tr>
             <tr>
               <td><strong>TinyCoral IO+SRAM</strong> (1.10M)</td>
-              <td>DD 2-Level Tree (<code>D<sub>c</sub>=2 &times; 16</code>)</td>
+              <td>Tree-KLU (<code>D=4</code>) &amp; Col-Schur (<code>D=32</code>)</td>
+              <td class="num">32t</td>
+              <td class="num">112.5 / 88.7</td>
+              <td class="num">6.24 / 1.40</td>
+              <td class="num">77.3 / 59.6</td>
+              <td class="num">48.0K / 113.3K</td>
+              <td class="num">3.0 / 56.7 MB</td>
+              <td class="num">12.6 / 20.0</td>
+              <td class="col-acc">PASS (fb=0)</td>
+            </tr>
+            <tr>
+              <td><strong>TinyCoral IO+SRAM</strong> (1.10M)</td>
+              <td>DD 2-Level Tree (<code>D<sub>c</sub>=2</code>) &amp; RAS-2L</td>
               <td class="num">32t (2 sockets)</td>
-              <td class="num"><em>Study (nested GMRES)</em></td>
-              <td class="num">3.09</td>
+              <td class="num"><em>Study (low-comm / 0-Schur)</em></td>
+              <td class="num">0.17 / <strong>0.06</strong></td>
               <td class="num">&mdash;</td>
-              <td class="num"><strong>3,768</strong> (0.34%, <strong>30.1&times; smaller</strong>)</td>
-              <td class="num"><strong>117.8 KB</strong> (<strong>481&times; less</strong>)</td>
-              <td class="num"><strong>5.0</strong></td>
+              <td class="num"><strong>3,768</strong> (0.34%) / <em>n<sub>0</sub>=57</em></td>
+              <td class="num"><strong>117.8 KB</strong> (<strong>481&times; less</strong>) / 7.4 MB</td>
+              <td class="num"><strong>5.0</strong> / 4.0 (DC)</td>
               <td class="col-acc">USB4: ~0.42 ms/slv</td>
             </tr>
             <tr>
               <td><strong>ti12_full_300ns</strong> (7.22K)</td>
-              <td>DD <code>sparse-drop</code> (V6)</td>
-              <td class="num">8t (D=4 &rarr; 8)</td>
-              <td class="num">31.4 &rarr; <strong>22.8</strong></td>
-              <td class="num">14.09 &rarr; <strong>5.26</strong> (2.68&times;)</td>
-              <td class="num">5.51 &rarr; 7.91</td>
-              <td class="num">889 &rarr; 1,061</td>
-              <td class="num">55.6 &rarr; 132.6 KB</td>
-              <td class="num">8.7 &ndash; 14.9</td>
-              <td class="col-acc">PASS (RMS 5.7e-6)</td>
+              <td><strong>Hub-CCC V8</strong> vs Flat <code>sparse-drop</code></td>
+              <td class="num">8t (D=8)</td>
+              <td class="num"><strong>12.6</strong> vs 26.4 (<strong>2.10&times;</strong> faster)</td>
+              <td class="num"><strong>3.26</strong> vs 5.37</td>
+              <td class="num"><strong>3.39</strong> vs 9.12</td>
+              <td class="num"><strong>582</strong> vs 1,061</td>
+              <td class="num"><strong>72.8</strong> vs 132.6 KB</td>
+              <td class="num"><strong>9.5</strong> vs 14.9</td>
+              <td class="col-acc">PASS (RMS 5.9e-6)</td>
             </tr>
             <tr>
-              <td><strong>sar12_probe_2cyc</strong> (1.56K)</td>
-              <td>DD Row-Equil Dense AVX-512</td>
-              <td class="num">4t (D=2 &rarr; 4)</td>
-              <td class="num">5.93 / 7.34</td>
-              <td class="num">1.89 &rarr; 1.28</td>
-              <td class="num">0.53 / 0.52</td>
-              <td class="num">98 / 198</td>
-              <td class="num">3.1 / 12.4 KB</td>
-              <td class="num">0.0 (Exact)</td>
-              <td class="col-acc">PASS (RMS 0.02257)</td>
+              <td><strong>sdm16 &amp; sar12</strong> (5.35K / 1.56K)</td>
+              <td><strong>Hub-CCC V8</strong> (<code>sp</code> / AVX-512 Dense)</td>
+              <td class="num">8t (D=4) / 4t (D=4)</td>
+              <td class="num"><strong>85.2</strong> (vs 118.0) / <strong>3.33</strong> (vs 7.34)</td>
+              <td class="num">23.7 / 0.79</td>
+              <td class="num">52.4 / 0.34</td>
+              <td class="num"><strong>424</strong> (vs 781) / <strong>80</strong> (vs 181)</td>
+              <td class="num"><strong>26.5</strong> / <strong>5.0 KB</strong></td>
+              <td class="num">56.3 / <strong>0.0</strong></td>
+              <td class="col-acc">PASS (Golden RMS)</td>
             </tr>
           </tbody>
         </table>
@@ -255,6 +291,6 @@
     </div>
   </footer>
 
-  <script src="multithread.js?v=126"></script>
+  <script src="multithread.js?v=127"></script>
 </body>
 </html>

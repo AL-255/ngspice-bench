@@ -758,9 +758,16 @@ CURATED: dict[str, dict] = {
     },
     "183bc85ff": {
         "milestone": True,
-        "stage": "DD v6 (HEAD)",
+        "stage": "DD v6",
         "title": "DD v6: Left-Precond GMRES, Sparse-Drop Schur, NUMA First-Touch & 2-Level Tree-DD",
         "annotation": "Major Domain Decomposition upgrade: row-equilibrated AVX-512 dense LU, sparse-drop Schur preconditioner (9x faster separator factor), Left-Preconditioned voltage-norm GMRES with exact KLU fallback, NUMA first-touch per-domain allocation, and opt-in 2-level Hierarchical Tree-DD (30.1x smaller root separator, 481x less cross-socket/USB4 traffic, 7.74x local-factor scaling to 128c).",
+        "categories": ["dd", "klu", "simd", "openmp"],
+    },
+    "6fa722d5f": {
+        "milestone": True,
+        "stage": "DD v8 (HEAD)",
+        "title": "DD v8: Hub-CCC Power-Rail Torn Partitioning (Beats KLU-std), Tree-KLU, Colored Schur & RAS-2L",
+        "annotation": "Introduces four decomposition architectures in klu_dd_methods.h: Hub-CCC power-rail/clock-hub torn CCC LPT partitioning (shrinks 64-way TinyCoral separator 29.2x to m=4,595, beats global parallel KLU-std end-to-end on both 1.10M and 1.35M SoCs with 17.1x faster factor @ 96c), Tree-KLU nested parallel KLU, Distance-2 Graph-Colored Schur, and 2-Level Overlapping RAS.",
         "categories": ["dd", "klu", "simd", "openmp"],
     },
 }

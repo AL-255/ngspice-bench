@@ -1343,6 +1343,54 @@
           "norm_own_1c_tran": 0.6273
         }
       ]
+    },
+    {
+      "id": "hub_ccc_6fa722d5f",
+      "name": "opt/domain-decomposite (6fa722d5f \u00b7 Hub-CCC Schur DD V8)",
+      "host": "2x AMD EPYC 9B45 (192c, Zen 5)",
+      "git_ref": "opt/domain-decomposite@6fa722d5f",
+      "commit": "6fa722d5f",
+      "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/6fa722d5f",
+      "compiler": "GCC 14.2.0 -O3 -march=znver5 -flto",
+      "solver": "klu-dd-hub-ccc",
+      "runs": [
+        {
+          "cores": 32,
+          "wall_s": 40.83,
+          "setup_wall_s": 13.29,
+          "tran_wall_s": 27.54,
+          "load_s": 13.78,
+          "fact_s": 1.23,
+          "solv_s": 11.26,
+          "trunc_s": 0.0,
+          "reorder_s": 0.22,
+          "tot_iter": 1157,
+          "accepted_pts": 241,
+          "rejected_pts": 20,
+          "norm_stock_1c_wall": 20.3745,
+          "norm_stock_1c_tran": 22.1473,
+          "norm_own_1c_wall": 1.0,
+          "norm_own_1c_tran": 1.0
+        },
+        {
+          "cores": 64,
+          "wall_s": 40.61,
+          "setup_wall_s": 13.42,
+          "tran_wall_s": 27.19,
+          "load_s": 13.07,
+          "fact_s": 0.82,
+          "solv_s": 11.85,
+          "trunc_s": 0.0,
+          "reorder_s": 0.23,
+          "tot_iter": 1180,
+          "accepted_pts": 241,
+          "rejected_pts": 20,
+          "norm_stock_1c_wall": 20.4859,
+          "norm_stock_1c_tran": 22.4273,
+          "norm_own_1c_wall": 1.0055,
+          "norm_own_1c_tran": 1.0126
+        }
+      ]
     }
   ],
   "workloads": [
@@ -2681,6 +2729,54 @@
               "norm_own_1c_tran": 0.6273
             }
           ]
+        },
+        {
+          "id": "hub_ccc_6fa722d5f",
+          "name": "opt/domain-decomposite (6fa722d5f \u00b7 Hub-CCC Schur DD V8)",
+          "host": "2x AMD EPYC 9B45 (192c, Zen 5)",
+          "git_ref": "opt/domain-decomposite@6fa722d5f",
+          "commit": "6fa722d5f",
+          "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/6fa722d5f",
+          "compiler": "GCC 14.2.0 -O3 -march=znver5 -flto",
+          "solver": "klu-dd-hub-ccc",
+          "runs": [
+            {
+              "cores": 32,
+              "wall_s": 40.83,
+              "setup_wall_s": 13.29,
+              "tran_wall_s": 27.54,
+              "load_s": 13.78,
+              "fact_s": 1.23,
+              "solv_s": 11.26,
+              "trunc_s": 0.0,
+              "reorder_s": 0.22,
+              "tot_iter": 1157,
+              "accepted_pts": 241,
+              "rejected_pts": 20,
+              "norm_stock_1c_wall": 20.3745,
+              "norm_stock_1c_tran": 22.1473,
+              "norm_own_1c_wall": 1.0,
+              "norm_own_1c_tran": 1.0
+            },
+            {
+              "cores": 64,
+              "wall_s": 40.61,
+              "setup_wall_s": 13.42,
+              "tran_wall_s": 27.19,
+              "load_s": 13.07,
+              "fact_s": 0.82,
+              "solv_s": 11.85,
+              "trunc_s": 0.0,
+              "reorder_s": 0.23,
+              "tot_iter": 1180,
+              "accepted_pts": 241,
+              "rejected_pts": 20,
+              "norm_stock_1c_wall": 20.4859,
+              "norm_stock_1c_tran": 22.4273,
+              "norm_own_1c_wall": 1.0055,
+              "norm_own_1c_tran": 1.0126
+            }
+          ]
         }
       ]
     },
@@ -3864,6 +3960,108 @@
               "norm_stock_1c_tran": null,
               "norm_own_1c_wall": 1.0078,
               "norm_own_1c_tran": 1.0172
+            }
+          ]
+        },
+        {
+          "id": "hub_ccc_6fa722d5f",
+          "name": "opt/domain-decomposite (6fa722d5f \u00b7 Hub-CCC Schur DD V8)",
+          "host": "2x AMD EPYC 9B45 (192c, Zen 5)",
+          "git_ref": "opt/domain-decomposite@6fa722d5f",
+          "commit": "6fa722d5f",
+          "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/6fa722d5f",
+          "compiler": "GCC 14.2.0 -O3 -march=znver5 -flto",
+          "solver": "klu-dd-hub-ccc",
+          "runs": [
+            {
+              "cores": 16,
+              "wall_s": 116.4,
+              "setup_wall_s": 26.26,
+              "tran_wall_s": 90.14,
+              "load_s": 41.82,
+              "fact_s": 21.66,
+              "solv_s": 23.53,
+              "trunc_s": 0.0,
+              "reorder_s": 2.43,
+              "tot_iter": 190,
+              "accepted_pts": 66,
+              "rejected_pts": 1,
+              "norm_stock_1c_wall": null,
+              "norm_stock_1c_tran": null,
+              "norm_own_1c_wall": 1.0,
+              "norm_own_1c_tran": 1.0
+            },
+            {
+              "cores": 32,
+              "wall_s": 79.84,
+              "setup_wall_s": 25.4,
+              "tran_wall_s": 54.43,
+              "load_s": 39.71,
+              "fact_s": 1.24,
+              "solv_s": 12.29,
+              "trunc_s": 0.0,
+              "reorder_s": 0.63,
+              "tot_iter": 179,
+              "accepted_pts": 66,
+              "rejected_pts": 1,
+              "norm_stock_1c_wall": null,
+              "norm_stock_1c_tran": null,
+              "norm_own_1c_wall": 1.4579,
+              "norm_own_1c_tran": 1.656
+            },
+            {
+              "cores": 64,
+              "wall_s": 86.25,
+              "setup_wall_s": 25.62,
+              "tran_wall_s": 60.63,
+              "load_s": 40.15,
+              "fact_s": 0.93,
+              "solv_s": 18.36,
+              "trunc_s": 0.0,
+              "reorder_s": 0.63,
+              "tot_iter": 265,
+              "accepted_pts": 66,
+              "rejected_pts": 1,
+              "norm_stock_1c_wall": null,
+              "norm_stock_1c_tran": null,
+              "norm_own_1c_wall": 1.3495,
+              "norm_own_1c_tran": 1.4867
+            },
+            {
+              "cores": 96,
+              "wall_s": 91.74,
+              "setup_wall_s": 25.95,
+              "tran_wall_s": 65.79,
+              "load_s": 39.79,
+              "fact_s": 0.46,
+              "solv_s": 24.28,
+              "trunc_s": 0.0,
+              "reorder_s": 0.7,
+              "tot_iter": 186,
+              "accepted_pts": 66,
+              "rejected_pts": 1,
+              "norm_stock_1c_wall": null,
+              "norm_stock_1c_tran": null,
+              "norm_own_1c_wall": 1.2688,
+              "norm_own_1c_tran": 1.3701
+            },
+            {
+              "cores": 128,
+              "wall_s": 176.16,
+              "setup_wall_s": 26.65,
+              "tran_wall_s": 149.51,
+              "load_s": 45.41,
+              "fact_s": 0.63,
+              "solv_s": 101.17,
+              "trunc_s": 0.0,
+              "reorder_s": 0.8,
+              "tot_iter": 191,
+              "accepted_pts": 66,
+              "rejected_pts": 1,
+              "norm_stock_1c_wall": null,
+              "norm_stock_1c_tran": null,
+              "norm_own_1c_wall": 0.6608,
+              "norm_own_1c_tran": 0.6029
             }
           ]
         }

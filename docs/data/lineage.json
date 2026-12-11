@@ -1,14 +1,14 @@
 {
-  "generated_utc": "2026-12-10T23:30:05Z",
+  "generated_utc": "2026-12-11T06:26:44Z",
   "repo_url": "https://github.com/AL-255/ngspice-sf-mirror",
   "repo_name": "AL-255/ngspice-sf-mirror",
   "root_sha": "a80f6e3e9",
-  "total_commits": 156,
-  "milestone_commits": 88,
+  "total_commits": 157,
+  "milestone_commits": 89,
   "notes_coverage": {
-    "covered_commits": 156,
-    "total_equations": 235,
-    "total_citations": 271,
+    "covered_commits": 157,
+    "total_equations": 239,
+    "total_citations": 275,
     "note_files": [
       "apple_gpu.json",
       "exp1t.json",
@@ -146,11 +146,11 @@
       "arch": "NUMA / Distributed Schur DD",
       "fork_from": "opt/experiment-MT",
       "fork_sha": "a218e0a26",
-      "tip_sha": "183bc85ff",
+      "tip_sha": "6fa722d5f",
       "url": "https://github.com/AL-255/ngspice-sf-mirror/tree/opt/domain-decomposite",
       "summary": "Coarse-grained N-Way Schur-Complement Domain Decomposition (BBD MNA rearrangement, AVX-512 dense LU, Left-Preconditioned GMRES, sparse-drop Schur, NUMA first-touch, 2-level Tree-DD).",
-      "commit_count": 2,
-      "milestone_count": 2
+      "commit_count": 3,
+      "milestone_count": 3
     }
   ],
   "categories": {
@@ -209,6 +209,128 @@
   },
   "commits": [
     {
+      "sha": "6fa722d5f",
+      "full_sha": "6fa722d5f7a506dfe1a79bc1ee6ceb27126cb17e",
+      "url": "https://github.com/AL-255/ngspice-sf-mirror/commit/6fa722d5f7a506dfe1a79bc1ee6ceb27126cb17e",
+      "parents": [
+        "183bc85ff"
+      ],
+      "milestone_parents": [
+        "183bc85ff"
+      ],
+      "date": "2026-12-11",
+      "timestamp": 1796970248,
+      "branch": "opt/domain-decomposite",
+      "is_first_parent": true,
+      "is_merge": false,
+      "milestone": true,
+      "stage": "DD v8 (HEAD)",
+      "title": "DD v8: Hub-CCC Power-Rail Torn Partitioning (Beats KLU-std), Tree-KLU, Colored Schur & RAS-2L",
+      "subject": "feat(dd-v8): Hub-CCC power-rail torn CCC partitioning (29.2x smaller sep, beats KLU-std on 1.1M-1.35M SoC), Tree-KLU nested parallel KLU, Distance-2 Colored Schur, and 2-Level RAS",
+      "annotation": "Introduces four decomposition architectures in klu_dd_methods.h: Hub-CCC power-rail/clock-hub torn CCC LPT partitioning (shrinks 64-way TinyCoral separator 29.2x to m=4,595, beats global parallel KLU-std end-to-end on both 1.10M and 1.35M SoCs with 17.1x faster factor @ 96c), Tree-KLU nested parallel KLU, Distance-2 Graph-Colored Schur, and 2-Level Overlapping RAS.",
+      "highlights": [],
+      "algorithm_overview": "Flat graph bisection (such as recursive George-Liu BFS + Fiduccia-Mattheyses in V6 `183bc85ff`) cuts blindly across tightly coupled CMOS standard cells, 6T SRAM bitcells, and analog sub-blocks, inflating the 64-way separator of the 1.10M-equation TinyCoral SoC to $m = 134{,}163$ ($12.2\\%$) and cross-domain traffic to $134.2\\text{ MB/solve}$. Commit `6fa722d5f` (DD V8) introduces four distinct decomposition architectures selectable via `NGSPICE_DD_METHOD` (`hub_ccc`, `tree_klu`, `colored_schur`, `ras`) alongside a thread-local nested KLU thread-budget hook `g_klu_dd_sub_threads` in `klu_refactor.c` and `klu_sptrsv.c`.\n\nThe breakthrough method is **Power-Rail / Clock-Hub Torn Channel-Connected Component Partitioning (`hub_ccc`)**: before any graph bisection runs, high-degree global power, ground, and clock rails ($\\deg(v) \\ge \\tau_{\\text{hub}} = \\text{clamp}(n/200, 24, 128)$) are torn into the separator $\\Gamma$. Linear-time BFS then extracts all connected components (CCCs) $\\{\\mathcal{C}_k\\}$ of the hub-torn graph $G \\setminus \\Gamma_{\\text{hub}}$. Every CCC with $|\\mathcal{C}_k| \\le 1.25\\,n/D$ is kept **100% intact** (zero internal cut edges) and assigned to any arbitrary domain count $D \\le 256$ (including non-powers-of-two such as $D=48, 96, 128, 160$) via Longest-Processing-Time-first (LPT) bin packing; only monolithic components exceeding $1.25\\,n/D$ are recursively bisected. On the 1.10M-equation TinyCoral SoC, `hub_ccc` collapses the 64-way separator **$29.2\\times$** ($134{,}163 \\to 4{,}595$, $0.42\\%$ of the matrix — invariant from $D=32$ to $D=64$), cuts separator factorization **$63\\times$** ($0.380\\text{ s} \\to 0.006\\text{ s}$), cuts GMRES iterations from $11.9 \\to 6.7$ with zero fallbacks, and beats global parallel `KLU-std` in both solve time ($11.85\\text{ s}$ vs $17.52\\text{ s}$) and total wall time ($40.61\\text{ s}$ vs $41.18\\text{ s}$). On the 1.35M-equation / 1.18M-MOSFET TinyCoral SoC, `hub_ccc` beats global `KLU-std` end-to-end across $32\\text{c}$–$96\\text{c}$ ($79.84\\text{ s}$ vs $96.42\\text{ s}$ at $32\\text{c}$, $91.74\\text{ s}$ vs $109.94\\text{ s}$ at $96\\text{c}$ with **$17.1\\times$** faster factorization).\n\nThree complementary methods are implemented in `klu_dd_methods.h` for systematic head-to-head evaluation: (1) **`tree_klu`**, which pairs 2-level coarse BBD bisection ($D_{\\text{coarse}} \\in \\{2,4,8\\}$, shrinking TinyCoral's root cut to $m=3{,}768$ / $117.8\\text{ KB/solve}$) with direct nested parallel `klu_par_refactor` + 1-CCD `klu_sptrsv` via `g_klu_dd_sub_threads` (eliminating nested inner GMRES); (2) **`colored_schur`**, a Curtis-Powell-Reid distance-2 greedy graph coloring of $G(A_{SS})$ packed 8 colors per AVX-512 batch to recover unaliased diagonal and 1-hop off-diagonal Schur entries without Monte Carlo variance; and (3) **`ras`**, a 2-level overlapping Restricted Additive Schwarz preconditioner ($\\delta=1$ non-hub hop expansion + zero-diagonal MNA branch closure + exact primal hub/branch + Nicolaides piecewise-constant coarse space $A_0 = P_0^T A P_0$) driving full-space Left-Preconditioned GMRES with zero Schur assembly.",
+      "equations": [
+        {
+          "label": "Hub-Torn CCC Decomposition & LPT Makespan Bound",
+          "latex": "\\mathcal{G} \\setminus \\Gamma_{\\text{hub}} = \\bigsqcup_{k=1}^{K} \\mathcal{C}_k, \\qquad \\max_{0 \\le d < D} |\\Omega_d| \\le \\left(\\frac{4}{3} - \\frac{1}{3D}\\right) \\text{OPT}, \\qquad E(\\mathcal{C}_i, \\mathcal{C}_j) = \\emptyset \\;\\; (i \\ne j)",
+          "explanation": "Tearing global power/clock hubs $\\Gamma_{\\text{hub}}$ decomposes the SoC into disconnected Channel-Connected Components $\\mathcal{C}_k$ with zero cross-component edges; LPT bin packing achieves Graham's $4/3$ balance bound while keeping intact macros cut-free regardless of $D$."
+        },
+        {
+          "label": "Hybrid 2-Level Overlapping Restricted Additive Schwarz (RAS-2L)",
+          "latex": "M_{\\text{RAS-2L}}^{-1} r = z_1 + P_0 A_0^{-1} P_0^T (r - A z_1), \\qquad z_1 = \\sum_{d=0}^{D-1} \\tilde{R}_d^T A_{\\tilde{\\Omega}_d}^{-1} R_d r, \\qquad A_0 = P_0^T A P_0",
+          "explanation": "$R_d$ extracts overlapping 1-hop subdomains $\\tilde{\\Omega}_d$, $\\tilde{R}_d^T$ restricts writes strictly to owned equations $\\Omega_d$ (Cai-Sarkis partition of unity), and $P_0$ combines exact singleton basis vectors for global hubs/branches with 1 Nicolaides aggregate per domain."
+        },
+        {
+          "label": "Distance-2 Graph-Colored Probed Schur Recovery",
+          "latex": "Y^{(c)} = \\sum_{d=0}^{D-1} C_d A_{dd}^{-1} B_d e^{(c)}, \\qquad (M_S)_{rj} = (A_{SS})_{rj} - Y^{(\\text{color}(j))}_r \\quad \\text{iff } |\\{j' \\in \\mathcal{N}_{A_{SS}}(r) : \\text{color}(j') = \\text{color}(j)\\}| = 1",
+          "explanation": "Packing 8 indicator vectors $e^{(c)}$ per AVX-512 batch recovers exact zero-variance unaliased diagonal and 1-hop off-diagonal Schur entries on $\\text{pattern}(A_{SS})$ in $\\lceil C/8 \\rceil$ batched local KLU solves."
+        },
+        {
+          "label": "Exact Dirty-Domain Guard for Quadratic Newton Convergence",
+          "latex": "\\text{dirty}(d) = \\mathbb{I}\\!\\left(\\max_{p \\in d} \\frac{|A_{p}^{(k)} - A_{p}^{(k-1)}|}{|A_{p}^{(k-1)}| + 10^{-15}} > \\tau_{\\text{rel}}\\right), \\qquad \\tau_{\\text{rel}} = 10^{-9} \\;\\; (\\text{Hub-CCC})",
+          "explanation": "Tightening the dirty-domain skip threshold from $10^{-4}$ to $10^{-9}$ in Hub-CCC prevents stale subdomain Jacobians from inflating Newton iteration counts ($1{,}180 \\to 705$ on 1.10M eqns, $190$ vs $194$ KLU-std on 1.35M eqns) while local factor remains $<1\\text{ s}$."
+        }
+      ],
+      "mechanism_steps": [
+        "In `dd_partition_hub_ccc()` (`klu_dd_methods.h`), build deduplicated symmetrized MNA adjacency, tear hubs with `deg >= clamp(n/200, 24, 128)` into `-1`, extract all CCCs via BFS, sort descending by size, and LPT bin-pack intact CCCs (`size <= 1.25 * n / D`) into `D` arbitrary domains (up to `KLU_DD_MAX_DOMAINS = 256`).",
+        "Split only oversized monolithic CCCs via iterative George-Liu pseudo-peripheral BFS + 2-pass Fiduccia-Mattheyses smoothing, followed by greedy vertex-cover promotion and minimal post-bisection zero-diagonal MNA branch promotion.",
+        "Add thread-local `g_klu_dd_sub_threads` in `klu_sptrsv.h`/`klu_sptrsv.c`/`klu_refactor.c`: flat 1-thread DD domains set `g_klu_dd_sub_threads = 1` to skip wasted `KLUSolveSched` builds (cutting Flat-BBD 32t wall from `59.73s` to `56.89s`), while `tree_klu` sets `g_klu_dd_sub_threads = max_t / D` with `omp_set_max_active_levels(2)` for nested parallel `klu_par_refactor` + 1-CCD `klu_sptrsv`.",
+        "In `dd_build_colored_schur_precond()`, run greedy distance-2 coloring of `G(A_SS)` (capped at `NGSPICE_DD_COLORS`, default 32), tag unaliased entries `M_color_exact[p]`, and probe 8 colors per AVX-512 batch via `dd_sub_solve_batch()`.",
+        "In `dd_ras_build()`/`dd_ras_factor()`/`dd_ras_solve()`, build 1-hop non-hub overlapping subdomains with zero-diagonal branch closure, assemble exact hub/branch + Nicolaides coarse matrix `A_0 = P_0^T A P_0`, and apply hybrid multiplicative RAS-2L inside Left-Preconditioned GMRES(64) on full `Ax = b`.",
+        "Remove the slow dense-KLU trap (`is_exact_S = 0` above dense cap `m > 256`), accelerating `sdm16` `Hub-CCC(D=4)` (`m=424`) from 120s timeout to `85.19s` PASS (`1.39x` faster than Flat-BBD)."
+      ],
+      "invariants": "All 5 methods preserve strict Newton-Raphson convergence via Left-Preconditioned Voltage-norm GMRES (`1e-10` inner target, `1e-8` post-restart gate) with zero-corruption exact KLU fallback (`fb = 0` across all passing Hub-CCC, Flat-BBD, and Tree-KLU runs). Verified 20/20 `tests/regression` PASS, golden RMS PASS on `sar12` (`0.02257`), `ti12` (`5.86e-6`), and `sdm16` (`0.00555`), and full PASS on `1.10M`-eqn (`40.61s` vs `KLU-std` `41.18s` @ 64c) and `1.35M`-eqn (`79.84s` vs `KLU-std` `96.42s` @ 32c; `91.74s` vs `109.94s` @ 96c, `17.1x` faster factor) TinyCoral SoCs.",
+      "citations": [
+        {
+          "authors": "R. L. Graham",
+          "title": "Bounds on Multiprocessing Timing Anomalies",
+          "venue": "SIAM Journal on Applied Mathematics, 17(2):416–429",
+          "year": 1969,
+          "url": "https://doi.org/10.1137/0117039",
+          "note": "Proves the 4/3 - 1/(3D) load-balance bound for Longest-Processing-Time-first (LPT) bin packing used to assign intact Channel-Connected Components across D domains."
+        },
+        {
+          "authors": "X.-C. Cai and M. Sarkis",
+          "title": "A Restricted Additive Schwarz Preconditioner for General Sparse Linear Systems",
+          "venue": "SIAM Journal on Scientific Computing, 21(2):792–797",
+          "year": 1999,
+          "url": "https://doi.org/10.1137/S106482759732678X",
+          "note": "Introduces Restricted Additive Schwarz (RAS), showing that discarding overlap writes improves both convergence rate and communication cost over standard Additive Schwarz."
+        },
+        {
+          "authors": "R. A. Nicolaides",
+          "title": "Deflation of Conjugate Gradients with Applications to Boundary Value Problems",
+          "venue": "SIAM Journal on Numerical Analysis, 24(2):355–365",
+          "year": 1987,
+          "url": "https://doi.org/10.1137/0724027",
+          "note": "Establishes piecewise-constant per-subdomain coarse aggregation spaces used alongside exact primal hub/branch vectors in our RAS-2L coarse grid A_0."
+        },
+        {
+          "authors": "A. R. Curtis, M. J. D. Powell, and J. K. Reid",
+          "title": "On the Estimation of Sparse Jacobian Matrices",
+          "venue": "IMA Journal of Applied Mathematics, 13(1):117–119",
+          "year": 1974,
+          "url": "https://doi.org/10.1093/imamat/13.1.117",
+          "note": "Foundational graph-coloring probing technique adapted in colored_schur to recover unaliased sparse Schur entries with zero Monte Carlo variance."
+        }
+      ],
+      "categories": [
+        "dd",
+        "klu",
+        "simd",
+        "openmp"
+      ],
+      "refs": [
+        {
+          "name": "opt/domain-decomposite",
+          "branch": "opt/domain-decomposite",
+          "kind": "branch",
+          "color": "#4f46e5"
+        }
+      ],
+      "benchmarks": [
+        {
+          "kind": "sls",
+          "label": "SLS 1.1M-eqn 40.6s @ 64c",
+          "href": "superlarge.html",
+          "title": "soc_tinycoral_io_sram_ecg Multi-Core Scaling: best wall time 40.61s at 64c"
+        }
+      ],
+      "stats": {
+        "files": 5,
+        "insertions": 1589,
+        "deletions": 35,
+        "top_files": [
+          "src/maths/KLU/klu_dd_methods.h",
+          "src/maths/KLU/klu_dd.h",
+          "src/maths/KLU/klu_sptrsv.h",
+          "src/maths/KLU/klu_refactor.c",
+          "src/maths/KLU/klu_sptrsv.c"
+        ]
+      }
+    },
+    {
       "sha": "183bc85ff",
       "full_sha": "183bc85ff65d0d3f0b53e540ebb389f313dd8057",
       "url": "https://github.com/AL-255/ngspice-sf-mirror/commit/183bc85ff65d0d3f0b53e540ebb389f313dd8057",
@@ -224,7 +346,7 @@
       "is_first_parent": true,
       "is_merge": false,
       "milestone": true,
-      "stage": "DD v6 (HEAD)",
+      "stage": "DD v6",
       "title": "DD v6: Left-Precond GMRES, Sparse-Drop Schur, NUMA First-Touch & 2-Level Tree-DD",
       "subject": "dd(v6): Left-preconditioned GMRES, sparse-drop Schur, NUMA first-touch, 2-level tree-DD, exact fallback",
       "annotation": "Major Domain Decomposition upgrade: row-equilibrated AVX-512 dense LU, sparse-drop Schur preconditioner (9x faster separator factor), Left-Preconditioned voltage-norm GMRES with exact KLU fallback, NUMA first-touch per-domain allocation, and opt-in 2-level Hierarchical Tree-DD (30.1x smaller root separator, 481x less cross-socket/USB4 traffic, 7.74x local-factor scaling to 128c).",
@@ -316,14 +438,7 @@
         "simd",
         "openmp"
       ],
-      "refs": [
-        {
-          "name": "opt/domain-decomposite",
-          "branch": "opt/domain-decomposite",
-          "kind": "branch",
-          "color": "#4f46e5"
-        }
-      ],
+      "refs": [],
       "benchmarks": [
         {
           "kind": "sls",
