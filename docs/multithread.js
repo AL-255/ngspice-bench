@@ -1161,6 +1161,19 @@
       markerRadius: 5.8,
     },
     {
+      id: "hub_ccc_6fa722d5f",
+      shortLabel: "opt/domain-decomposite",
+      legendCode: "6fa722d5f",
+      badgeSub: " · Hub-CCC Schur DD (V8)",
+      name: "opt/domain-decomposite (6fa722d5f · Hub-CCC Schur DD V8)",
+      commit: "6fa722d5f",
+      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/6fa722d5f",
+      color: "#4f46e5",
+      strokeWidth: 3.8,
+      markerType: "diamond",
+      markerRadius: 6.2,
+    },
+    {
       id: "m6_56614c131",
       shortLabel: "Apple M6 · opt/apple-silicon",
       legendCode: "56614c131",
@@ -2315,7 +2328,7 @@
 
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json?v=124", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=127", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
 
