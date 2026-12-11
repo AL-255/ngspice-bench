@@ -58,9 +58,10 @@
             <option value="soc_tinycoral_ecg_1p18m_probe_50ns">soc_tinycoral_ecg_1p18m_probe_50ns (1.18M MOS &middot; 1.35M eqns &middot; Full 50 ns POR + Clock)</option>
             <option value="soc_tinycoral_ecg_1p18m_boot_136us">soc_tinycoral_ecg_1p18m_boot_136us (1.18M MOS &middot; 1.35M eqns &middot; 136.4 &micro;s Full Boot)</option>
           </select>
-          <div class="toggle-group" id="scaling-baseline-toggles" role="group" aria-label="Normalization baseline">
+          <div class="toggle-group" id="scaling-baseline-toggles" role="group" aria-label="Y-axis metric or baseline">
             <button class="toggle-btn active" id="scaling-baseline-ref-btn" data-baseline="stock" title="Normalize throughput to Stock ngspice-47 1-Core = 1.00x">Baseline: Stock 1c = 1.0&times;</button>
             <button class="toggle-btn" id="scaling-baseline-own-btn" data-baseline="own" title="Pure self-scaling speedup vs each build's own 1-Core run">Baseline: Each Build's 1c = 1.0&times;</button>
+            <button class="toggle-btn" id="scaling-baseline-time-btn" data-baseline="time" title="Show raw simulation time in seconds on Y axis (lower is faster)">Time (s)</button>
           </div>
           <div class="toggle-group" id="scaling-metric-toggles" role="group" aria-label="Timing metric">
             <button class="toggle-btn active" data-metric="wall" title="Total process monotonic wall time including frontend setup">Total Wall Time</button>
@@ -291,6 +292,6 @@
     </div>
   </footer>
 
-  <script src="multithread.js?v=128"></script>
+  <script src="multithread.js?v=129"></script>
 </body>
 </html>
