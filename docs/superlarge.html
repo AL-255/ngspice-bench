@@ -198,26 +198,38 @@
             <tr>
               <td><strong>TinyCoral IO+SRAM</strong> (1.10M)</td>
               <td><strong>Hub-CCC V9 Fused GMRES (<code>a5b3245c1</code>)</strong></td>
-              <td class="num">32 &rarr; 160t (D=32..160)</td>
-              <td class="num"><strong>31.9</strong> (32t) / <strong>32.3</strong> (64t) / <strong>40.3</strong> (128t)</td>
-              <td class="num">0.44 &rarr; <strong>0.30</strong> (sep 0.002s)</td>
-              <td class="num"><strong>7.89</strong> (32t) / <strong>8.87</strong> (64t, <strong>2.11&times;</strong> vs KLU)</td>
+              <td class="num">1 &rarr; 160t (D=1..160)</td>
+              <td class="num">238.1 (1t) &rarr; <strong>31.9</strong> (32t, <strong>7.47&times;</strong>) / <strong>32.3</strong> (64t) / <strong>40.3</strong> (128t)</td>
+              <td class="num">40.7 &rarr; <strong>0.24</strong> (sep 0.002s)</td>
+              <td class="num">71.0 &rarr; <strong>7.89</strong> (32t) / <strong>8.87</strong> (64t, <strong>2.11&times;</strong> vs KLU)</td>
               <td class="num"><strong>4,595 &ndash; 4,649</strong> (0.42%, <strong>29.2&times; smaller</strong>)</td>
-              <td class="num"><strong>2.3 &ndash; 11.6 MB</strong></td>
-              <td class="num">9.7 &ndash; 11.9</td>
+              <td class="num"><strong>0.14 &ndash; 11.6 MB</strong></td>
+              <td class="num">9.0 &ndash; 11.9</td>
               <td class="col-acc">PASS (#1 overall, fb=0)</td>
             </tr>
             <tr>
               <td><strong>TinyCoral 1.18M Full SoC</strong> (1.35M)</td>
               <td><strong>Hub-CCC V9 Fused GMRES (<code>a5b3245c1</code>)</strong></td>
-              <td class="num">32 &rarr; 128t (D=32..128)</td>
-              <td class="num"><strong>84.7</strong> (32t) / <strong>83.4</strong> (64t) / <strong>87.7</strong> (96t) / <strong>91.0</strong> (128t)</td>
-              <td class="num">1.23 &rarr; <strong>0.33</strong> (<strong>29&times;</strong> vs KLU@128c)</td>
+              <td class="num">1 &rarr; 128t (D=1,8..128)</td>
+              <td class="num">217.5 (1t) &rarr; <strong>83.4</strong> (64t, <strong>2.61&times;</strong>) / <strong>87.7</strong> (96t) / <strong>91.0</strong> (128t)</td>
+              <td class="num">100.3 &rarr; <strong>0.33</strong> (<strong>29&times;</strong> vs KLU@128c)</td>
               <td class="num"><strong>16.4 &ndash; 18.5</strong> (flat to 128c!)</td>
-              <td class="num"><strong>21.9K &ndash; 31.9K</strong> (1.6&ndash;2.4%)</td>
-              <td class="num">11.0 &ndash; 63.8 MB</td>
-              <td class="num">21.4 &ndash; 24.2</td>
+              <td class="num"><strong>13.3K &ndash; 31.9K</strong> (1.0&ndash;2.4%)</td>
+              <td class="num">1.7 &ndash; 63.8 MB</td>
+              <td class="num">19.3 &ndash; 24.2</td>
               <td class="col-acc">PASS (#1 x86, fb=0)</td>
+            </tr>
+            <tr>
+              <td><strong>TinyCoral 50 ns POR+Clk</strong> (1.35M)</td>
+              <td>Hub-CCC V9 (<code>tol=1e-12</code> / <code>1e-9</code>)</td>
+              <td class="num">32t / 64t</td>
+              <td class="num">&gt;600s (1e-12) / &gt;850s (1e-9)</td>
+              <td class="num"><strong>1.09 &ndash; 1.17</strong> (sep 0.09s)</td>
+              <td class="num"><em>GMRES-dominated (~25K iters)</em></td>
+              <td class="num">21.9K &ndash; 27.6K (1.6&ndash;2.0%)</td>
+              <td class="num">11.0 &ndash; 27.6 MB</td>
+              <td class="num">40.9 &rarr; <strong>23.3</strong></td>
+              <td class="col-acc">TMO (needs off-diag M<sub>S</sub>)</td>
             </tr>
             <tr>
               <td><strong>TinyCoral IO+SRAM</strong> (1.10M)</td>

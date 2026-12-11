@@ -4315,7 +4315,8 @@
         "787bf6739": "timed out",
         "ca8271f90": "UIC stall @ 0.35 ns",
         "765aacb74": "UIC stall @ 0.35 ns",
-        "spectre_x_25_1": "timed out (>1180s @ 12t)"
+        "spectre_x_25_1": "timed out (>1180s @ 12t)",
+        "hub_ccc_a5b3245c1": "timed out (>850s @ 64c, gmres=23.3\u201340.9)"
       },
       "builds": [
         {
