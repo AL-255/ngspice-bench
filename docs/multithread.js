@@ -59,6 +59,23 @@
     return v.toFixed(2) + "×";
   }
 
+  function fmtTimeAxisTick(sec) {
+    if (sec == null || !Number.isFinite(sec)) return "—";
+    if (sec === 0) return "0s";
+    if (sec >= 7200) return `${(sec / 3600).toFixed(1)}h`;
+    if (sec >= 1000) return `${(sec / 1000).toFixed(sec % 1000 === 0 ? 0 : 1)}ks`;
+    if (sec >= 10) return `${Number.isInteger(sec) ? sec : sec.toFixed(1)}s`;
+    if (sec >= 1) return `${Number.isInteger(sec) ? sec.toFixed(0) : Number(sec.toFixed(1))}s`;
+    return `${Number(sec.toFixed(2))}s`;
+  }
+
+  function fmtTimeLabel(sec) {
+    if (sec == null || !Number.isFinite(sec)) return "—";
+    if (sec >= 3600) return `${(sec / 3600).toFixed(1)}h`;
+    if (sec >= 100) return `${sec.toFixed(1)}s`;
+    return `${sec.toFixed(2)}s`;
+  }
+
   function fmtSci(v) {
     if (v == null || Number.isNaN(v)) return "—";
     return v.toExponential(2);
@@ -388,10 +405,17 @@
       return;
     }
 
+    const isMtTime = mtBaseline === "time";
+    const mtSubEl = $("mt-chart-subtitle");
+    if (mtSubEl) {
+      mtSubEl.textContent = isMtTime
+        ? "Lower is faster · Raw wall time (seconds) grouped by processor, build commit, and solver across thread counts"
+        : "Higher is faster · Grouped by processor, build commit, and solver across thread counts";
+    }
     // Group filtered rows into series by CPU + Build + Commit + Solver
     const groupMap = new Map();
     rows.forEach(({ e, m }) => {
-      const yVal = mtBaseline === "own" ? m.scaling : m.speedup;
+      const yVal = isMtTime ? m.wall : (mtBaseline === "own" ? m.scaling : m.speedup);
       if (yVal == null || Number.isNaN(yVal) || yVal <= 0) return;
       const key = `${e.host.cpu_model}||${e.build.name}||${e.short_commit || ""}||${e.solver}`;
       if (!groupMap.has(key)) {
@@ -514,7 +538,7 @@
       axisCores.sort((a, b) => a - b);
     }
 
-    let maxY = 1.0;
+    let maxY = isMtTime ? 0 : 1.0;
     let minPosY = Infinity;
     seriesList.forEach((s) => {
       s.points.forEach((p) => {
@@ -522,6 +546,7 @@
         if (p.yNorm > 0 && p.yNorm < minPosY) minPosY = p.yNorm;
       });
     });
+    if (!(maxY > 0)) maxY = 1.0;
     if (!Number.isFinite(minPosY)) minPosY = 0.5;
 
     let getY;
@@ -529,7 +554,7 @@
     let yTop;
     if (mtYScale === "log") {
       const mults = [1, 2, 5];
-      const floorTarget = Math.min(minPosY * 0.85, 1.0);
+      const floorTarget = isMtTime ? minPosY * 0.85 : Math.min(minPosY * 0.85, 1.0);
       const eLo = Math.floor(Math.log10(Math.max(floorTarget, 1e-3)));
       const loCands = [
         ...mults.map((m) => m * Math.pow(10, eLo - 1)),
@@ -571,7 +596,7 @@
         });
       }
     } else {
-      const { yStep, yTickCount, yTop: linTop } = chooseNiceYStep(maxY);
+      const { yStep, yTickCount, yTop: linTop } = chooseNiceYStep(maxY, isMtTime);
       yTop = linTop;
       getY = (val) => margin.top + plotH - (val / yTop) * plotH;
       yTicks = [];
@@ -582,22 +607,23 @@
 
     let svgHtml = `<svg class="scaling-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet">`;
 
-    // Horizontal grid lines
+    // Horizontal grid lines (Multi-Thread)
     let drewUnitLine = false;
     yTicks.forEach((tick) => {
       const yPos = getY(tick);
-      const isBase = Math.abs(tick - 1.0) < 0.02;
+      const isBase = !isMtTime && Math.abs(tick - 1.0) < 0.02;
       if (isBase) drewUnitLine = true;
       const strokeCol = isBase ? "var(--brand)" : "var(--border)";
       const strokeDash = isBase ? "none" : "3,3";
       const strokeW = isBase ? 1.5 : 1;
       const opacity = isBase ? 0.55 : 0.7;
       const tickStr = Number.isInteger(tick) ? tick.toFixed(1) : String(tick);
+      const tickLabel = isMtTime ? fmtTimeAxisTick(tick) : `${tickStr}×`;
       svgHtml += `<line x1="${margin.left}" y1="${yPos.toFixed(2)}" x2="${margin.left + plotW}" y2="${yPos.toFixed(2)}" stroke="${strokeCol}" stroke-dasharray="${strokeDash}" stroke-width="${strokeW}" opacity="${opacity}" />`;
-      svgHtml += `<text x="${margin.left - 12}" y="${(yPos + 4).toFixed(2)}" text-anchor="end" font-size="11" font-family="var(--mono)" fill="var(--muted)">${tickStr}×</text>`;
+      svgHtml += `<text x="${margin.left - 12}" y="${(yPos + 4).toFixed(2)}" text-anchor="end" font-size="11" font-family="var(--mono)" fill="var(--muted)">${tickLabel}</text>`;
     });
 
-    if (!drewUnitLine && yTop > 1.0) {
+    if (!isMtTime && !drewUnitLine && yTop > 1.0) {
       const y1 = getY(1.0);
       svgHtml += `<line x1="${margin.left}" y1="${y1.toFixed(2)}" x2="${margin.left + plotW}" y2="${y1.toFixed(2)}" stroke="var(--brand)" stroke-dasharray="5,3" stroke-width="1.2" opacity="0.45" />`;
     }
@@ -628,7 +654,9 @@
     const xScaleLabel = mtXScale === "linear" ? "linear scale" : "log2 scale";
     const yScaleLabel = mtYScale === "log" ? " · log scale" : "";
     const yAxisLabel =
-      mtBaseline === "stock"
+      isMtTime
+        ? `Wall Time (s) — Lower is Faster`
+        : mtBaseline === "stock"
         ? `Speedup vs Stock Sparse 1c — Higher is Faster`
         : `Parallel Scaling vs Same-CPU 1t — Higher is Faster`;
     svgHtml += `
@@ -691,7 +719,8 @@
       }
     }
     endLabels.forEach((lbl) => {
-      svgHtml += `<text class="plot-label-bg" x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="10.5" font-family="var(--mono)" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× (${esc(lbl.commit)})</text>`;
+      const valTxt = isMtTime ? fmtTimeLabel(lbl.val) : `${lbl.val.toFixed(2)}×`;
+      svgHtml += `<text class="plot-label-bg" x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="10.5" font-family="var(--mono)" font-weight="700" fill="${lbl.color}">${valTxt} (${esc(lbl.commit)})</text>`;
     });
 
     // Hover vertical rule, active point ring & interactive columns
@@ -1318,9 +1347,12 @@
     });
   }
 
-  function chooseNiceYStep(maxY) {
-    const targetTop = Math.max(1.6, maxY * 1.14);
-    const candidates = [0.25, 0.5, 1, 2, 2.5, 3, 4, 5, 10, 20, 25, 50];
+  function chooseNiceYStep(maxY, allowSmall) {
+    const targetTop = allowSmall ? Math.max(0.05, maxY * 1.14) : Math.max(1.6, maxY * 1.14);
+    const candidates = [
+      0.01, 0.02, 0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 3, 4, 5, 10, 20, 25, 50,
+      100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000,
+    ];
     for (let i = 0; i < candidates.length; i++) {
       const step = candidates[i];
       const count = Math.ceil(targetTop / step);
@@ -1737,7 +1769,7 @@
           if (!(val > 0)) return null;
           const vsRef = refMetricVal > 0 ? refMetricVal / val : 1.0;
           const vsOwn = ownRefVal > 0 ? ownRefVal / val : 1.0;
-          const rawNorm = scalingBaseline === "stock" ? vsRef : vsOwn;
+          const rawNorm = scalingBaseline === "time" ? val : (scalingBaseline === "stock" ? vsRef : vsOwn);
           const yNorm = Number.isFinite(rawNorm) && rawNorm > 0 ? rawNorm : 1.0;
           return {
             cores: r.cores,
@@ -1821,7 +1853,8 @@
       axisCores.sort((a, b) => a - b);
     }
 
-    let maxY = 1.0;
+    const isSlsTime = scalingBaseline === "time";
+    let maxY = isSlsTime ? 0 : 1.0;
     let minPosY = Infinity;
     processedSeries.forEach((s) => {
       s.points.forEach((p) => {
@@ -1829,6 +1862,7 @@
         if (p.yNorm > 0 && p.yNorm < minPosY) minPosY = p.yNorm;
       });
     });
+    if (!(maxY > 0)) maxY = 1.0;
     if (!Number.isFinite(minPosY)) minPosY = 0.5;
 
     let getY;
@@ -1836,7 +1870,7 @@
     let yTop;
     if (scalingYScale === "log") {
       const mults = [1, 2, 5];
-      const floorTarget = Math.min(minPosY * 0.85, 1.0);
+      const floorTarget = isSlsTime ? minPosY * 0.85 : Math.min(minPosY * 0.85, 1.0);
       const eLo = Math.floor(Math.log10(Math.max(floorTarget, 1e-3)));
       const loCands = [
         ...mults.map((m) => m * Math.pow(10, eLo - 1)),
@@ -1880,7 +1914,7 @@
         });
       }
     } else {
-      const { yStep, yTickCount, yTop: linTop } = chooseNiceYStep(maxY);
+      const { yStep, yTickCount, yTop: linTop } = chooseNiceYStep(maxY, isSlsTime);
       yTop = linTop;
       getY = (val) => margin.top + plotH - (val / yTop) * plotH;
       yTicks = [];
@@ -1891,22 +1925,23 @@
 
     let svgHtml = `<svg class="scaling-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet">`;
 
-    // Horizontal grid lines
+    // Horizontal grid lines (Super-Large-Scale)
     let drewUnitLine = false;
     yTicks.forEach((tick) => {
       const yPos = getY(tick);
-      const isBase = Math.abs(tick - 1.0) < 0.02;
+      const isBase = !isSlsTime && Math.abs(tick - 1.0) < 0.02;
       if (isBase) drewUnitLine = true;
       const strokeCol = isBase ? "var(--brand)" : "var(--border)";
       const strokeDash = isBase ? "none" : "3,3";
       const strokeW = isBase ? 1.5 : 1;
       const opacity = isBase ? 0.55 : 0.7;
       const tickStr = Number.isInteger(tick) ? tick.toFixed(1) : String(tick);
+      const tickLabel = isSlsTime ? fmtTimeAxisTick(tick) : `${tickStr}×`;
       svgHtml += `<line x1="${margin.left}" y1="${yPos.toFixed(2)}" x2="${margin.left + plotW}" y2="${yPos.toFixed(2)}" stroke="${strokeCol}" stroke-dasharray="${strokeDash}" stroke-width="${strokeW}" opacity="${opacity}" />`;
-      svgHtml += `<text x="${margin.left - 12}" y="${(yPos + 4).toFixed(2)}" text-anchor="end" font-size="11" font-family="var(--mono)" fill="var(--muted)">${tickStr}×</text>`;
+      svgHtml += `<text x="${margin.left - 12}" y="${(yPos + 4).toFixed(2)}" text-anchor="end" font-size="11" font-family="var(--mono)" fill="var(--muted)">${tickLabel}</text>`;
     });
 
-    if (!drewUnitLine && yTop > 1.0) {
+    if (!isSlsTime && !drewUnitLine && yTop > 1.0) {
       const y1 = getY(1.0);
       svgHtml += `<line x1="${margin.left}" y1="${y1.toFixed(2)}" x2="${margin.left + plotW}" y2="${y1.toFixed(2)}" stroke="var(--brand)" stroke-dasharray="5,3" stroke-width="1.2" opacity="0.45" />`;
     }
@@ -1946,14 +1981,16 @@
     if (hasSpectreXeon) hostParts.push("Xeon E5-1650 v4");
     const xAxisHostLabel = hostParts.join(" · ") || "AMD EPYC 9B45 Zen 5";
     const xAxisUnitLabel = hasAppleM6Gpu ? "Number of Cores (1 GPU core = 1 core)" : "Number of CPU Cores";
+    const metricLabel = scalingMetric === "wall" ? "Total Wall Time" : "Transient Phase Only";
     const yAxisLabel =
-      scalingBaseline === "stock"
+      isSlsTime
+        ? `${metricLabel} (seconds) — Lower is Faster`
+        : scalingBaseline === "stock"
         ? `1 / (Normalized Run Time vs ${refLabel}) — Higher is Faster`
         : `Parallel Self-Scaling Speedup (vs ${ownShortLabel}) — Higher is Faster`;
-    const metricLabel = scalingMetric === "wall" ? "Total Wall Time" : "Transient Phase Only";
     const xScaleLabel = scalingXScale === "linear" ? "linear scale" : "log2 scale";
     const yScaleLabel = scalingYScale === "log" ? " · log scale" : "";
-    const fullYTitle = `${yAxisLabel} [${metricLabel}${yScaleLabel}]`;
+    const fullYTitle = isSlsTime ? `${yAxisLabel}${yScaleLabel}` : `${yAxisLabel} [${metricLabel}${yScaleLabel}]`;
     const yTitleFontSize = fullYTitle.length > 68 ? "10.3" : "11.5";
     svgHtml += `
       <text x="${margin.left + plotW / 2}" y="${height - 12}" text-anchor="middle" font-size="12.5" font-weight="600" fill="var(--text)">${esc(xAxisUnitLabel)} (${esc(xAxisHostLabel)} · ${xScaleLabel})</text>
@@ -2013,7 +2050,7 @@
       ) {
         let peakPt = sorted[0];
         sorted.forEach((p) => {
-          if (p.yNorm > peakPt.yNorm) peakPt = p;
+          if (isSlsTime ? p.yNorm < peakPt.yNorm : p.yNorm > peakPt.yNorm) peakPt = p;
         });
         const rawPx = getX(peakPt.cores);
         const px = Math.max(margin.left + 62, Math.min(margin.left + plotW - 95, rawPx));
@@ -2090,8 +2127,9 @@
       peakLabels.sort((a, b) => a.py - b.py);
     }
     peakLabels.forEach((lbl) => {
-      const midDur = lbl.singlePtDur ? ` · ${esc(lbl.singlePtDur)}` : "";
-      svgHtml += `<text class="plot-label-bg" x="${lbl.px.toFixed(1)}" y="${lbl.py.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}×${midDur} <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)} @ ${lbl.cores}${esc(lbl.unitSuffix || "c")})</tspan></text>`;
+      const valTxt = isSlsTime ? esc(fmtTimeLabel(lbl.val)) : `${lbl.val.toFixed(2)}×`;
+      const midDur = (!isSlsTime && lbl.singlePtDur) ? ` · ${esc(lbl.singlePtDur)}` : "";
+      svgHtml += `<text class="plot-label-bg" x="${lbl.px.toFixed(1)}" y="${lbl.py.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${lbl.color}">${valTxt}${midDur} <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)} @ ${lbl.cores}${esc(lbl.unitSuffix || "c")})</tspan></text>`;
     });
 
     // Sort right-gutter end-of-line labels top-to-bottom and enforce >= 16px vertical separation
@@ -2125,12 +2163,14 @@
         }
       }
       const endUnit = lbl.series && lbl.series.id && lbl.series.id.startsWith("cuda_") ? "u" : "c";
+      const valTxt = isSlsTime ? esc(fmtTimeLabel(lbl.val)) : `${lbl.val.toFixed(2)}×`;
       if (lbl.singlePtDur) {
-        svgHtml += `<text class="plot-label-bg" x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× · ${esc(lbl.singlePtDur)} <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)} @ ${lbl.singlePtCores}${endUnit})</tspan></text>`;
+        const durPart = isSlsTime ? "" : ` · ${esc(lbl.singlePtDur)}`;
+        svgHtml += `<text class="plot-label-bg" x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="11.5" font-weight="700" fill="${lbl.color}">${valTxt}${durPart} <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)} @ ${lbl.singlePtCores}${endUnit})</tspan></text>`;
       } else if (lbl.endCores < maxAxisCore) {
-        svgHtml += `<text class="plot-label-bg" x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)} @ ${lbl.endCores}${endUnit})</tspan></text>`;
+        svgHtml += `<text class="plot-label-bg" x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="11.5" font-weight="700" fill="${lbl.color}">${valTxt} <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)} @ ${lbl.endCores}${endUnit})</tspan></text>`;
       } else {
-        svgHtml += `<text class="plot-label-bg" x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="11.5" font-weight="700" fill="${lbl.color}">${lbl.val.toFixed(2)}× <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)})</tspan></text>`;
+        svgHtml += `<text class="plot-label-bg" x="${lbl.lx.toFixed(1)}" y="${lbl.ly.toFixed(1)}" font-size="11.5" font-weight="700" fill="${lbl.color}">${valTxt} <tspan font-weight="400" fill="var(--muted)">(${esc(lbl.commit)})</tspan></text>`;
       }
     });
 

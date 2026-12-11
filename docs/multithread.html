@@ -107,9 +107,10 @@
           </p>
         </div>
         <div class="scaling-controls">
-          <div class="toggle-group" id="mt-baseline-toggles" role="group" aria-label="Y-axis speedup baseline">
+          <div class="toggle-group" id="mt-baseline-toggles" role="group" aria-label="Y-axis metric or speedup baseline">
             <button class="toggle-btn active" data-baseline="stock" title="Speedup vs Stock ngspice-47 Sparse 1-Core">vs Stock 1c = 1.0&times;</button>
             <button class="toggle-btn" data-baseline="own" title="Parallel scaling vs same-CPU 1-thread run">vs Same-CPU 1t = 1.0&times;</button>
+            <button class="toggle-btn" data-baseline="time" title="Show raw wall time in seconds on Y axis (lower is faster)">Time (s)</button>
           </div>
           <div class="toggle-group" id="mt-xscale-toggles" role="group" aria-label="X-axis scale">
             <button class="toggle-btn" data-xscale="linear" title="Linear thread-count X axis">X: Linear</button>
@@ -191,6 +192,6 @@
     </div>
   </footer>
 
-  <script src="multithread.js?v=126"></script>
+  <script src="multithread.js?v=129"></script>
 </body>
 </html>
