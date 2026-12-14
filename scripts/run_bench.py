@@ -563,6 +563,7 @@ def run_one(
     higher_tier_cores: int = 0,
     num_threads: int = 1,
     pin_cpus: Optional[str] = None,
+    exp_fast: Optional[int] = None,
 ) -> Dict[str, Any]:
     src_cir = DECKS_DIR / f"{deck_name}.cir"
     text = src_cir.read_text()
@@ -625,6 +626,8 @@ def run_one(
 
     env = os.environ.copy()
     env["OMP_NUM_THREADS"] = str(num_threads)
+    if exp_fast is not None:
+        env["NGSPICE_EXP_FAST"] = str(exp_fast)
     if num_threads > 1:
         env["OMP_PROC_BIND"] = "close"
         ordered_places = _parse_cpulist_ordered(pin_cpus) if pin_cpus else []
@@ -717,6 +720,8 @@ def main() -> None:
     ap.add_argument("--opt-general", type=int, choices=[0, 1], default=None, help="NGSPICE_OPT_GENERAL flag value (0 or 1)")
     ap.add_argument("--opt-zen4", type=int, choices=[0, 1], default=None, help="NGSPICE_OPT_ZEN4 flag value (0 or 1)")
     ap.add_argument("--opt-apple", type=int, choices=[0, 1], default=None, help="NGSPICE_OPT_APPLE flag value (0 or 1)")
+    ap.add_argument("--opt-experiment", type=int, choices=[0, 1], default=None, help="NGSPICE_OPT_EXPERIMENT flag value (0 or 1)")
+    ap.add_argument("--exp-fast", type=int, choices=[0, 1], default=None, help="NGSPICE_EXP_FAST flag value (0 or 1; also exports NGSPICE_EXP_FAST to ngspice)")
     ap.add_argument("--notes", default="", help="Free-form notes about build or hardware")
     ap.add_argument("--tol-rms", type=float, default=1e-3)
     ap.add_argument("--results-dir", default="", help="Override output directory for submission JSON (default: repo results/)")
@@ -831,6 +836,7 @@ def main() -> None:
                     r = run_one(
                         ng_bin, d, s, work_dir, args.tol_rms, pin_cpu, macos_qos,
                         nglib_path, higher_tier_cores, num_threads=num_threads, pin_cpus=pin_cpus_spec,
+                        exp_fast=args.exp_fast,
                     )
                     runs.append(r)
                     ru = r["rusage"]
@@ -882,6 +888,8 @@ def main() -> None:
                     "NGSPICE_OPT_GENERAL": args.opt_general,
                     "NGSPICE_OPT_ZEN4": args.opt_zen4,
                     **({"NGSPICE_OPT_APPLE": args.opt_apple} if args.opt_apple is not None else {}),
+                    **({"NGSPICE_OPT_EXPERIMENT": args.opt_experiment} if args.opt_experiment is not None else {}),
+                    **({"NGSPICE_EXP_FAST": args.exp_fast} if args.exp_fast is not None else {}),
                 },
                 "pdk_mode": "precompiled_uselib" if args.uselib else "standard",
                 "pdk_precompile_s": precompile_s,
