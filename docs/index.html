@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ngspice-bench — Single-Core SPICE Performance Leaderboard</title>
   <meta name="theme-color" content="#d9423a" />
-  <link rel="stylesheet" href="style.css?v=26" />
+  <link rel="stylesheet" href="style.css?v=27" />
   <script>try{var t=localStorage.getItem('ngspice-bench-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
 <body>
@@ -58,9 +58,25 @@
       </div>
     </section>
 
+    <section class="card chart-card">
+      <div class="card-header">
+        <div>
+          <h2 id="chart-title">Single-Core Relative Speed Across All Workloads (Higher is Faster)</h2>
+          <span class="hint">Each bar-group is one run (best exp_fast &amp; best non-exp_fast per core type, plus Spectre X &amp; Stock), sorted by Probe Suite Geomean · Heights normalized to Ryzen 9 7940HX Stock KLU = 1.0× (SAR Hero: Stock Sparse)</span>
+        </div>
+        <div class="chart-header-actions">
+          <div class="scale-toggle" role="group" aria-label="Y-axis scale">
+            <button type="button" class="scale-btn is-active" data-scale="log">Log Y</button>
+            <button type="button" class="scale-btn" data-scale="linear">Linear Y</button>
+          </div>
+        </div>
+      </div>
+      <div id="bar-chart" class="bar-chart"></div>
+    </section>
+
     <section class="controls-bar">
       <div class="control-group">
-        <label for="workload-select">Workload</label>
+        <label for="workload-select">Table Workload</label>
         <select id="workload-select">
           <option value="probe_geomean">Probe Suite Geomean (5 Decks)</option>
           <option value="sar12_hero_16cyc">Hero: 12-bit SAR ADC (16 Cycles, 1,559 eqns)</option>
@@ -113,14 +129,6 @@
     </section>
 
     <section class="card workload-banner" id="workload-banner"></section>
-
-    <section class="card chart-card">
-      <div class="card-header">
-        <h2 id="chart-title">Single-Core Wall Time Comparison (Lower is Faster)</h2>
-        <span class="hint">Showing best exp_fast (striped) &amp; best non-exp_fast for each core type, plus Spectre X and Stock · Click any table row below for full flags &amp; per-deck breakdowns</span>
-      </div>
-      <div id="bar-chart" class="bar-chart"></div>
-    </section>
 
     <section class="card table-card">
       <div class="table-wrap">
@@ -182,7 +190,7 @@
     </div>
   </footer>
 
-  <script src="barchart.js?v=5"></script>
-  <script src="app.js?v=17"></script>
+  <script src="barchart.js?v=6"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>
