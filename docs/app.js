@@ -34,8 +34,8 @@
 
   function corePillClass(label) {
     const l = (label || "").toLowerCase();
-    if (l.includes("super") || l.includes("p-core") || l.includes("prime") || l.includes("big")) return "pill-pcore";
-    if (l.includes("e-core") || l.includes("little")) return "pill-ecore";
+    if (l.includes("super") || l.includes("p-core") || l.includes("prime") || l.includes("big") || l.includes("x925")) return "pill-pcore";
+    if (l.includes("e-core") || l.includes("little") || l.includes("a725")) return "pill-ecore";
     return "pill-core";
   }
 
@@ -340,7 +340,7 @@
                 <div class="kv-k">Core Class</div><div class="kv-v">${esc(e.core_class.label)} (${e.core_class.hybrid ? "Hybrid / big.LITTLE" : "Homogeneous"})</div>
                 <div class="kv-k">Pinned CPU ID</div><div class="kv-v">${e.core_class.pin_cpu != null ? `cpu${e.core_class.pin_cpu} (1 core / 1 thread)` : "1 core / 1 thread"}</div>
                 <div class="kv-k">Max Core Freq</div><div class="kv-v">${e.core_class.max_freq_mhz != null ? `${e.core_class.max_freq_mhz} MHz` : "—"}</div>
-                <div class="kv-k">Caches</div><div class="kv-v">L1d ${esc(e.core_class.l1d_cache || e.host.l1d_cache || "—")} / L2 ${esc(e.core_class.l2_cache || e.host.l2_cache || "—")} / L3 ${esc(e.host.l3_cache || "—")}</div>
+                <div class="kv-k">Caches</div><div class="kv-v">L1d ${esc(e.core_class.l1d_cache || e.host.l1d_cache || "—")} / L2 ${esc(e.core_class.l2_cache || e.host.l2_cache || "—")} / L3 ${esc(e.core_class.l3_cache || e.host.l3_cache || "—")}</div>
                 <div class="kv-k">ISA Features</div><div class="kv-v">${esc(isa)}</div>
                 <div class="kv-k">OS / Arch</div><div class="kv-v">${esc(e.host.os)} (${esc(e.host.arch)})</div>
                 <div class="kv-k">Memory</div><div class="kv-v">${esc(e.host.memory || (e.host.ram_gb != null ? `${e.host.ram_gb} GiB` : "—"))}</div>

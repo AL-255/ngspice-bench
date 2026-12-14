@@ -7,6 +7,8 @@
     "amd-muted": { label: "AMD (Sparse / Stock)", top: "#fb923c", bottom: "#ea580c" },
     apple: { label: "Apple Silicon (opt KLU)", top: "#4b5563", bottom: "#1f2937" },
     "apple-muted": { label: "Apple Silicon (Sparse / Stock)", top: "#94a3b8", bottom: "#64748b" },
+    nvidia: { label: "NVIDIA (opt KLU)", top: "#76b900", bottom: "#3d6b00" },
+    "nvidia-muted": { label: "NVIDIA (Sparse / Stock)", top: "#a3cf56", bottom: "#628f1a" },
     spectre: { label: "Spectre X", top: "#9333ea", bottom: "#6d28d9" },
     xyce: { label: "Sandia Xyce", top: "#14b8a6", bottom: "#0f766e" },
     cuda: { label: "CUDA", top: "#84cc16", bottom: "#65a30d" },
@@ -20,6 +22,8 @@
     "amd-muted",
     "apple",
     "apple-muted",
+    "nvidia",
+    "nvidia-muted",
     "spectre",
     "xyce",
     "cuda",
@@ -82,6 +86,9 @@
     const cpu = String((e && e.host && e.host.cpu_model) || "").toLowerCase();
     if (cpu.includes("apple") || /\bm[1-9]\b/.test(cpu)) {
       return isMuted ? "apple-muted" : "apple";
+    }
+    if (cpu.includes("nvidia") || /\bn1x\b/.test(cpu)) {
+      return isMuted ? "nvidia-muted" : "nvidia";
     }
     if (cpu.includes("amd") || cpu.includes("ryzen") || cpu.includes("epyc")) {
       return isMuted ? "amd-muted" : "amd";

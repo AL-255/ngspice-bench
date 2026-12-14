@@ -59,18 +59,71 @@ def _read_text_safe(p: Path) -> str:
         return ""
 
 
-def _parse_cpulist(spec: str) -> List[int]:
+def _parse_cpulist_ordered(spec: str) -> List[int]:
+    """Expand a Linux CPU list (e.g. '15-19,5-9') preserving the caller's exact ordering."""
     cpus: List[int] = []
+    seen = set()
     for part in spec.strip().split(","):
         part = part.strip()
         if not part:
             continue
         if "-" in part:
-            lo, hi = part.split("-", 1)
-            cpus.extend(range(int(lo), int(hi) + 1))
+            lo_s, hi_s = part.split("-", 1)
+            step = 1
+            if ":" in hi_s:
+                hi_s, step_s = hi_s.split(":", 1)
+                step = max(1, int(step_s))
+            lo, hi = int(lo_s), int(hi_s)
+            rng = range(lo, hi + 1, step) if lo <= hi else range(lo, hi - 1, -step)
+            for c in rng:
+                if c not in seen:
+                    seen.add(c)
+                    cpus.append(c)
         else:
-            cpus.append(int(part))
-    return sorted(set(cpus))
+            c = int(part)
+            if c not in seen:
+                seen.add(c)
+                cpus.append(c)
+    return cpus
+
+
+def _parse_cpulist(spec: str) -> List[int]:
+    return sorted(_parse_cpulist_ordered(spec))
+
+
+def _read_linux_cpu_caches(cid: int) -> Dict[str, Optional[str]]:
+    base = Path(f"/sys/devices/system/cpu/cpu{cid}/cache")
+    return {
+        "l1d_cache": _read_text_safe(base / "index0" / "size") or None,
+        "l2_cache": _read_text_safe(base / "index2" / "size") or None,
+        "l3_cache": _read_text_safe(base / "index3" / "size") or None,
+    }
+
+
+def _read_linux_cpu_meta(cid: int) -> Dict[str, Any]:
+    d = Path(f"/sys/devices/system/cpu/cpu{cid}")
+    cap_s = _read_text_safe(d / "cpu_capacity")
+    freq_s = _read_text_safe(d / "cpufreq/cpuinfo_max_freq")
+    caches = _read_linux_cpu_caches(cid)
+    arm_part: Optional[str] = None
+    cur_id: Optional[int] = None
+    for line in _read_text_safe(Path("/proc/cpuinfo")).splitlines():
+        if ":" not in line:
+            continue
+        k, v = [x.strip() for x in line.split(":", 1)]
+        if k == "processor" and v.isdigit():
+            cur_id = int(v)
+        elif k == "CPU part" and cur_id == cid:
+            arm_part = v
+            break
+    return {
+        "max_freq_mhz": round(int(freq_s) / 1000.0, 1) if freq_s.isdigit() else None,
+        "l1d_cache": caches["l1d_cache"],
+        "l2_cache": caches["l2_cache"],
+        "l3_cache": caches["l3_cache"],
+        "capacity": int(cap_s) if cap_s.isdigit() else None,
+        "arm_part": arm_part,
+    }
 
 
 def detect_core_classes() -> List[Dict[str, Any]]:
@@ -94,7 +147,7 @@ def detect_core_classes() -> List[Dict[str, Any]]:
             for label, ids in found_intel:
                 c0 = ids[0]
                 max_khz = _read_text_safe(Path(f"/sys/devices/system/cpu/cpu{c0}/cpufreq/cpuinfo_max_freq"))
-                l2 = _read_text_safe(Path(f"/sys/devices/system/cpu/cpu{c0}/cache/index2/size"))
+                caches = _read_linux_cpu_caches(c0)
                 out.append({
                     "class_id": label.lower().replace("-", "_"),
                     "label": label,
@@ -102,7 +155,9 @@ def detect_core_classes() -> List[Dict[str, Any]]:
                     "cpus": ids,
                     "pin_cpu": c0,
                     "max_freq_mhz": round(int(max_khz) / 1000.0, 1) if max_khz.isdigit() else None,
-                    "l2_cache": l2 or None,
+                    "l1d_cache": caches["l1d_cache"],
+                    "l2_cache": caches["l2_cache"],
+                    "l3_cache": caches["l3_cache"],
                 })
             return out
 
@@ -168,6 +223,7 @@ def detect_core_classes() -> List[Dict[str, Any]]:
             for idx, (sig, ids) in enumerate(ordered):
                 m = meta_by_sig[sig]
                 lbl = labels[idx]
+                caches = _read_linux_cpu_caches(ids[0])
                 out.append({
                     "class_id": lbl.lower(),
                     "label": lbl,
@@ -175,7 +231,9 @@ def detect_core_classes() -> List[Dict[str, Any]]:
                     "cpus": ids,
                     "pin_cpu": ids[0],
                     "max_freq_mhz": m.get("max_freq_mhz"),
-                    "l2_cache": m.get("l2_cache"),
+                    "l1d_cache": caches["l1d_cache"],
+                    "l2_cache": caches["l2_cache"] or m.get("l2_cache"),
+                    "l3_cache": caches["l3_cache"],
                     "capacity": m.get("capacity"),
                     "arm_part": m.get("arm_part"),
                 })
@@ -192,7 +250,7 @@ def detect_core_classes() -> List[Dict[str, Any]]:
                 if best_mhz is None or mhz > best_mhz:
                     best_mhz = mhz
                     best_cpu = cid
-        l2 = _read_text_safe(Path(f"/sys/devices/system/cpu/cpu{best_cpu}/cache/index2/size")) or None
+        caches = _read_linux_cpu_caches(best_cpu)
         return [{
             "class_id": "homogeneous",
             "label": "Homogeneous",
@@ -200,7 +258,9 @@ def detect_core_classes() -> List[Dict[str, Any]]:
             "cpus": all_ids,
             "pin_cpu": best_cpu,
             "max_freq_mhz": best_mhz,
-            "l2_cache": l2,
+            "l1d_cache": caches["l1d_cache"],
+            "l2_cache": caches["l2_cache"],
+            "l3_cache": caches["l3_cache"],
         }]
 
     if sys_name == "Darwin":
@@ -257,13 +317,14 @@ def detect_host_info(
     platform_override: str = "",
     memory_override: str = "",
     storage_override: str = "",
+    cpu_model_override: str = "",
 ) -> Dict[str, Any]:
     info: Dict[str, Any] = {
         "os": f"{platform.system()} {platform.release()}",
         "arch": platform.machine(),
         "platform": platform_override or None,
         "machine_model": None,
-        "cpu_model": platform.processor() or "Unknown CPU",
+        "cpu_model": cpu_model_override or platform.processor() or "Unknown CPU",
         "logical_cpus": os.cpu_count() or 1,
         "physical_cores": None,
         "l1d_cache": None,
@@ -286,7 +347,7 @@ def detect_host_info(
                 info["platform"] = info["machine_model"]
         cpuinfo = _read_text_safe(Path("/proc/cpuinfo"))
         m = re.search(r"^model name\s*:\s*(.+)$", cpuinfo, re.M)
-        if m:
+        if m and not cpu_model_override:
             info["cpu_model"] = re.sub(r"\s+", " ", m.group(1)).strip()
         fm = re.search(r"^(?:flags|Features)\s*:\s*(.+)$", cpuinfo, re.M)
         if fm:
@@ -296,18 +357,34 @@ def detect_host_info(
                 "sse4_2", "asimd", "neon", "sve", "sve2", "fp16",
             ]
             info["isa_features"] = [f for f in interesting if f in raw_flags]
-        # Physical cores from lscpu if available
-        if shutil.which("lscpu"):
+        # Physical cores: prefer unique (package, cluster, core) from sysfs (handles hybrid ARM64 & x86 SMT cleanly)
+        phys_pairs = set()
+        for d in Path("/sys/devices/system/cpu").glob("cpu[0-9]*"):
+            if not d.name[3:].isdigit():
+                continue
+            if _read_text_safe(d / "online") == "0":
+                continue
+            pkg = _read_text_safe(d / "topology/physical_package_id")
+            cid_s = _read_text_safe(d / "topology/core_id")
+            cl_s = _read_text_safe(d / "topology/cluster_id")
+            if pkg and cid_s:
+                phys_pairs.add((pkg, cl_s, cid_s))
+        if phys_pairs:
+            info["physical_cores"] = len(phys_pairs)
+        elif shutil.which("lscpu"):
             r = subprocess.run(["lscpu"], capture_output=True, text=True)
             if r.returncode == 0:
-                cps = re.search(r"Core\(s\) per socket:\s*(\d+)", r.stdout)
-                skt = re.search(r"Socket\(s\):\s*(\d+)", r.stdout)
-                if cps and skt:
-                    info["physical_cores"] = int(cps.group(1)) * int(skt.group(1))
-        for idx, key in [(0, "l1d_cache"), (2, "l2_cache"), (3, "l3_cache")]:
-            sz = _read_text_safe(Path(f"/sys/devices/system/cpu/cpu0/cache/index{idx}/size"))
-            if sz:
-                info[key] = sz
+                cps_all = [int(x) for x in re.findall(r"Core\(s\) per socket:\s*(\d+)", r.stdout)]
+                skt_all = [int(x) for x in re.findall(r"Socket\(s\):\s*(\d+)", r.stdout)]
+                if cps_all and skt_all:
+                    if len(cps_all) == len(skt_all):
+                        info["physical_cores"] = sum(c * s for c, s in zip(cps_all, skt_all))
+                    else:
+                        info["physical_cores"] = sum(cps_all) * skt_all[0]
+        ref_cpu = core_classes[0].get("pin_cpu") if core_classes and core_classes[0].get("pin_cpu") is not None else 0
+        for k, v in _read_linux_cpu_caches(ref_cpu).items():
+            if v:
+                info[k] = v
         meminfo = _read_text_safe(Path("/proc/meminfo"))
         mm = re.search(r"^MemTotal:\s*(\d+)\s*kB", meminfo, re.M)
         if mm:
@@ -317,7 +394,7 @@ def detect_host_info(
             rr = subprocess.run(["sysctl", "-n", k], capture_output=True, text=True)
             return rr.stdout.strip() if rr.returncode == 0 else ""
         brand = _sys("machdep.cpu.brand_string")
-        if brand:
+        if brand and not cpu_model_override:
             info["cpu_model"] = brand
         hw_model = _sys("hw.model")
         if hw_model:
@@ -550,7 +627,11 @@ def run_one(
     env["OMP_NUM_THREADS"] = str(num_threads)
     if num_threads > 1:
         env["OMP_PROC_BIND"] = "close"
-        env["OMP_PLACES"] = "cores"
+        ordered_places = _parse_cpulist_ordered(pin_cpus) if pin_cpus else []
+        if ordered_places:
+            env["OMP_PLACES"] = ",".join(f"{{{c}}}" for c in ordered_places)
+        else:
+            env["OMP_PLACES"] = "cores"
     else:
         env["OMP_PROC_BIND"] = "true"
 
@@ -620,6 +701,7 @@ def main() -> None:
     ap.add_argument("--threads", type=int, default=1, help="OpenMP/ngspice thread count (1 = single_core leaderboard, >1 = multi_thread leaderboard)")
     ap.add_argument("--uselib", action="store_true", help="Precompile GF180 PDK once via --precompile and run with .uselib")
     ap.add_argument("--core-class", help="Explicit core class label (e.g. 'P-core', 'E-core', 'Zen 4', 'Homogeneous')")
+    ap.add_argument("--cpu-model", default="", help="Explicit host CPU model override (e.g. 'NVIDIA N1X' on ARM64 Linux)")
     ap.add_argument("--platform", default="", help="Host platform / chassis model (e.g. 'MacBook Pro (Mac18,1, MHWV4LL/A)')")
     ap.add_argument("--memory", default="", help="Host memory details (e.g. '32 GB LPDDR5 (Samsung)')")
     ap.add_argument("--storage", default="", help="Host SSD / storage details (e.g. 'APPLE SSD AP1024Z (1 TB NVMe)')")
@@ -669,6 +751,7 @@ def main() -> None:
         platform_override=args.platform,
         memory_override=args.memory,
         storage_override=args.storage,
+        cpu_model_override=args.cpu_model,
     )
     ng_ver = detect_ngspice_version(ng_bin)
 
@@ -685,16 +768,28 @@ def main() -> None:
             target_classes.append(cls)
     elif args.core_class or args.pin_cpu is not None:
         base = detected_classes[0].copy()
+        matched_cls = False
+        if args.pin_cpu is not None:
+            for cls in detected_classes:
+                if args.pin_cpu in (cls.get("cpus") or []):
+                    base = cls.copy()
+                    matched_cls = True
+                    break
         if args.core_class:
             want = args.core_class.strip().lower()
-            for cls in detected_classes:
-                if cls["label"].lower() == want or cls["class_id"].lower() == want:
-                    base = cls.copy()
-                    break
+            if not matched_cls:
+                for cls in detected_classes:
+                    if cls["label"].lower() == want or cls["class_id"].lower() == want:
+                        base = cls.copy()
+                        break
             base["label"] = args.core_class
             base["class_id"] = re.sub(r"[^a-z0-9]+", "_", args.core_class.lower()).strip("_")
         if args.pin_cpu is not None:
             base["pin_cpu"] = args.pin_cpu
+            if platform.system() == "Linux":
+                for mk, mv in _read_linux_cpu_meta(args.pin_cpu).items():
+                    if mv is not None:
+                        base[mk] = mv
         target_classes = [base]
     else:
         target_classes = [detected_classes[0]]
@@ -770,6 +865,7 @@ def main() -> None:
                 "max_freq_mhz": cls.get("max_freq_mhz"),
                 "l1d_cache": cls.get("l1d_cache") or host_info.get("l1d_cache"),
                 "l2_cache": cls.get("l2_cache") or host_info.get("l2_cache"),
+                "l3_cache": cls.get("l3_cache") or host_info.get("l3_cache"),
                 "capacity": cls.get("capacity"),
                 "arm_part": cls.get("arm_part"),
             },

@@ -325,6 +325,15 @@
         dashed: isSparse,
       };
     }
+    if (cpu.includes("nvidia") || /\bn1x\b/.test(cpu)) {
+      return {
+        color: isSparse ? "#a3cf56" : "#76b900",
+        markerType: "diamond",
+        markerRadius: 5.5,
+        strokeWidth: isSparse ? 2.3 : 3.4,
+        dashed: isSparse,
+      };
+    }
     if (cpu.includes("amd") || cpu.includes("ryzen") || cpu.includes("epyc")) {
       const amdMap = {
         "7a6b463b1": { color: "#7f1d1d", markerType: "circle", r: 5.5 },
@@ -1246,6 +1255,19 @@
       markerRadius: 6.0,
     },
     {
+      id: "n1x_ahj11488b_klu",
+      shortLabel: "NVIDIA N1X · opt/AHJ11488B",
+      legendCode: "a9272c4bc",
+      badgeSub: " · 10×X925 + 10×A725",
+      name: "NVIDIA N1X · opt/AHJ11488B (a9272c4bc · NEON + AArch64 JIT)",
+      commit: "N1X a9272c4bc",
+      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/a9272c4bc",
+      color: "#76b900",
+      strokeWidth: 3.5,
+      markerType: "diamond",
+      markerRadius: 5.8,
+    },
+    {
       id: "spectre_x_25_1",
       shortLabel: "Xeon E5-1650 v4 · Spectre X 25.1",
       legendCode: "+preset=mx",
@@ -1386,6 +1408,13 @@
         cpu: "Apple M6 (2S+4P+6E)",
         pill: `${c} core${c === 1 ? "" : "s"}`,
         sub: r.core_mix || "Apple Silicon",
+      };
+    }
+    if (id.startsWith("n1x_")) {
+      return {
+        cpu: "NVIDIA N1X (10×X925 + 10×A725)",
+        pill: `${c} core${c === 1 ? "" : "s"}`,
+        sub: r.core_mix || (c <= 10 ? `${c}× Cortex-X925` : `10× X925 + ${c - 10}× A725`),
       };
     }
     if (id.startsWith("cuda_")) {
@@ -2368,7 +2397,7 @@
 
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json?v=128", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=129", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
 
