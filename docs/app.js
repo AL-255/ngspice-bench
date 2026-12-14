@@ -203,15 +203,53 @@
     return flags.length ? flags.join(" + ") : "Stock";
   }
 
+  function selectChartRows(rows) {
+    /* Show the single best (lowest wall) result for each CPU model,
+     * plus the Spectre X results and all Stock ngspice results. */
+    const alwaysKeep = [];
+    const bestByCpu = new Map();
+
+    rows.forEach((row) => {
+      const e = row.e;
+      const m = row.m;
+      if (!m || m.wall == null || Number.isNaN(m.wall)) return;
+      const bname = String((e.build && e.build.name) || "").toLowerCase();
+      const isStock = bname.includes("stock");
+      const isSpectre = e.solver === "spectrex" || (e.build && e.build.simulator === "spectre");
+
+      if (isSpectre || isStock) {
+        alwaysKeep.push(row);
+        return;
+      }
+
+      const cpuKey = String((e.host && e.host.cpu_model) || "Unknown CPU").trim();
+      const prev = bestByCpu.get(cpuKey);
+      if (!prev) {
+        bestByCpu.set(cpuKey, row);
+      } else {
+        const prevPass = prev.m.pass !== false;
+        const curPass = m.pass !== false;
+        if ((curPass && !prevPass) || (curPass === prevPass && m.wall < prev.m.wall)) {
+          bestByCpu.set(cpuKey, row);
+        }
+      }
+    });
+
+    const selected = [...bestByCpu.values(), ...alwaysKeep];
+    selected.sort((a, b) => a.m.wall - b.m.wall);
+    return selected;
+  }
+
   function renderBarChart(rows, workload) {
     const chart = $("bar-chart");
     $("chart-title").textContent =
       workload === "probe_geomean"
-        ? "Single-Core Probe Geomean Wall Time (Lower is Faster)"
-        : `Single-Core Wall Time — ${workload} (Lower is Faster)`;
+        ? "Single-Core Probe Geomean Wall Time — Best per CPU, Spectre X & Stock (Lower is Faster)"
+        : `Single-Core Wall Time — ${workload} (Best per CPU, Spectre X & Stock)`;
 
     const bc = window.NgspiceBarChart;
-    const items = rows.map(({ e, m }) => {
+    const chartRows = selectChartRows(rows);
+    const items = chartRows.map(({ e, m }) => {
       const isStock = (e.build.name || "").toLowerCase().includes("stock");
       const isSpectre = e.solver === "spectrex" || e.build.simulator === "spectre";
       const isXyce = e.build && e.build.simulator === "xyce";
