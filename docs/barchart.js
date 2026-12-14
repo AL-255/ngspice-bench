@@ -475,16 +475,32 @@
 
     const nGroups = groups.length;
     const nSeries = seriesDefs.length;
-    const padLeft = 58;
-    const padRight = 18;
-    const padTop = 30;
-    const plotH = 248;
-    const padBottom = 116;
     const barW = 4.5;
     const barGap = 1;
     const groupInnerW = nSeries * barW + (nSeries - 1) * barGap;
     const groupGap = 8.5;
     const groupStep = groupInnerW + groupGap;
+    const padTop = 30;
+    const plotH = 248;
+    const padRight = 18;
+
+    // Dynamically size padLeft & padBottom so full (untruncated) -50° labels never clip
+    const angRad = (50 * Math.PI) / 180;
+    const cosA = Math.cos(angRad);
+    const sinA = Math.sin(angRad);
+    let padLeft = 64;
+    let padBottom = 132;
+    groups.forEach((g, gi) => {
+      const mainLen = String(g.label || "").length * 6.3;
+      const subLen = String(g.sublabel || "").length * 5.6;
+      const maxLen = Math.max(mainLen, subLen);
+      const localCenter = gi * groupStep + groupGap / 2 + groupInnerW / 2 + 2;
+      const leftOverhang = maxLen * cosA - localCenter + 12;
+      if (leftOverhang > padLeft) padLeft = Math.ceil(leftOverhang);
+      const downExtent = 10 + maxLen * sinA + (g.sublabel ? 12 * cosA : 0) + 14;
+      if (downExtent > padBottom) padBottom = Math.ceil(downExtent);
+    });
+
     const plotW = Math.max(560, nGroups * groupStep);
     const W = padLeft + plotW + padRight;
     const H = padTop + plotH + padBottom;
@@ -590,8 +606,8 @@
               ? g.geomeanRel.toFixed(2) + "×"
               : g.geomeanRel.toFixed(2) + "×"
             : "";
-        const mainLbl = truncate(g.label, 18);
-        const subLbl = g.sublabel ? truncate(g.sublabel, 15) : "";
+        const mainLbl = String(g.label || "");
+        const subLbl = g.sublabel ? String(g.sublabel) : "";
         const labelX = gCenter + 2;
         const labelY = yBase + 10;
 
