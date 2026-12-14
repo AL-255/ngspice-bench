@@ -592,8 +592,10 @@ h1 .brand-mark {
 }
 
 .vbar-svg-grouped {
-  width: auto;
-  min-width: 100%;
+  width: 100%;
+  max-width: 980px;
+  min-width: 720px;
+  margin: 0 auto;
   height: auto;
 }
 

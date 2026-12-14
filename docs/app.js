@@ -236,36 +236,37 @@
     return "Standard (Non-exp_fast)";
   }
 
-  function resolveRyzenKluBaseline() {
-    /* Normalize relative speed of every workload to AMD Ryzen 9 7940HX Stock KLU = 1.0×
-     * (falling back to Ryzen 9 7940HX Stock Sparse for sar12_hero_16cyc which Stock KLU lacks). */
+  function resolveFastestStandardBaseline() {
+    /* Dynamically select the fastest passing non-exp_fast entry by Probe Suite Geomean
+     * (e.g., AMD EPYC 9B45 KLU exp at 7.86s, which has all 7 workloads). */
     const entries = (DATA && DATA.entries) || [];
-    const baseKlu = entries.find((e) => {
-      const cpu = String((e.host && e.host.cpu_model) || "").toLowerCase();
-      const bname = String((e.build && e.build.name) || "").toLowerCase();
-      return cpu.includes("7940hx") && bname.includes("stock") && e.solver === "klu";
-    });
-    const baseSparse = entries.find((e) => {
-      const cpu = String((e.host && e.host.cpu_model) || "").toLowerCase();
-      const bname = String((e.build && e.build.name) || "").toLowerCase();
-      return cpu.includes("7940hx") && bname.includes("stock") && e.solver === "sparse";
-    });
+    const bc = window.NgspiceBarChart;
+    const candidates = entries
+      .filter((e) => entryCategory(e) === "standard" && e.all_pass !== false && e.probe_geomean_s > 0)
+      .sort((a, b) => a.probe_geomean_s - b.probe_geomean_s);
+    const baseEntry = candidates[0] || entries.find((e) => e.probe_geomean_s > 0) || null;
     const refWall = (DATA && DATA.reference_baseline && DATA.reference_baseline.wall_s) || {};
+
+    let label = "Fastest non-exp_fast = 1.00×";
+    if (baseEntry) {
+      const cpuBase = bc ? bc.compactCpuName(baseEntry.host.cpu_model) : baseEntry.host.cpu_model;
+      const core = String((baseEntry.core_class && baseEntry.core_class.label) || "").replace(/Homogeneous/i, "").trim();
+      const algo = baseEntry.solver === "klu" ? "KLU" : String(baseEntry.solver || "").toUpperCase();
+      const isExp = !!(baseEntry.build && baseEntry.build.feature_flags && baseEntry.build.feature_flags.NGSPICE_OPT_EXPERIMENT === 1);
+      const tag = isExp ? `${algo} exp` : algo;
+      label = `${core ? `${cpuBase} (${core})` : cpuBase} ${tag} = 1.00×`;
+    }
+
     const deckBaseline = {};
     WORKLOAD_SERIES.forEach(({ key }) => {
-      if (baseKlu && baseKlu.decks && baseKlu.decks[key] && baseKlu.decks[key].wall_s > 0) {
-        deckBaseline[key] = { wall: baseKlu.decks[key].wall_s, source: "Ryzen 9 7940HX Stock KLU" };
-      } else if (baseSparse && baseSparse.decks && baseSparse.decks[key] && baseSparse.decks[key].wall_s > 0) {
-        deckBaseline[key] = { wall: baseSparse.decks[key].wall_s, source: "Ryzen 9 7940HX Stock Sparse" };
+      if (baseEntry && baseEntry.decks && baseEntry.decks[key] && baseEntry.decks[key].wall_s > 0) {
+        deckBaseline[key] = { wall: baseEntry.decks[key].wall_s, source: label };
       } else if (refWall[key] > 0) {
         deckBaseline[key] = { wall: refWall[key], source: "Reference Baseline" };
       }
     });
-    const probeGeomeanWall =
-      (baseKlu && baseKlu.probe_geomean_s) ||
-      (baseSparse && baseSparse.probe_geomean_s) ||
-      null;
-    return { deckBaseline, probeGeomeanWall };
+    const probeGeomeanWall = (baseEntry && baseEntry.probe_geomean_s) || null;
+    return { deckBaseline, probeGeomeanWall, baselineLabel: label };
   }
 
   function selectChartGroups(entries) {
@@ -311,7 +312,13 @@
     const bc = window.NgspiceBarChart;
     if (!DATA || !bc || !chart) return;
 
-    const { deckBaseline, probeGeomeanWall } = resolveRyzenKluBaseline();
+    const { deckBaseline, probeGeomeanWall, baselineLabel } = resolveFastestStandardBaseline();
+    const hintEl = $("chart-hint");
+    if (hintEl) {
+      hintEl.textContent =
+        `Each bar-group is one run (best exp_fast & best non-exp_fast per core type, plus Spectre X & Stock), ` +
+        `sorted by Probe Suite Geomean · Heights normalized to fastest non-exp_fast (${baselineLabel})`;
+    }
     const selectedEntries = selectChartGroups(DATA.entries);
 
     const groups = selectedEntries.map((e) => {
@@ -372,7 +379,7 @@
 
     bc.renderGroupedSpeedupChart(chart, groups, WORKLOAD_SERIES, {
       scale: chartScale,
-      baselineLabel: "1.0× = Ryzen 9 7940HX Stock KLU (SAR Hero: Stock Sparse)",
+      baselineLabel,
       emptyText: "No single-core entries available.",
     });
   }
