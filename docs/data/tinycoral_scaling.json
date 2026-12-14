@@ -5349,6 +5349,44 @@
               "norm_ref_1c_tran": 1.5293,
               "norm_own_1c_wall": 1.0,
               "norm_own_1c_tran": 1.0
+            },
+            {
+              "cores": 10,
+              "core_mix": "10x X925 (5 Cluster-1 + 5 Cluster-0)",
+              "wall_s": 1303.77,
+              "setup_wall_s": 16.74,
+              "tran_wall_s": 1287.03,
+              "load_s": 141.07,
+              "fact_s": 1015.45,
+              "solv_s": 102.37,
+              "trunc_s": 2.06,
+              "reorder_s": 22.74,
+              "tot_iter": 2471,
+              "accepted_pts": 273,
+              "rejected_pts": 9,
+              "norm_ref_1c_wall": 2.0579,
+              "norm_ref_1c_tran": 2.0685,
+              "norm_own_1c_wall": 1.348,
+              "norm_own_1c_tran": 1.3526
+            },
+            {
+              "cores": 20,
+              "core_mix": "10x X925 + 10x A725 (all 20 cores)",
+              "wall_s": 1312.12,
+              "setup_wall_s": 17.02,
+              "tran_wall_s": 1295.1,
+              "load_s": 126.69,
+              "fact_s": 1029.18,
+              "solv_s": 105.33,
+              "trunc_s": 2.49,
+              "reorder_s": 22.87,
+              "tot_iter": 2502,
+              "accepted_pts": 277,
+              "rejected_pts": 8,
+              "norm_ref_1c_wall": 2.0448,
+              "norm_ref_1c_tran": 2.0557,
+              "norm_own_1c_wall": 1.3394,
+              "norm_own_1c_tran": 1.3441
             }
           ]
         }
