@@ -203,39 +203,63 @@
     return flags.length ? flags.join(" + ") : "Stock";
   }
 
+  function isExpFastEntry(e) {
+    const ff = (e && e.build && e.build.feature_flags) || {};
+    if (ff.NGSPICE_EXP_FAST === 1) return true;
+    const bname = String((e && e.build && e.build.name) || "").toLowerCase();
+    return bname.includes("exp_fast");
+  }
+
+  function entryCategory(e) {
+    const bname = String((e && e.build && e.build.name) || "").toLowerCase();
+    if (e.solver === "spectrex" || (e.build && e.build.simulator === "spectre")) return "spectre";
+    if (bname.includes("stock")) return "stock";
+    if (isExpFastEntry(e)) return "exp_fast";
+    return "standard";
+  }
+
+  function categoryDisplayLabel(cat) {
+    if (cat === "exp_fast") return "exp_fast";
+    if (cat === "spectre") return "Spectre X (Commercial)";
+    if (cat === "stock") return "Stock ngspice";
+    return "Standard (Non-exp_fast)";
+  }
+
   function selectChartRows(rows) {
-    /* Show the single best (lowest wall) result for each CPU model,
-     * plus the Spectre X results and all Stock ngspice results. */
+    /* Treat exp_fast as its own category: for every distinct core type
+     * (cpu_model, core_class), show BOTH the best exp_fast entry (if any)
+     * AND the best non-exp_fast optimized entry (if any), plus the
+     * Spectre X results and all Stock ngspice baseline results. */
     const alwaysKeep = [];
-    const bestByCpu = new Map();
+    const bestByCoreAndCat = new Map();
 
     rows.forEach((row) => {
       const e = row.e;
       const m = row.m;
       if (!m || m.wall == null || Number.isNaN(m.wall)) return;
-      const bname = String((e.build && e.build.name) || "").toLowerCase();
-      const isStock = bname.includes("stock");
-      const isSpectre = e.solver === "spectrex" || (e.build && e.build.simulator === "spectre");
+      const cat = entryCategory(e);
 
-      if (isSpectre || isStock) {
+      if (cat === "spectre" || cat === "stock") {
         alwaysKeep.push(row);
         return;
       }
 
-      const cpuKey = String((e.host && e.host.cpu_model) || "Unknown CPU").trim();
-      const prev = bestByCpu.get(cpuKey);
+      const cpu = String((e.host && e.host.cpu_model) || "Unknown CPU").trim();
+      const core = String((e.core_class && e.core_class.label) || "").trim();
+      const key = `${cpu}::${core}::${cat}`;
+      const prev = bestByCoreAndCat.get(key);
       if (!prev) {
-        bestByCpu.set(cpuKey, row);
+        bestByCoreAndCat.set(key, row);
       } else {
         const prevPass = prev.m.pass !== false;
         const curPass = m.pass !== false;
         if ((curPass && !prevPass) || (curPass === prevPass && m.wall < prev.m.wall)) {
-          bestByCpu.set(cpuKey, row);
+          bestByCoreAndCat.set(key, row);
         }
       }
     });
 
-    const selected = [...bestByCpu.values(), ...alwaysKeep];
+    const selected = [...bestByCoreAndCat.values(), ...alwaysKeep];
     selected.sort((a, b) => a.m.wall - b.m.wall);
     return selected;
   }
@@ -244,15 +268,17 @@
     const chart = $("bar-chart");
     $("chart-title").textContent =
       workload === "probe_geomean"
-        ? "Single-Core Probe Geomean Wall Time — Best per CPU, Spectre X & Stock (Lower is Faster)"
-        : `Single-Core Wall Time — ${workload} (Best per CPU, Spectre X & Stock)`;
+        ? "Single-Core Probe Geomean — Best exp_fast & Standard per Core Type, Spectre X & Stock (Lower is Faster)"
+        : `Single-Core Wall Time — ${workload} (Best exp_fast & Standard per Core Type, Spectre X & Stock)`;
 
     const bc = window.NgspiceBarChart;
     const chartRows = selectChartRows(rows);
     const items = chartRows.map(({ e, m }) => {
-      const isStock = (e.build.name || "").toLowerCase().includes("stock");
-      const isSpectre = e.solver === "spectrex" || e.build.simulator === "spectre";
+      const cat = entryCategory(e);
+      const isStock = cat === "stock";
+      const isSpectre = cat === "spectre";
       const isXyce = e.build && e.build.simulator === "xyce";
+      const isExpFast = cat === "exp_fast";
       const cpuBase = bc.compactCpuName(e.host.cpu_model);
       const core = String((e.core_class && e.core_class.label) || "").replace(/Homogeneous/i, "").trim();
       const label = core ? `${cpuBase} (${core})` : cpuBase;
@@ -265,7 +291,6 @@
           ? "Spectre X"
           : String(e.solver || "").toUpperCase();
       const presetMatch = isSpectre && (e.build.name || "").match(/preset=([a-z0-9]+)/i);
-      const isExpFast = !!(e.build && e.build.feature_flags && e.build.feature_flags.NGSPICE_EXP_FAST === 1);
       const isExp = !!(e.build && e.build.feature_flags && e.build.feature_flags.NGSPICE_OPT_EXPERIMENT === 1);
       const sublabel = isSpectre
         ? (presetMatch ? `Spectre X ${presetMatch[1]}` : "Spectre X")
@@ -281,6 +306,8 @@
         speedup: m.speedup,
         label,
         sublabel,
+        isExpFast,
+        category: categoryDisplayLabel(cat),
         vendor: bc.classifyVendor(e),
         tooltipTitle: `${e.host.cpu_model} [${e.core_class.label}]`,
         tooltipBuild: `${e.build.name} · ${algo}${e.short_commit ? ` (${e.short_commit})` : ""}`,
@@ -288,7 +315,7 @@
     });
 
     bc.render(chart, items, {
-      maxBars: 24,
+      maxBars: Math.max(32, items.length),
       emptyText: "No matching single-core entries for the current filters.",
     });
   }
@@ -410,6 +437,8 @@
 
   function render() {
     const workload = $("workload-select").value;
+    const categoryEl = $("category-select");
+    const category = categoryEl ? categoryEl.value : "all";
     const solver = $("solver-select").value;
     const pdk = $("pdk-select").value;
     const coreClass = $("coreclass-select").value;
@@ -423,6 +452,13 @@
       .map((e) => ({ e, m: getMetric(e, workload) }))
       .filter(({ e, m }) => {
         if (!m || m.wall == null) return false;
+        if (category !== "all") {
+          const cat = entryCategory(e);
+          if (category === "exp_fast" && cat !== "exp_fast") return false;
+          if (category === "non_exp_fast" && cat === "exp_fast") return false;
+          if (category === "stock" && cat !== "stock") return false;
+          if (category === "spectre" && cat !== "spectre") return false;
+        }
         if (solver !== "all" && e.solver !== solver) return false;
         if (pdk !== "all" && e.build.pdk_mode !== pdk) return false;
         if (coreClass !== "all" && e.core_class.label !== coreClass) return false;
@@ -560,9 +596,10 @@
       render();
       $("footer-meta").textContent = `ngspice-bench · Single-Core Leaderboard · Updated ${DATA.generated_utc}`;
 
-      ["workload-select", "solver-select", "pdk-select", "coreclass-select"].forEach((id) =>
-        $(id).addEventListener("change", render)
-      );
+      ["workload-select", "category-select", "solver-select", "pdk-select", "coreclass-select"].forEach((id) => {
+        const el = $(id);
+        if (el) el.addEventListener("change", render);
+      });
       $("search-input").addEventListener("input", render);
       document.querySelectorAll("th.sortable").forEach((th) => {
         th.addEventListener("click", () => {
