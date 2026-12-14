@@ -4,7 +4,18 @@
   let DATA = null;
   let sortCol = "metric";
   let sortAsc = true;
+  let chartScale = "log";
   const expanded = new Set();
+
+  const WORKLOAD_SERIES = [
+    { key: "opa1k_pvt16", label: "OpAmp PVT 16k", color: "#2563eb" },
+    { key: "sdm16_120cyc", label: "16b SDM", color: "#16a34a" },
+    { key: "pll_ring_150m_4us", label: "Ring PLL", color: "#d97706" },
+    { key: "ti12_full_300ns", label: "TI SAR+PLL", color: "#0891b2" },
+    { key: "sar12_probe_2cyc", label: "SAR 2-cyc", color: "#7c3aed" },
+    { key: "sar12_hero_16cyc", label: "SAR Hero 16c", color: "#dc2626" },
+    { key: "riscv_picorv32_120ns", label: "RISC-V 51k", color: "#db2777" },
+  ];
 
   const $ = (id) => document.getElementById(id);
 
@@ -225,22 +236,53 @@
     return "Standard (Non-exp_fast)";
   }
 
-  function selectChartRows(rows) {
+  function resolveRyzenKluBaseline() {
+    /* Normalize relative speed of every workload to AMD Ryzen 9 7940HX Stock KLU = 1.0×
+     * (falling back to Ryzen 9 7940HX Stock Sparse for sar12_hero_16cyc which Stock KLU lacks). */
+    const entries = (DATA && DATA.entries) || [];
+    const baseKlu = entries.find((e) => {
+      const cpu = String((e.host && e.host.cpu_model) || "").toLowerCase();
+      const bname = String((e.build && e.build.name) || "").toLowerCase();
+      return cpu.includes("7940hx") && bname.includes("stock") && e.solver === "klu";
+    });
+    const baseSparse = entries.find((e) => {
+      const cpu = String((e.host && e.host.cpu_model) || "").toLowerCase();
+      const bname = String((e.build && e.build.name) || "").toLowerCase();
+      return cpu.includes("7940hx") && bname.includes("stock") && e.solver === "sparse";
+    });
+    const refWall = (DATA && DATA.reference_baseline && DATA.reference_baseline.wall_s) || {};
+    const deckBaseline = {};
+    WORKLOAD_SERIES.forEach(({ key }) => {
+      if (baseKlu && baseKlu.decks && baseKlu.decks[key] && baseKlu.decks[key].wall_s > 0) {
+        deckBaseline[key] = { wall: baseKlu.decks[key].wall_s, source: "Ryzen 9 7940HX Stock KLU" };
+      } else if (baseSparse && baseSparse.decks && baseSparse.decks[key] && baseSparse.decks[key].wall_s > 0) {
+        deckBaseline[key] = { wall: baseSparse.decks[key].wall_s, source: "Ryzen 9 7940HX Stock Sparse" };
+      } else if (refWall[key] > 0) {
+        deckBaseline[key] = { wall: refWall[key], source: "Reference Baseline" };
+      }
+    });
+    const probeGeomeanWall =
+      (baseKlu && baseKlu.probe_geomean_s) ||
+      (baseSparse && baseSparse.probe_geomean_s) ||
+      null;
+    return { deckBaseline, probeGeomeanWall };
+  }
+
+  function selectChartGroups(entries) {
     /* Treat exp_fast as its own category: for every distinct core type
      * (cpu_model, core_class), show BOTH the best exp_fast entry (if any)
      * AND the best non-exp_fast optimized entry (if any), plus the
-     * Spectre X results and all Stock ngspice baseline results. */
+     * Spectre X results and all Stock ngspice baseline results.
+     * Sorted strictly by Probe Suite Geomean (fastest first, left to right). */
     const alwaysKeep = [];
     const bestByCoreAndCat = new Map();
 
-    rows.forEach((row) => {
-      const e = row.e;
-      const m = row.m;
-      if (!m || m.wall == null || Number.isNaN(m.wall)) return;
+    entries.forEach((e) => {
+      if (e.probe_geomean_s == null || Number.isNaN(e.probe_geomean_s)) return;
       const cat = entryCategory(e);
 
       if (cat === "spectre" || cat === "stock") {
-        alwaysKeep.push(row);
+        alwaysKeep.push(e);
         return;
       }
 
@@ -249,31 +291,30 @@
       const key = `${cpu}::${core}::${cat}`;
       const prev = bestByCoreAndCat.get(key);
       if (!prev) {
-        bestByCoreAndCat.set(key, row);
+        bestByCoreAndCat.set(key, e);
       } else {
-        const prevPass = prev.m.pass !== false;
-        const curPass = m.pass !== false;
-        if ((curPass && !prevPass) || (curPass === prevPass && m.wall < prev.m.wall)) {
-          bestByCoreAndCat.set(key, row);
+        const prevPass = prev.all_pass !== false;
+        const curPass = e.all_pass !== false;
+        if ((curPass && !prevPass) || (curPass === prevPass && e.probe_geomean_s < prev.probe_geomean_s)) {
+          bestByCoreAndCat.set(key, e);
         }
       }
     });
 
     const selected = [...bestByCoreAndCat.values(), ...alwaysKeep];
-    selected.sort((a, b) => a.m.wall - b.m.wall);
+    selected.sort((a, b) => a.probe_geomean_s - b.probe_geomean_s);
     return selected;
   }
 
-  function renderBarChart(rows, workload) {
+  function renderGroupedChart() {
     const chart = $("bar-chart");
-    $("chart-title").textContent =
-      workload === "probe_geomean"
-        ? "Single-Core Probe Geomean — Best exp_fast & Standard per Core Type, Spectre X & Stock (Lower is Faster)"
-        : `Single-Core Wall Time — ${workload} (Best exp_fast & Standard per Core Type, Spectre X & Stock)`;
-
     const bc = window.NgspiceBarChart;
-    const chartRows = selectChartRows(rows);
-    const items = chartRows.map(({ e, m }) => {
+    if (!DATA || !bc || !chart) return;
+
+    const { deckBaseline, probeGeomeanWall } = resolveRyzenKluBaseline();
+    const selectedEntries = selectChartGroups(DATA.entries);
+
+    const groups = selectedEntries.map((e) => {
       const cat = entryCategory(e);
       const isStock = cat === "stock";
       const isSpectre = cat === "spectre";
@@ -301,22 +342,38 @@
         : isExp
         ? `${algo} exp`
         : `${algo}${isStock ? " Stock" : ""}`;
+
+      const values = {};
+      WORKLOAD_SERIES.forEach(({ key }) => {
+        const d = e.decks && e.decks[key];
+        const b = deckBaseline[key];
+        if (d && d.wall_s > 0 && b && b.wall > 0) {
+          values[key] = {
+            rel: b.wall / d.wall_s,
+            wall: d.wall_s,
+            pass: d.pass !== false,
+            baseSource: b.source,
+          };
+        }
+      });
+
       return {
-        wall: m.wall,
-        speedup: m.speedup,
         label,
         sublabel,
         isExpFast,
         category: categoryDisplayLabel(cat),
-        vendor: bc.classifyVendor(e),
+        geomeanWall: e.probe_geomean_s,
+        geomeanRel: probeGeomeanWall && e.probe_geomean_s > 0 ? probeGeomeanWall / e.probe_geomean_s : null,
+        values,
         tooltipTitle: `${e.host.cpu_model} [${e.core_class.label}]`,
         tooltipBuild: `${e.build.name} · ${algo}${e.short_commit ? ` (${e.short_commit})` : ""}`,
       };
     });
 
-    bc.render(chart, items, {
-      maxBars: Math.max(32, items.length),
-      emptyText: "No matching single-core entries for the current filters.",
+    bc.renderGroupedSpeedupChart(chart, groups, WORKLOAD_SERIES, {
+      scale: chartScale,
+      baselineLabel: "1.0× = Ryzen 9 7940HX Stock KLU (SAR Hero: Stock Sparse)",
+      emptyText: "No single-core entries available.",
     });
   }
 
@@ -495,8 +552,6 @@
       return sortAsc ? cmp : -cmp;
     });
 
-    renderBarChart(rows, workload);
-
     const tbody = $("leaderboard-body");
     if (!rows.length) {
       tbody.innerHTML = `<tr><td colspan="9" class="empty">No matching single-core entries for the selected filters.</td></tr>`;
@@ -593,8 +648,21 @@
         wsel.value = hash;
       }
       renderKPIs();
+      renderGroupedChart();
       render();
       $("footer-meta").textContent = `ngspice-bench · Single-Core Leaderboard · Updated ${DATA.generated_utc}`;
+
+      document.querySelectorAll(".scale-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const next = btn.getAttribute("data-scale") === "linear" ? "linear" : "log";
+          if (next === chartScale) return;
+          chartScale = next;
+          document.querySelectorAll(".scale-btn").forEach((b) =>
+            b.classList.toggle("is-active", b.getAttribute("data-scale") === chartScale)
+          );
+          renderGroupedChart();
+        });
+      });
 
       ["workload-select", "category-select", "solver-select", "pdk-select", "coreclass-select"].forEach((id) => {
         const el = $(id);

@@ -390,8 +390,306 @@
     });
   }
 
+  function fmtMultTick(v) {
+    if (v >= 1000) return Math.round(v) + "×";
+    if (v >= 1) return (Number.isInteger(v) ? v : Number(v.toFixed(1))) + "×";
+    return Number(v.toFixed(2)) + "×";
+  }
+
+  function renderGroupedSpeedupChart(container, groups, seriesDefs, opts) {
+    if (!container) return;
+    const options = opts || {};
+    const scale = options.scale === "linear" ? "linear" : "log";
+    const emptyText = options.emptyText || "No matching entries.";
+    const baselineLabel = options.baselineLabel || "Ryzen 9 7940HX Stock KLU = 1.0×";
+
+    container.classList.add("bar-chart-vertical", "bar-chart-grouped");
+
+    if (!groups || !groups.length || !seriesDefs || !seriesDefs.length) {
+      container.innerHTML = `<div class="empty">${esc(emptyText)}</div>`;
+      return;
+    }
+
+    const allVals = [];
+    groups.forEach((g) => {
+      seriesDefs.forEach((s) => {
+        const pt = g.values && g.values[s.key];
+        if (pt && pt.rel != null && pt.rel > 0) allVals.push(pt.rel);
+      });
+    });
+
+    const minVal = allVals.length ? Math.min(...allVals) : 0.5;
+    const maxVal = allVals.length ? Math.max(...allVals) : 10;
+
+    let yMin, yMax, ticks;
+    if (scale === "linear") {
+      yMin = 0;
+      const rawStep = maxVal / 5;
+      const pow10 = Math.pow(10, Math.floor(Math.log10(Math.max(rawStep, 1e-6))));
+      const niceSteps = [1, 2, 2.5, 5, 10];
+      let step = niceSteps[niceSteps.length - 1] * pow10;
+      for (let k = 0; k < niceSteps.length; k++) {
+        if (niceSteps[k] * pow10 >= rawStep) {
+          step = niceSteps[k] * pow10;
+          break;
+        }
+      }
+      yMax = Math.ceil(maxVal / step) * step;
+      if (yMax <= 0) yMax = 10;
+      ticks = [];
+      for (let v = 0; v <= yMax + step * 0.001; v += step) {
+        ticks.push(Number(v.toPrecision(6)));
+      }
+    } else {
+      const logCandidates = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+      yMin = logCandidates[0];
+      for (let k = 0; k < logCandidates.length; k++) {
+        if (logCandidates[k] <= minVal * 0.85) yMin = logCandidates[k];
+      }
+      if (yMin > 0.5) yMin = 0.5;
+      yMax = logCandidates[logCandidates.length - 1];
+      for (let k = 0; k < logCandidates.length; k++) {
+        if (logCandidates[k] >= maxVal * 1.12) {
+          yMax = logCandidates[k];
+          break;
+        }
+      }
+      if (yMax <= yMin * 2) yMax = yMin * 10;
+      ticks = logCandidates.filter((v) => v >= yMin * 0.999 && v <= yMax * 1.001);
+    }
+
+    const nGroups = groups.length;
+    const nSeries = seriesDefs.length;
+    const padLeft = 68;
+    const padRight = 28;
+    const padTop = 34;
+    const plotH = 264;
+    const padBottom = 132;
+    const barW = 9;
+    const barGap = 2;
+    const groupInnerW = nSeries * barW + (nSeries - 1) * barGap;
+    const groupGap = 22;
+    const groupStep = groupInnerW + groupGap;
+    const plotW = Math.max(920, nGroups * groupStep);
+    const W = padLeft + plotW + padRight;
+    const H = padTop + plotH + padBottom;
+    const yBase = padTop + plotH;
+
+    const logMin = scale === "log" ? Math.log10(yMin) : 0;
+    const logMax = scale === "log" ? Math.log10(yMax) : 1;
+    const logSpan = Math.max(logMax - logMin, 1e-6);
+
+    const yForVal = (v) => {
+      if (scale === "linear") {
+        const frac = Math.max(0, Math.min(1, v / Math.max(yMax, 1e-6)));
+        return yBase - frac * plotH;
+      }
+      const clamped = Math.max(v, yMin);
+      const frac = (Math.log10(clamped) - logMin) / logSpan;
+      return yBase - Math.max(0, Math.min(1, frac)) * plotH;
+    };
+
+    const uid = ++uidCounter;
+
+    // Legend: one color swatch per workload + baseline note
+    const legendHtml =
+      seriesDefs
+        .map(
+          (s) =>
+            `<span class="vbar-leg-item"><i class="vbar-swatch" style="background:${s.color}"></i>${esc(s.label)}</span>`
+        )
+        .join("") +
+      `<span class="vbar-leg-item vbar-leg-ref"><i class="vbar-swatch-line"></i>${esc(baselineLabel)}</span>`;
+
+    // Diagonal stripe pattern for exp_fast group bars
+    const defsHtml =
+      `<pattern id="vpat-gef-${uid}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">` +
+        `<line x1="0" y1="0" x2="0" y2="5" stroke="rgba(255,255,255,0.34)" stroke-width="1.6"/>` +
+      `</pattern>`;
+
+    // Gridlines and Y-axis ticks
+    const gridHtml =
+      ticks
+        .map((v, idx) => {
+          const y = yForVal(v);
+          const isBase = idx === 0;
+          const isRefOne = Math.abs(v - 1) < 1e-6;
+          return (
+            `<line x1="${padLeft}" y1="${y.toFixed(1)}" x2="${W - padRight}" y2="${y.toFixed(1)}" ` +
+            `stroke="${isRefOne ? "var(--accent)" : "var(--border)"}" ` +
+            `stroke-width="${isRefOne ? "1.6" : isBase ? "1.5" : "1"}" ` +
+            `${isRefOne ? 'stroke-dasharray="5,4" opacity="0.9"' : isBase ? "" : 'stroke-dasharray="3,4" opacity="0.7"'}/>` +
+            `<text x="${padLeft - 10}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" ` +
+            `font-size="11" font-family="var(--mono)" font-weight="${isRefOne ? "700" : "400"}" ` +
+            `fill="${isRefOne ? "var(--accent)" : "var(--muted)"}">${esc(fmtMultTick(v))}</text>`
+          );
+        })
+        .join("") +
+      (scale === "linear" && yMax > 1
+        ? (() => {
+            const y1 = yForVal(1);
+            return `<line x1="${padLeft}" y1="${y1.toFixed(1)}" x2="${W - padRight}" y2="${y1.toFixed(1)}" stroke="var(--accent)" stroke-width="1.3" stroke-dasharray="5,4" opacity="0.8"/>`;
+          })()
+        : "") +
+      `<text x="${padLeft - 10}" y="${(padTop - 12).toFixed(1)}" text-anchor="end" ` +
+      `font-size="9.5" font-family="var(--mono)" fill="var(--muted)" opacity="0.9">${scale === "log" ? "log y (×)" : "linear y (×)"}</text>`;
+
+    // Bar groups (each group = 1 run, sorted by Probe Suite Geomean)
+    const groupsHtml = groups
+      .map((g, gi) => {
+        const gLeft = padLeft + gi * groupStep + groupGap / 2;
+        const gCenter = gLeft + groupInnerW / 2;
+        const bandX = padLeft + gi * groupStep + 3;
+        const bandW = groupStep - 6;
+
+        const bgFill = g.isExpFast
+          ? "rgba(16, 185, 129, 0.08)"
+          : gi % 2 === 1
+          ? "rgba(148, 163, 184, 0.06)"
+          : "transparent";
+
+        const bars = seriesDefs
+          .map((s, si) => {
+            const pt = g.values && g.values[s.key];
+            if (!pt || pt.rel == null || pt.rel <= 0) return "";
+            const bx = gLeft + si * (barW + barGap);
+            const yTop = Math.min(yBase - 2, yForVal(pt.rel));
+            const pathD = barPath(bx, yTop, barW, yBase, 2.2);
+            return (
+              `<g class="vbar-gbar-item" data-gi="${gi}" data-si="${si}">` +
+                `<path class="vbar-gbar-rect" d="${pathD}" fill="${s.color}"/>` +
+                (g.isExpFast
+                  ? `<path class="vbar-gbar-rect" d="${pathD}" fill="url(#vpat-gef-${uid})" pointer-events="none"/>`
+                  : "") +
+                `<rect class="vbar-gbar-hit" x="${(bx - 1).toFixed(1)}" y="${padTop}" width="${(barW + barGap).toFixed(1)}" height="${plotH}" fill="transparent"/>` +
+              `</g>`
+            );
+          })
+          .join("");
+
+        const gmText = g.geomeanRel != null ? `${g.geomeanRel >= 10 ? g.geomeanRel.toFixed(1) : g.geomeanRel.toFixed(2)}×` : "";
+        const mainLbl = truncate(g.label, 22);
+        const subLbl = g.sublabel ? truncate(g.sublabel, 18) : "";
+        const labelX = gCenter + 3;
+        const labelY = yBase + 13;
+
+        return (
+          `<g class="vbar-ggroup${g.isExpFast ? " is-expfast" : ""}" data-gi="${gi}">` +
+            `<rect class="vbar-gband" x="${bandX.toFixed(1)}" y="${padTop - 2}" width="${bandW.toFixed(1)}" height="${plotH + 2}" rx="4" fill="${bgFill}"/>` +
+            (g.isExpFast
+              ? `<rect x="${bandX.toFixed(1)}" y="${padTop - 2}" width="${bandW.toFixed(1)}" height="3" rx="1.5" fill="#10b981"/>`
+              : "") +
+            (gmText
+              ? `<text class="vbar-gm-lbl" x="${gCenter.toFixed(1)}" y="${(padTop - 10).toFixed(1)}" text-anchor="middle" ` +
+                `font-size="10" font-weight="700" font-family="var(--mono)" fill="${g.isExpFast ? "#10b981" : "var(--text)"}">${esc(gmText)}</text>`
+              : "") +
+            bars +
+            `<line x1="${gCenter.toFixed(1)}" y1="${yBase.toFixed(1)}" x2="${gCenter.toFixed(1)}" y2="${(yBase + 5).toFixed(1)}" stroke="var(--border)" stroke-width="1.2"/>` +
+            `<text x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="end" ` +
+            `transform="rotate(-38 ${labelX.toFixed(1)} ${labelY.toFixed(1)})" font-size="10.5" font-family="var(--sans)">` +
+              `<tspan x="${labelX.toFixed(1)}" dy="0" font-weight="600" fill="var(--text)">${esc(mainLbl)}</tspan>` +
+              (subLbl
+                ? `<tspan x="${labelX.toFixed(1)}" dy="12.5" fill="${g.isExpFast ? "#10b981" : "var(--muted)"}" font-weight="${g.isExpFast ? "700" : "400"}" font-family="var(--mono)" font-size="9.5">${esc(subLbl)}</tspan>`
+                : "") +
+            `</text>` +
+            `<rect class="vbar-glabel-hit" data-gi="${gi}" x="${bandX.toFixed(1)}" y="${yBase}" width="${bandW.toFixed(1)}" height="${padBottom}" fill="transparent"/>` +
+          `</g>`
+        );
+      })
+      .join("");
+
+    container.innerHTML =
+      `<div class="vbar-legend">${legendHtml}</div>` +
+      `<div class="vbar-wrap">` +
+        `<div class="vbar-svg-scroll">` +
+          `<svg class="vbar-svg vbar-svg-grouped" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Grouped relative speed bar chart across all workloads">` +
+            `<defs>${defsHtml}</defs>` +
+            `<g class="vbar-grid-lines">${gridHtml}</g>` +
+            `<g class="vbar-bars">${groupsHtml}</g>` +
+          `</svg>` +
+        `</div>` +
+        `<div class="chart-tooltip vbar-tooltip vbar-g-tooltip" aria-hidden="true"></div>` +
+      `</div>`;
+
+    const wrap = container.querySelector(".vbar-wrap");
+    const tooltip = container.querySelector(".vbar-tooltip");
+
+    function showGroupTooltip(gi, activeSi, evt) {
+      const g = groups[gi];
+      if (!g || !tooltip || !wrap) return;
+      const rowsHtml = seriesDefs
+        .map((s, si) => {
+          const pt = g.values && g.values[s.key];
+          const isAct = si === activeSi;
+          const valStr = pt && pt.rel != null
+            ? `${fmtSpeedup(pt.rel)} <span class="vbar-tip-wall">(${fmtSecFull(pt.wall)})</span>`
+            : `<span class="vbar-tip-wall">—</span>`;
+          return (
+            `<div class="tooltip-row${isAct ? " is-active-row" : ""}">` +
+              `<span class="label"><i class="vbar-swatch" style="background:${s.color};margin-right:5px;vertical-align:-1px"></i>${esc(s.label)}</span>` +
+              `<strong>${valStr}</strong>` +
+            `</div>`
+          );
+        })
+        .join("");
+
+      const gmRow = g.geomeanRel != null
+        ? `<div class="tooltip-row vbar-tip-gm"><span class="label">Probe Geomean</span><strong>${esc(fmtSpeedup(g.geomeanRel))} <span class="vbar-tip-wall">(${esc(fmtSecFull(g.geomeanWall))})</span></strong></div>`
+        : "";
+
+      tooltip.innerHTML =
+        `<div class="tooltip-title">${esc(g.tooltipTitle || g.label)}</div>` +
+        (g.tooltipBuild ? `<div class="vbar-tip-sub">${esc(g.tooltipBuild)} · ${esc(g.category || "")}</div>` : "") +
+        gmRow +
+        rowsHtml;
+      tooltip.style.display = "block";
+
+      const wrapRect = wrap.getBoundingClientRect();
+      let left = evt.clientX - wrapRect.left;
+      const top = evt.clientY - wrapRect.top;
+      const halfW = (tooltip.offsetWidth || 280) / 2;
+      left = Math.max(halfW + 8, Math.min(wrapRect.width - halfW - 8, left));
+      tooltip.style.left = left.toFixed(1) + "px";
+      tooltip.style.top = Math.max(24, top - 10).toFixed(1) + "px";
+    }
+
+    function hideTooltip() {
+      if (tooltip) tooltip.style.display = "none";
+      container.querySelectorAll(".vbar-gbar-item.is-hovered, .vbar-ggroup.is-hovered").forEach((el) =>
+        el.classList.remove("is-hovered")
+      );
+    }
+
+    container.querySelectorAll(".vbar-gbar-item").forEach((el) => {
+      const gi = Number(el.getAttribute("data-gi"));
+      const si = Number(el.getAttribute("data-si"));
+      el.addEventListener("mouseenter", (evt) => {
+        hideTooltip();
+        el.classList.add("is-hovered");
+        const grp = el.closest(".vbar-ggroup");
+        if (grp) grp.classList.add("is-hovered");
+        showGroupTooltip(gi, si, evt);
+      });
+      el.addEventListener("mousemove", (evt) => showGroupTooltip(gi, si, evt));
+      el.addEventListener("mouseleave", hideTooltip);
+    });
+
+    container.querySelectorAll(".vbar-glabel-hit").forEach((el) => {
+      const gi = Number(el.getAttribute("data-gi"));
+      el.addEventListener("mouseenter", (evt) => {
+        hideTooltip();
+        const grp = el.closest(".vbar-ggroup");
+        if (grp) grp.classList.add("is-hovered");
+        showGroupTooltip(gi, -1, evt);
+      });
+      el.addEventListener("mousemove", (evt) => showGroupTooltip(gi, -1, evt));
+      el.addEventListener("mouseleave", hideTooltip);
+    });
+  }
+
   global.NgspiceBarChart = {
     render,
+    renderGroupedSpeedupChart,
     classifyVendor,
     compactCpuName,
     VENDOR_PALETTE,
