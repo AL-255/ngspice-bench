@@ -73,6 +73,16 @@
         </select>
       </div>
       <div class="control-group">
+        <label for="category-select">Category</label>
+        <select id="category-select">
+          <option value="all">All Categories</option>
+          <option value="exp_fast">exp_fast (Fast Mode)</option>
+          <option value="non_exp_fast">Non-exp_fast (Standard + Baselines)</option>
+          <option value="stock">Stock ngspice</option>
+          <option value="spectre">Spectre X (Commercial)</option>
+        </select>
+      </div>
+      <div class="control-group">
         <label for="solver-select">Solver</label>
         <select id="solver-select">
           <option value="all">All Solvers</option>
@@ -107,7 +117,7 @@
     <section class="card chart-card">
       <div class="card-header">
         <h2 id="chart-title">Single-Core Wall Time Comparison (Lower is Faster)</h2>
-        <span class="hint">Showing best per CPU model, Spectre X, and Stock · Click any table row below for full flags &amp; per-deck breakdowns</span>
+        <span class="hint">Showing best exp_fast (striped) &amp; best non-exp_fast for each core type, plus Spectre X and Stock · Click any table row below for full flags &amp; per-deck breakdowns</span>
       </div>
       <div id="bar-chart" class="bar-chart"></div>
     </section>
@@ -172,7 +182,7 @@
     </div>
   </footer>
 
-  <script src="barchart.js?v=4"></script>
-  <script src="app.js?v=16"></script>
+  <script src="barchart.js?v=5"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>

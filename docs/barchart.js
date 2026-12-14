@@ -241,22 +241,31 @@
 
     // Legend: only show vendors present in visible bars
     const present = new Set(visible.map((it) => it.vendor));
-    const legendHtml = LEGEND_ORDER.filter((k) => present.has(k))
-      .map((k) => {
-        const p = VENDOR_PALETTE[k];
-        return `<span class="vbar-leg-item"><i class="vbar-swatch" style="background:linear-gradient(180deg,${p.top},${p.bottom})"></i>${esc(p.label)}</span>`;
-      })
-      .join("");
+    const hasExpFast = visible.some((it) => it.isExpFast);
+    const legendParts = LEGEND_ORDER.filter((k) => present.has(k)).map((k) => {
+      const p = VENDOR_PALETTE[k];
+      return `<span class="vbar-leg-item"><i class="vbar-swatch" style="background:linear-gradient(180deg,${p.top},${p.bottom})"></i>${esc(p.label)}</span>`;
+    });
+    if (hasExpFast) {
+      legendParts.unshift(
+        `<span class="vbar-leg-item"><i class="vbar-swatch" style="background:repeating-linear-gradient(-45deg,rgba(255,255,255,0.45) 0 2px,transparent 2px 5px),linear-gradient(180deg,#10b981,#047857);border:1px solid rgba(16,185,129,0.75)"></i>exp_fast (striped)</span>`
+      );
+    }
+    const legendHtml = legendParts.join("");
 
-    // SVG gradient defs
-    const defsHtml = Object.entries(VENDOR_PALETTE)
-      .map(
-        ([k, p]) =>
-          `<linearGradient id="vbg-${uid}-${k}" x1="0" y1="0" x2="0" y2="1">` +
-          `<stop offset="0%" stop-color="${p.top}"/><stop offset="100%" stop-color="${p.bottom}"/>` +
-          `</linearGradient>`
-      )
-      .join("");
+    // SVG gradient defs + diagonal stripe overlay for exp_fast category
+    const defsHtml =
+      Object.entries(VENDOR_PALETTE)
+        .map(
+          ([k, p]) =>
+            `<linearGradient id="vbg-${uid}-${k}" x1="0" y1="0" x2="0" y2="1">` +
+            `<stop offset="0%" stop-color="${p.top}"/><stop offset="100%" stop-color="${p.bottom}"/>` +
+            `</linearGradient>`
+        )
+        .join("") +
+      `<pattern id="vpat-expfast-${uid}" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">` +
+        `<line x1="0" y1="0" x2="0" y2="6" stroke="rgba(255,255,255,0.34)" stroke-width="2.2"/>` +
+      `</pattern>`;
 
     // Gridlines and Y-axis ticks (log scale)
     const gridHtml =
@@ -293,15 +302,18 @@
         const labelY = yBase + 12;
 
         return (
-          `<g class="vbar-group" data-idx="${i}">` +
+          `<g class="vbar-group${it.isExpFast ? " is-expfast" : ""}" data-idx="${i}">` +
             `<path class="vbar-rect" d="${pathD}" fill="url(#vbg-${uid}-${vendorKey})"/>` +
+            (it.isExpFast
+              ? `<path class="vbar-rect vbar-rect-hatch" d="${pathD}" fill="url(#vpat-expfast-${uid})" stroke="rgba(255,255,255,0.45)" stroke-width="0.9"/>`
+              : "") +
             `<text class="vbar-val-text" x="${cx.toFixed(1)}" y="${(yTop - 6).toFixed(1)}" ` +
             `text-anchor="middle" font-size="10.5" font-weight="700" font-family="var(--mono)" fill="var(--text)">${esc(valText)}</text>` +
             `<line x1="${cx.toFixed(1)}" y1="${yBase.toFixed(1)}" x2="${cx.toFixed(1)}" y2="${(yBase + 4).toFixed(1)}" stroke="var(--border)" stroke-width="1.2"/>` +
             `<text x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="end" ` +
             `transform="rotate(-40 ${labelX.toFixed(1)} ${labelY.toFixed(1)})" font-size="10.5" font-family="var(--sans)">` +
               `<tspan x="${labelX.toFixed(1)}" dy="0" font-weight="600" fill="var(--text)">${esc(mainLbl)}</tspan>` +
-              (subLbl ? `<tspan x="${labelX.toFixed(1)}" dy="12" fill="var(--muted)" font-family="var(--mono)" font-size="9.5">${esc(subLbl)}</tspan>` : "") +
+              (subLbl ? `<tspan x="${labelX.toFixed(1)}" dy="12" fill="${it.isExpFast ? "var(--accent)" : "var(--muted)"}" font-weight="${it.isExpFast ? "600" : "400"}" font-family="var(--mono)" font-size="9.5">${esc(subLbl)}</tspan>` : "") +
             `</text>` +
             `<rect class="vbar-hit" x="${(padLeft + i * slotW).toFixed(1)}" y="${padTop}" width="${slotW.toFixed(1)}" height="${(plotH + padBottom).toFixed(1)}" fill="transparent"/>` +
           `</g>`
@@ -332,6 +344,7 @@
       if (!it || !tooltip || !wrap) return;
       const p = VENDOR_PALETTE[it.vendor] || VENDOR_PALETTE.intel;
       const rows = [
+        ...(it.category ? [`<div class="tooltip-row"><span class="label">Category</span><strong>${esc(it.category)}</strong></div>`] : []),
         `<div class="tooltip-row"><span class="label">Wall Time</span><strong>${esc(fmtSecFull(it.wall))}</strong></div>`,
       ];
       if (it.speedup != null) {
