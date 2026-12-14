@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ngspice-bench — Single-Core SPICE Performance Leaderboard</title>
   <meta name="theme-color" content="#d9423a" />
-  <link rel="stylesheet" href="style.css?v=27" />
+  <link rel="stylesheet" href="style.css?v=28" />
   <script>try{var t=localStorage.getItem('ngspice-bench-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
 <body>
@@ -62,7 +62,7 @@
       <div class="card-header">
         <div>
           <h2 id="chart-title">Single-Core Relative Speed Across All Workloads (Higher is Faster)</h2>
-          <span class="hint">Each bar-group is one run (best exp_fast &amp; best non-exp_fast per core type, plus Spectre X &amp; Stock), sorted by Probe Suite Geomean · Heights normalized to Ryzen 9 7940HX Stock KLU = 1.0× (SAR Hero: Stock Sparse)</span>
+          <span class="hint" id="chart-hint">Each bar-group is one run (best exp_fast &amp; best non-exp_fast per core type, plus Spectre X &amp; Stock), sorted by Probe Suite Geomean · Heights normalized to fastest non-exp_fast = 1.00×</span>
         </div>
         <div class="chart-header-actions">
           <div class="scale-toggle" role="group" aria-label="Y-axis scale">
@@ -190,7 +190,7 @@
     </div>
   </footer>
 
-  <script src="barchart.js?v=6"></script>
-  <script src="app.js?v=18"></script>
+  <script src="barchart.js?v=7"></script>
+  <script src="app.js?v=19"></script>
 </body>
 </html>

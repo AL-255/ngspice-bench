@@ -56,6 +56,8 @@
 
   function fmtSpeedup(v) {
     if (v == null || Number.isNaN(v)) return "—";
+    if (v > 0 && v < 0.01) return v.toFixed(4) + "×";
+    if (v > 0 && v < 0.1) return v.toFixed(3) + "×";
     return v.toFixed(2) + "×";
   }
 
@@ -393,7 +395,8 @@
   function fmtMultTick(v) {
     if (v >= 1000) return Math.round(v) + "×";
     if (v >= 1) return (Number.isInteger(v) ? v : Number(v.toFixed(1))) + "×";
-    return Number(v.toFixed(2)) + "×";
+    if (v >= 0.01) return Number(v.toFixed(2)) + "×";
+    return Number(v.toFixed(3)) + "×";
   }
 
   function renderGroupedSpeedupChart(container, groups, seriesDefs, opts) {
@@ -401,7 +404,7 @@
     const options = opts || {};
     const scale = options.scale === "linear" ? "linear" : "log";
     const emptyText = options.emptyText || "No matching entries.";
-    const baselineLabel = options.baselineLabel || "Ryzen 9 7940HX Stock KLU = 1.0×";
+    const baselineLabel = options.baselineLabel || "Fastest non-exp_fast = 1.00×";
 
     container.classList.add("bar-chart-vertical", "bar-chart-grouped");
 
@@ -418,7 +421,7 @@
       });
     });
 
-    const minVal = allVals.length ? Math.min(...allVals) : 0.5;
+    const minVal = allVals.length ? Math.min(...allVals) : 0.01;
     const maxVal = allVals.length ? Math.max(...allVals) : 10;
 
     let yMin, yMax, ticks;
@@ -441,36 +444,48 @@
         ticks.push(Number(v.toPrecision(6)));
       }
     } else {
-      const logCandidates = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
-      yMin = logCandidates[0];
-      for (let k = 0; k < logCandidates.length; k++) {
-        if (logCandidates[k] <= minVal * 0.85) yMin = logCandidates[k];
+      const logBounds = [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
+      yMin = logBounds[0];
+      for (let k = 0; k < logBounds.length; k++) {
+        if (logBounds[k] <= minVal * 0.8) yMin = logBounds[k];
       }
       if (yMin > 0.5) yMin = 0.5;
-      yMax = logCandidates[logCandidates.length - 1];
-      for (let k = 0; k < logCandidates.length; k++) {
-        if (logCandidates[k] >= maxVal * 1.12) {
-          yMax = logCandidates[k];
+      yMax = logBounds[logBounds.length - 1];
+      for (let k = 0; k < logBounds.length; k++) {
+        if (logBounds[k] >= maxVal * 1.15) {
+          yMax = logBounds[k];
           break;
         }
       }
       if (yMax <= yMin * 2) yMax = yMin * 10;
-      ticks = logCandidates.filter((v) => v >= yMin * 0.999 && v <= yMax * 1.001);
+      const decades = Math.log10(yMax / yMin);
+      const tickMults = decades > 4 ? [1, 5] : [1, 2, 5];
+      const eStart = Math.floor(Math.log10(yMin)) - 1;
+      const eEnd = Math.ceil(Math.log10(yMax)) + 1;
+      const tickSet = new Set([yMin, 1, yMax]);
+      for (let e = eStart; e <= eEnd; e++) {
+        const base = Math.pow(10, e);
+        for (let j = 0; j < tickMults.length; j++) {
+          const v = Number((tickMults[j] * base).toPrecision(6));
+          if (v >= yMin * 0.999 && v <= yMax * 1.001) tickSet.add(v);
+        }
+      }
+      ticks = Array.from(tickSet).sort((a, b) => a - b);
     }
 
     const nGroups = groups.length;
     const nSeries = seriesDefs.length;
-    const padLeft = 68;
-    const padRight = 28;
-    const padTop = 34;
-    const plotH = 264;
-    const padBottom = 132;
-    const barW = 9;
-    const barGap = 2;
+    const padLeft = 58;
+    const padRight = 18;
+    const padTop = 30;
+    const plotH = 248;
+    const padBottom = 116;
+    const barW = 4.5;
+    const barGap = 1;
     const groupInnerW = nSeries * barW + (nSeries - 1) * barGap;
-    const groupGap = 22;
+    const groupGap = 8.5;
     const groupStep = groupInnerW + groupGap;
-    const plotW = Math.max(920, nGroups * groupStep);
+    const plotW = Math.max(560, nGroups * groupStep);
     const W = padLeft + plotW + padRight;
     const H = padTop + plotH + padBottom;
     const yBase = padTop + plotH;
@@ -503,8 +518,8 @@
 
     // Diagonal stripe pattern for exp_fast group bars
     const defsHtml =
-      `<pattern id="vpat-gef-${uid}" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">` +
-        `<line x1="0" y1="0" x2="0" y2="5" stroke="rgba(255,255,255,0.34)" stroke-width="1.6"/>` +
+      `<pattern id="vpat-gef-${uid}" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">` +
+        `<line x1="0" y1="0" x2="0" y2="4" stroke="rgba(255,255,255,0.38)" stroke-width="1.3"/>` +
       `</pattern>`;
 
     // Gridlines and Y-axis ticks
@@ -517,10 +532,10 @@
           return (
             `<line x1="${padLeft}" y1="${y.toFixed(1)}" x2="${W - padRight}" y2="${y.toFixed(1)}" ` +
             `stroke="${isRefOne ? "var(--accent)" : "var(--border)"}" ` +
-            `stroke-width="${isRefOne ? "1.6" : isBase ? "1.5" : "1"}" ` +
-            `${isRefOne ? 'stroke-dasharray="5,4" opacity="0.9"' : isBase ? "" : 'stroke-dasharray="3,4" opacity="0.7"'}/>` +
-            `<text x="${padLeft - 10}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" ` +
-            `font-size="11" font-family="var(--mono)" font-weight="${isRefOne ? "700" : "400"}" ` +
+            `stroke-width="${isRefOne ? "1.6" : isBase ? "1.4" : "0.9"}" ` +
+            `${isRefOne ? 'stroke-dasharray="5,3" opacity="0.95"' : isBase ? "" : 'stroke-dasharray="3,4" opacity="0.65"'}/>` +
+            `<text x="${padLeft - 7}" y="${(y + 3.2).toFixed(1)}" text-anchor="end" ` +
+            `font-size="10" font-family="var(--mono)" font-weight="${isRefOne ? "700" : "400"}" ` +
             `fill="${isRefOne ? "var(--accent)" : "var(--muted)"}">${esc(fmtMultTick(v))}</text>`
           );
         })
@@ -528,19 +543,19 @@
       (scale === "linear" && yMax > 1
         ? (() => {
             const y1 = yForVal(1);
-            return `<line x1="${padLeft}" y1="${y1.toFixed(1)}" x2="${W - padRight}" y2="${y1.toFixed(1)}" stroke="var(--accent)" stroke-width="1.3" stroke-dasharray="5,4" opacity="0.8"/>`;
+            return `<line x1="${padLeft}" y1="${y1.toFixed(1)}" x2="${W - padRight}" y2="${y1.toFixed(1)}" stroke="var(--accent)" stroke-width="1.3" stroke-dasharray="5,3" opacity="0.85"/>`;
           })()
         : "") +
-      `<text x="${padLeft - 10}" y="${(padTop - 12).toFixed(1)}" text-anchor="end" ` +
-      `font-size="9.5" font-family="var(--mono)" fill="var(--muted)" opacity="0.9">${scale === "log" ? "log y (×)" : "linear y (×)"}</text>`;
+      `<text x="${padLeft - 7}" y="${(padTop - 10).toFixed(1)}" text-anchor="end" ` +
+      `font-size="9" font-family="var(--mono)" fill="var(--muted)" opacity="0.9">${scale === "log" ? "log y (×)" : "lin y (×)"}</text>`;
 
     // Bar groups (each group = 1 run, sorted by Probe Suite Geomean)
     const groupsHtml = groups
       .map((g, gi) => {
         const gLeft = padLeft + gi * groupStep + groupGap / 2;
         const gCenter = gLeft + groupInnerW / 2;
-        const bandX = padLeft + gi * groupStep + 3;
-        const bandW = groupStep - 6;
+        const bandX = padLeft + gi * groupStep + 1.5;
+        const bandW = groupStep - 3;
 
         const bgFill = g.isExpFast
           ? "rgba(16, 185, 129, 0.08)"
@@ -554,42 +569,49 @@
             if (!pt || pt.rel == null || pt.rel <= 0) return "";
             const bx = gLeft + si * (barW + barGap);
             const yTop = Math.min(yBase - 2, yForVal(pt.rel));
-            const pathD = barPath(bx, yTop, barW, yBase, 2.2);
+            const pathD = barPath(bx, yTop, barW, yBase, 1.4);
             return (
               `<g class="vbar-gbar-item" data-gi="${gi}" data-si="${si}">` +
                 `<path class="vbar-gbar-rect" d="${pathD}" fill="${s.color}"/>` +
                 (g.isExpFast
                   ? `<path class="vbar-gbar-rect" d="${pathD}" fill="url(#vpat-gef-${uid})" pointer-events="none"/>`
                   : "") +
-                `<rect class="vbar-gbar-hit" x="${(bx - 1).toFixed(1)}" y="${padTop}" width="${(barW + barGap).toFixed(1)}" height="${plotH}" fill="transparent"/>` +
+                `<rect class="vbar-gbar-hit" x="${(bx - 0.5).toFixed(1)}" y="${padTop}" width="${(barW + barGap).toFixed(1)}" height="${plotH}" fill="transparent"/>` +
               `</g>`
             );
           })
           .join("");
 
-        const gmText = g.geomeanRel != null ? `${g.geomeanRel >= 10 ? g.geomeanRel.toFixed(1) : g.geomeanRel.toFixed(2)}×` : "";
-        const mainLbl = truncate(g.label, 22);
-        const subLbl = g.sublabel ? truncate(g.sublabel, 18) : "";
-        const labelX = gCenter + 3;
-        const labelY = yBase + 13;
+        const gmText =
+          g.geomeanRel != null
+            ? g.geomeanRel >= 10
+              ? g.geomeanRel.toFixed(1) + "×"
+              : g.geomeanRel >= 0.1
+              ? g.geomeanRel.toFixed(2) + "×"
+              : g.geomeanRel.toFixed(2) + "×"
+            : "";
+        const mainLbl = truncate(g.label, 18);
+        const subLbl = g.sublabel ? truncate(g.sublabel, 15) : "";
+        const labelX = gCenter + 2;
+        const labelY = yBase + 10;
 
         return (
           `<g class="vbar-ggroup${g.isExpFast ? " is-expfast" : ""}" data-gi="${gi}">` +
-            `<rect class="vbar-gband" x="${bandX.toFixed(1)}" y="${padTop - 2}" width="${bandW.toFixed(1)}" height="${plotH + 2}" rx="4" fill="${bgFill}"/>` +
+            `<rect class="vbar-gband" x="${bandX.toFixed(1)}" y="${padTop - 2}" width="${bandW.toFixed(1)}" height="${plotH + 2}" rx="3" fill="${bgFill}"/>` +
             (g.isExpFast
-              ? `<rect x="${bandX.toFixed(1)}" y="${padTop - 2}" width="${bandW.toFixed(1)}" height="3" rx="1.5" fill="#10b981"/>`
+              ? `<rect x="${bandX.toFixed(1)}" y="${padTop - 2}" width="${bandW.toFixed(1)}" height="2.5" rx="1" fill="#10b981"/>`
               : "") +
             (gmText
-              ? `<text class="vbar-gm-lbl" x="${gCenter.toFixed(1)}" y="${(padTop - 10).toFixed(1)}" text-anchor="middle" ` +
-                `font-size="10" font-weight="700" font-family="var(--mono)" fill="${g.isExpFast ? "#10b981" : "var(--text)"}">${esc(gmText)}</text>`
+              ? `<text class="vbar-gm-lbl" x="${gCenter.toFixed(1)}" y="${(padTop - 8).toFixed(1)}" text-anchor="middle" ` +
+                `font-size="8.5" font-weight="700" font-family="var(--mono)" fill="${g.isExpFast ? "#10b981" : "var(--text)"}">${esc(gmText)}</text>`
               : "") +
             bars +
-            `<line x1="${gCenter.toFixed(1)}" y1="${yBase.toFixed(1)}" x2="${gCenter.toFixed(1)}" y2="${(yBase + 5).toFixed(1)}" stroke="var(--border)" stroke-width="1.2"/>` +
+            `<line x1="${gCenter.toFixed(1)}" y1="${yBase.toFixed(1)}" x2="${gCenter.toFixed(1)}" y2="${(yBase + 4).toFixed(1)}" stroke="var(--border)" stroke-width="1"/>` +
             `<text x="${labelX.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="end" ` +
-            `transform="rotate(-38 ${labelX.toFixed(1)} ${labelY.toFixed(1)})" font-size="10.5" font-family="var(--sans)">` +
+            `transform="rotate(-50 ${labelX.toFixed(1)} ${labelY.toFixed(1)})" font-size="9.5" font-family="var(--sans)">` +
               `<tspan x="${labelX.toFixed(1)}" dy="0" font-weight="600" fill="var(--text)">${esc(mainLbl)}</tspan>` +
               (subLbl
-                ? `<tspan x="${labelX.toFixed(1)}" dy="12.5" fill="${g.isExpFast ? "#10b981" : "var(--muted)"}" font-weight="${g.isExpFast ? "700" : "400"}" font-family="var(--mono)" font-size="9.5">${esc(subLbl)}</tspan>`
+                ? `<tspan x="${labelX.toFixed(1)}" dy="10.5" fill="${g.isExpFast ? "#10b981" : "var(--muted)"}" font-weight="${g.isExpFast ? "700" : "400"}" font-family="var(--mono)" font-size="8.5">${esc(subLbl)}</tspan>`
                 : "") +
             `</text>` +
             `<rect class="vbar-glabel-hit" data-gi="${gi}" x="${bandX.toFixed(1)}" y="${yBase}" width="${bandW.toFixed(1)}" height="${padBottom}" fill="transparent"/>` +
@@ -640,6 +662,7 @@
       tooltip.innerHTML =
         `<div class="tooltip-title">${esc(g.tooltipTitle || g.label)}</div>` +
         (g.tooltipBuild ? `<div class="vbar-tip-sub">${esc(g.tooltipBuild)} · ${esc(g.category || "")}</div>` : "") +
+        `<div class="vbar-tip-sub">Relative speed vs ${esc(baselineLabel)}</div>` +
         gmRow +
         rowsHtml;
       tooltip.style.display = "block";
