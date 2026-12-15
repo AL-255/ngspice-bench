@@ -1257,11 +1257,11 @@
     {
       id: "n1x_ahj11488b_klu",
       shortLabel: "NVIDIA N1X · opt/AHJ11488B",
-      legendCode: "a9272c4bc",
+      legendCode: "5154fb506",
       badgeSub: " · 10×X925 + 10×A725",
-      name: "NVIDIA N1X · opt/AHJ11488B (a9272c4bc · NEON + AArch64 JIT)",
-      commit: "N1X a9272c4bc",
-      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/a9272c4bc",
+      name: "NVIDIA N1X · opt/AHJ11488B (5154fb506 · 6×128b NEON/SVE + JIT)",
+      commit: "N1X 5154fb506",
+      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/5154fb5067b003eaf3ca23dcba48f0061ce44f23",
       color: "#76b900",
       strokeWidth: 3.5,
       markerType: "diamond",
@@ -1524,10 +1524,11 @@
       const compilerSub = b.compiler ? `<div class="subline">${esc(b.compiler)}</div>` : "";
 
       const commitCode = r.commit || b.commit || (def && def.legendCode) || b.id;
+      const commitDisp = /^[0-9a-f]{12,}$/i.test(commitCode) ? commitCode.slice(0, 9) : commitCode;
       const commitUrl = r.commit_url || b.commit_url || (def && def.commitUrl) || null;
       const commitCell = commitUrl
-        ? `<a class="commit-link" href="${esc(commitUrl)}" target="_blank" rel="noopener" title="${esc(`View commit ${commitCode} on GitHub`)}"><code class="commit-code">${esc(commitCode)}</code></a>`
-        : `<code class="commit-code commit-nongit">${esc(commitCode)}</code>`;
+        ? `<a class="commit-link" href="${esc(commitUrl)}" target="_blank" rel="noopener" title="${esc(`View commit ${commitCode} on GitHub`)}"><code class="commit-code">${esc(commitDisp)}</code></a>`
+        : `<code class="commit-code commit-nongit">${esc(commitDisp)}</code>`;
 
       const wallParts = fmtTableDurHtml(
         r.wall_s,
@@ -2397,7 +2398,7 @@
 
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json?v=131", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=132", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
 
