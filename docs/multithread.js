@@ -1268,6 +1268,19 @@
       markerRadius: 5.8,
     },
     {
+      id: "n1x_universal_cuda",
+      shortLabel: "NVIDIA N1X + RTX Spark GPU · opt/universal",
+      legendCode: "1c4b07a16",
+      badgeSub: " · Blackwell sm_121 UMA (CUDA TF32+IR)",
+      name: "NVIDIA N1X + RTX Spark GPU (opt/universal CUDA)",
+      commit: "N1X+GPU 1c4b07a16",
+      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/1c4b07a16c952c3d04a36db3745d8853cf2a6d08",
+      color: "#16a34a",
+      strokeWidth: 3.8,
+      markerType: "square",
+      markerRadius: 6.0,
+    },
+    {
       id: "spectre_x_25_1",
       shortLabel: "Xeon E5-1650 v4 · Spectre X 25.1",
       legendCode: "+preset=mx",
@@ -1408,6 +1421,13 @@
         cpu: "Apple M6 (2S+4P+6E)",
         pill: `${c} core${c === 1 ? "" : "s"}`,
         sub: r.core_mix || "Apple Silicon",
+      };
+    }
+    if (id === "n1x_universal_cuda") {
+      return {
+        cpu: "NVIDIA N1X + RTX Spark GPU (sm_121)",
+        pill: `${c}c + GPU`,
+        sub: r.core_mix || (c <= 10 ? `${c}× Cortex-X925 + RTX Spark GPU` : `10× X925 + ${c - 10}× A725 + RTX Spark GPU`),
       };
     }
     if (id.startsWith("n1x_")) {
@@ -2398,7 +2418,7 @@
 
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json?v=132", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=133", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
 
