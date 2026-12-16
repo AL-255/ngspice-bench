@@ -1256,12 +1256,12 @@
     },
     {
       id: "n1x_ahj11488b_klu",
-      shortLabel: "NVIDIA N1X · opt/AHJ11488B",
-      legendCode: "5154fb506",
+      shortLabel: "NVIDIA N1X · opt/universal (no-GPU)",
+      legendCode: "c03131e61",
       badgeSub: " · 10×X925 + 10×A725",
-      name: "NVIDIA N1X · opt/AHJ11488B (5154fb506 · 6×128b NEON/SVE + JIT)",
-      commit: "N1X 5154fb506",
-      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/5154fb5067b003eaf3ca23dcba48f0061ce44f23",
+      name: "NVIDIA N1X · opt/universal (c03131e61 · no-GPU)",
+      commit: "N1X c03131e61",
+      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/c03131e61b53a22805ca1626aa2ebe74a7747621",
       color: "#76b900",
       strokeWidth: 3.5,
       markerType: "diamond",
@@ -2418,7 +2418,7 @@
 
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json?v=134", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=135", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
 
