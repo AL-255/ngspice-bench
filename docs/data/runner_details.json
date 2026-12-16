@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-16T07:22:29Z",
+  "generated_at": "2026-12-16T07:36:05Z",
   "runners": [
     {
       "id": "nvidia_n1x",
@@ -1440,6 +1440,1220 @@
             "managed_eff_gbps": 6.731
           }
         ]
+      },
+      "bandwidth": {
+        "unit": "GB/s",
+        "unit_note": "SI decimal GB/s (10^9 B/s); Copy = 2x array bytes, Triad = 3x array bytes, D2D memcpy = 2x copy bytes (read+write)",
+        "core_to_core": {
+          "method": "Double-buffered 256 KiB cache-coherent producer-consumer NEON streaming (64 MiB total per trial, 5 trials median, warmed cores) across all 380 ordered (writer -> reader) pairs",
+          "unit": "GB/s",
+          "chunk_kib": 256,
+          "matrix": [
+            [
+              null,
+              33.44,
+              33.2,
+              31.1,
+              30.7,
+              29.98,
+              29.74,
+              30.37,
+              31.22,
+              29.89,
+              20.17,
+              20.49,
+              20.54,
+              20.13,
+              19.96,
+              19.83,
+              20.31,
+              19.81,
+              19.23,
+              19.68
+            ],
+            [
+              33.11,
+              null,
+              33.82,
+              30.69,
+              30.43,
+              30.02,
+              30.34,
+              30.06,
+              30.44,
+              29.77,
+              20.14,
+              20.67,
+              20.53,
+              20.32,
+              19.92,
+              19.66,
+              19.85,
+              19.72,
+              20.04,
+              19.69
+            ],
+            [
+              32.0,
+              33.48,
+              null,
+              30.68,
+              30.25,
+              30.39,
+              29.94,
+              30.59,
+              30.18,
+              29.84,
+              20.34,
+              20.01,
+              20.32,
+              20.23,
+              20.46,
+              19.69,
+              19.99,
+              19.86,
+              20.04,
+              19.75
+            ],
+            [
+              30.95,
+              30.82,
+              30.58,
+              null,
+              33.22,
+              31.51,
+              30.89,
+              29.91,
+              30.74,
+              30.86,
+              19.73,
+              19.72,
+              20.07,
+              20.39,
+              19.74,
+              19.82,
+              19.76,
+              19.61,
+              19.74,
+              19.79
+            ],
+            [
+              30.85,
+              30.84,
+              30.89,
+              33.99,
+              null,
+              31.28,
+              31.06,
+              29.46,
+              29.95,
+              31.22,
+              19.3,
+              19.04,
+              20.35,
+              20.14,
+              19.78,
+              19.68,
+              19.65,
+              19.82,
+              19.66,
+              19.69
+            ],
+            [
+              31.89,
+              31.8,
+              31.85,
+              34.33,
+              34.64,
+              null,
+              41.35,
+              31.34,
+              31.58,
+              34.72,
+              28.04,
+              27.62,
+              27.67,
+              27.81,
+              27.32,
+              25.43,
+              25.43,
+              25.65,
+              25.5,
+              25.67
+            ],
+            [
+              31.64,
+              31.58,
+              31.7,
+              34.18,
+              34.54,
+              41.58,
+              null,
+              31.29,
+              31.4,
+              34.79,
+              28.06,
+              27.94,
+              28.08,
+              27.95,
+              27.83,
+              25.68,
+              25.65,
+              25.49,
+              25.51,
+              25.54
+            ],
+            [
+              39.72,
+              36.43,
+              36.51,
+              31.76,
+              31.61,
+              31.53,
+              31.46,
+              null,
+              43.1,
+              31.35,
+              27.76,
+              27.53,
+              27.58,
+              27.27,
+              26.99,
+              25.6,
+              25.69,
+              25.34,
+              25.36,
+              25.43
+            ],
+            [
+              39.47,
+              34.43,
+              34.33,
+              30.44,
+              30.43,
+              30.03,
+              30.02,
+              41.22,
+              null,
+              29.98,
+              27.96,
+              27.74,
+              27.96,
+              28.01,
+              27.73,
+              25.31,
+              25.55,
+              25.67,
+              25.45,
+              25.38
+            ],
+            [
+              31.55,
+              31.71,
+              31.63,
+              39.41,
+              40.08,
+              34.44,
+              34.29,
+              31.36,
+              31.19,
+              null,
+              25.79,
+              25.46,
+              26.19,
+              25.47,
+              25.5,
+              24.38,
+              24.47,
+              24.44,
+              24.63,
+              24.26
+            ],
+            [
+              20.36,
+              20.74,
+              20.81,
+              20.65,
+              21.13,
+              19.89,
+              19.86,
+              19.82,
+              19.83,
+              19.68,
+              null,
+              33.99,
+              31.24,
+              31.39,
+              31.53,
+              35.24,
+              34.99,
+              33.94,
+              35.81,
+              35.85
+            ],
+            [
+              19.65,
+              20.31,
+              20.28,
+              20.2,
+              20.81,
+              20.03,
+              19.86,
+              19.79,
+              19.98,
+              19.85,
+              32.94,
+              null,
+              31.21,
+              31.23,
+              31.4,
+              35.06,
+              34.95,
+              33.62,
+              35.5,
+              35.7
+            ],
+            [
+              20.45,
+              21.07,
+              20.4,
+              20.51,
+              20.48,
+              19.7,
+              20.03,
+              19.73,
+              19.78,
+              20.03,
+              29.98,
+              31.15,
+              null,
+              33.74,
+              34.13,
+              35.72,
+              36.79,
+              35.31,
+              35.22,
+              35.86
+            ],
+            [
+              19.82,
+              20.31,
+              20.91,
+              20.2,
+              20.53,
+              19.48,
+              19.5,
+              19.56,
+              18.87,
+              19.65,
+              31.43,
+              31.4,
+              34.11,
+              null,
+              34.38,
+              35.93,
+              35.61,
+              35.66,
+              34.19,
+              34.05
+            ],
+            [
+              20.02,
+              20.28,
+              20.23,
+              20.19,
+              20.07,
+              19.33,
+              18.97,
+              19.2,
+              19.79,
+              19.46,
+              31.53,
+              31.31,
+              33.98,
+              33.96,
+              null,
+              36.11,
+              35.73,
+              35.69,
+              34.13,
+              33.81
+            ],
+            [
+              32.57,
+              31.58,
+              31.87,
+              32.37,
+              32.6,
+              32.99,
+              33.09,
+              32.22,
+              33.1,
+              32.7,
+              46.78,
+              46.85,
+              42.1,
+              41.97,
+              42.0,
+              null,
+              53.2,
+              46.86,
+              41.8,
+              41.88
+            ],
+            [
+              34.14,
+              34.18,
+              34.49,
+              34.42,
+              32.69,
+              32.83,
+              33.16,
+              33.15,
+              33.1,
+              32.92,
+              46.67,
+              45.05,
+              41.88,
+              41.6,
+              42.06,
+              53.08,
+              null,
+              47.01,
+              41.99,
+              41.57
+            ],
+            [
+              31.93,
+              32.89,
+              32.95,
+              32.87,
+              31.99,
+              27.38,
+              31.68,
+              31.61,
+              31.06,
+              31.77,
+              50.9,
+              50.67,
+              40.91,
+              41.01,
+              40.92,
+              46.47,
+              46.29,
+              null,
+              40.44,
+              40.72
+            ],
+            [
+              34.09,
+              34.34,
+              34.2,
+              34.24,
+              32.78,
+              32.84,
+              33.19,
+              32.56,
+              32.87,
+              26.61,
+              42.0,
+              41.68,
+              43.91,
+              43.97,
+              43.98,
+              41.98,
+              41.54,
+              41.84,
+              null,
+              41.78
+            ],
+            [
+              34.23,
+              34.45,
+              34.34,
+              34.45,
+              32.83,
+              32.61,
+              32.58,
+              32.41,
+              32.69,
+              32.57,
+              43.81,
+              43.91,
+              51.49,
+              48.21,
+              48.16,
+              43.3,
+              43.17,
+              43.31,
+              47.86,
+              null
+            ]
+          ],
+          "domain_summary": [
+            {
+              "domain": "C1 X925 \u2194 X925 (16 MiB L3)",
+              "scope": "Intra-Cluster",
+              "pairs": 20,
+              "min_gbs": 40.44,
+              "median_gbs": 42.58,
+              "max_gbs": 53.2
+            },
+            {
+              "domain": "C0 X925 \u2194 X925 (8 MiB L3)",
+              "scope": "Intra-Cluster",
+              "pairs": 20,
+              "min_gbs": 29.98,
+              "median_gbs": 31.5,
+              "max_gbs": 43.1
+            },
+            {
+              "domain": "C1 A725 \u2194 X925 (16 MiB L3)",
+              "scope": "Intra-Cluster",
+              "pairs": 50,
+              "min_gbs": 33.62,
+              "median_gbs": 38.85,
+              "max_gbs": 51.49
+            },
+            {
+              "domain": "C0 A725 \u2194 X925 (8 MiB L3)",
+              "scope": "Intra-Cluster",
+              "pairs": 50,
+              "min_gbs": 29.46,
+              "median_gbs": 31.25,
+              "max_gbs": 40.08
+            },
+            {
+              "domain": "C1 A725 \u2194 A725 (16 MiB L3)",
+              "scope": "Intra-Cluster",
+              "pairs": 20,
+              "min_gbs": 29.98,
+              "median_gbs": 31.48,
+              "max_gbs": 34.38
+            },
+            {
+              "domain": "C0 A725 \u2194 A725 (8 MiB L3)",
+              "scope": "Intra-Cluster",
+              "pairs": 20,
+              "min_gbs": 30.25,
+              "median_gbs": 30.92,
+              "max_gbs": 33.99
+            },
+            {
+              "domain": "Cross-Cluster X925 \u2194 X925 (C0 \u2194 C1)",
+              "scope": "Cross-Cluster",
+              "pairs": 50,
+              "min_gbs": 24.26,
+              "median_gbs": 26.15,
+              "max_gbs": 33.19
+            },
+            {
+              "domain": "Cross-Cluster X925 \u2194 A725 (C0 \u2194 C1)",
+              "scope": "Cross-Cluster",
+              "pairs": 100,
+              "min_gbs": 18.87,
+              "median_gbs": 22.88,
+              "max_gbs": 34.49
+            },
+            {
+              "domain": "Cross-Cluster A725 \u2194 A725 (C0 \u2194 C1)",
+              "scope": "Cross-Cluster",
+              "pairs": 50,
+              "min_gbs": 19.04,
+              "median_gbs": 20.3,
+              "max_gbs": 21.13
+            }
+          ]
+        },
+        "core_to_memory": {
+          "method": "128-bit NEON 4x-unrolled Read/Write/Copy/Triad STREAM; cache sweep (16 KiB - 128 MiB working set, 5 trials median) on C1-X925 (cpu15) and C1-A725 (cpu10); multi-core DRAM scaling via barrier-free pinned threads (>=160 MiB working set, 3 trials median)",
+          "unit": "GB/s",
+          "cache_sweep": {
+            "C1-X925": [
+              {
+                "size_bytes": 16384,
+                "size_label": "16 KiB",
+                "read_gbs": 127.9,
+                "write_gbs": 128.02,
+                "copy_gbs": 245.92,
+                "triad_gbs": 255.42
+              },
+              {
+                "size_bytes": 32768,
+                "size_label": "32 KiB",
+                "read_gbs": 127.79,
+                "write_gbs": 127.96,
+                "copy_gbs": 242.44,
+                "triad_gbs": 252.9
+              },
+              {
+                "size_bytes": 131072,
+                "size_label": "128 KiB",
+                "read_gbs": 127.91,
+                "write_gbs": 128.09,
+                "copy_gbs": 238.69,
+                "triad_gbs": 232.7
+              },
+              {
+                "size_bytes": 524288,
+                "size_label": "512 KiB",
+                "read_gbs": 127.54,
+                "write_gbs": 128.1,
+                "copy_gbs": 234.76,
+                "triad_gbs": 203.47
+              },
+              {
+                "size_bytes": 1048576,
+                "size_label": "1 MiB",
+                "read_gbs": 125.36,
+                "write_gbs": 128.1,
+                "copy_gbs": 231.07,
+                "triad_gbs": 193.99
+              },
+              {
+                "size_bytes": 4194304,
+                "size_label": "4 MiB",
+                "read_gbs": 105.5,
+                "write_gbs": 126.8,
+                "copy_gbs": 134.93,
+                "triad_gbs": 132.39
+              },
+              {
+                "size_bytes": 10485760,
+                "size_label": "10 MiB",
+                "read_gbs": 93.43,
+                "write_gbs": 106.11,
+                "copy_gbs": 102.28,
+                "triad_gbs": 118.71
+              },
+              {
+                "size_bytes": 33554432,
+                "size_label": "32 MiB",
+                "read_gbs": 47.23,
+                "write_gbs": 86.68,
+                "copy_gbs": 81.47,
+                "triad_gbs": 54.9
+              },
+              {
+                "size_bytes": 134217728,
+                "size_label": "128 MiB",
+                "read_gbs": 37.19,
+                "write_gbs": 70.94,
+                "copy_gbs": 60.17,
+                "triad_gbs": 51.09
+              }
+            ],
+            "C1-A725": [
+              {
+                "size_bytes": 16384,
+                "size_label": "16 KiB",
+                "read_gbs": 78.48,
+                "write_gbs": 89.59,
+                "copy_gbs": 131.7,
+                "triad_gbs": 115.23
+              },
+              {
+                "size_bytes": 32768,
+                "size_label": "32 KiB",
+                "read_gbs": 78.95,
+                "write_gbs": 89.67,
+                "copy_gbs": 133.13,
+                "triad_gbs": 117.29
+              },
+              {
+                "size_bytes": 131072,
+                "size_label": "128 KiB",
+                "read_gbs": 58.48,
+                "write_gbs": 89.76,
+                "copy_gbs": 133.22,
+                "triad_gbs": 62.14
+              },
+              {
+                "size_bytes": 524288,
+                "size_label": "512 KiB",
+                "read_gbs": 60.99,
+                "write_gbs": 88.63,
+                "copy_gbs": 70.31,
+                "triad_gbs": 66.17
+              },
+              {
+                "size_bytes": 1048576,
+                "size_label": "1 MiB",
+                "read_gbs": 56.15,
+                "write_gbs": 80.14,
+                "copy_gbs": 89.35,
+                "triad_gbs": 78.69
+              },
+              {
+                "size_bytes": 4194304,
+                "size_label": "4 MiB",
+                "read_gbs": 54.07,
+                "write_gbs": 68.79,
+                "copy_gbs": 66.96,
+                "triad_gbs": 72.75
+              },
+              {
+                "size_bytes": 10485760,
+                "size_label": "10 MiB",
+                "read_gbs": 53.3,
+                "write_gbs": 67.39,
+                "copy_gbs": 63.85,
+                "triad_gbs": 72.93
+              },
+              {
+                "size_bytes": 33554432,
+                "size_label": "32 MiB",
+                "read_gbs": 33.83,
+                "write_gbs": 60.83,
+                "copy_gbs": 55.81,
+                "triad_gbs": 45.16
+              },
+              {
+                "size_bytes": 134217728,
+                "size_label": "128 MiB",
+                "read_gbs": 32.37,
+                "write_gbs": 57.83,
+                "copy_gbs": 50.66,
+                "triad_gbs": 38.39
+              }
+            ]
+          },
+          "dram_scaling": [
+            {
+              "label": "1c C1-X925",
+              "cores": 1,
+              "cpus": "15",
+              "read_gbs": 37.09,
+              "write_gbs": 69.74,
+              "copy_gbs": 61.13,
+              "triad_gbs": 52.31
+            },
+            {
+              "label": "1c C0-X925",
+              "cores": 1,
+              "cpus": "5",
+              "read_gbs": 34.89,
+              "write_gbs": 44.26,
+              "copy_gbs": 52.87,
+              "triad_gbs": 47.15
+            },
+            {
+              "label": "1c C1-A725",
+              "cores": 1,
+              "cpus": "10",
+              "read_gbs": 32.09,
+              "write_gbs": 57.73,
+              "copy_gbs": 50.93,
+              "triad_gbs": 40.95
+            },
+            {
+              "label": "5c C1-X925",
+              "cores": 5,
+              "cpus": "15-19",
+              "read_gbs": 94.84,
+              "write_gbs": 65.43,
+              "copy_gbs": 112.22,
+              "triad_gbs": 103.88
+            },
+            {
+              "label": "5c C0-X925",
+              "cores": 5,
+              "cpus": "5-9",
+              "read_gbs": 59.22,
+              "write_gbs": 38.55,
+              "copy_gbs": 71.49,
+              "triad_gbs": 65.01
+            },
+            {
+              "label": "10c All X925",
+              "cores": 10,
+              "cpus": "15-19,5-9",
+              "read_gbs": 148.57,
+              "write_gbs": 108.4,
+              "copy_gbs": 183.27,
+              "triad_gbs": 166.13
+            },
+            {
+              "label": "10c All A725",
+              "cores": 10,
+              "cpus": "10-14,0-4",
+              "read_gbs": 137.92,
+              "write_gbs": 142.73,
+              "copy_gbs": 158.64,
+              "triad_gbs": 148.49
+            },
+            {
+              "label": "20c All N1X",
+              "cores": 20,
+              "cpus": "0-19",
+              "read_gbs": 159.61,
+              "write_gbs": 120.39,
+              "copy_gbs": 185.0,
+              "triad_gbs": 165.95
+            }
+          ]
+        },
+        "core_to_gpu": {
+          "method": "P0-warmed transfers (5-9 trials median): pinned H2D/D2H/Bidirectional (2 streams), zero-copy cudaHostAllocMapped GPU float4 read/write, and coherent cudaMallocManaged CPU-written->GPU-read & GPU-written->CPU-read on C1-X925 (cpu15), plus per-core 64 MiB pinned H2D/D2H across cpu0..cpu19",
+          "unit": "GB/s",
+          "size_sweep": [
+            {
+              "size_bytes": 65536,
+              "size_label": "64 KiB",
+              "pinned_h2d_gbs": 28.24,
+              "pinned_d2h_gbs": 37.5,
+              "pinned_bidir_gbs": 31.62,
+              "mapped_gpu_read_gbs": 36.04,
+              "mapped_gpu_write_gbs": 36.39,
+              "managed_gpu_read_gbs": 10.53,
+              "managed_cpu_read_gbs": 23.14
+            },
+            {
+              "size_bytes": 262144,
+              "size_label": "256 KiB",
+              "pinned_h2d_gbs": 45.37,
+              "pinned_d2h_gbs": 50.62,
+              "pinned_bidir_gbs": 47.39,
+              "mapped_gpu_read_gbs": 121.25,
+              "mapped_gpu_write_gbs": 135.62,
+              "managed_gpu_read_gbs": 31.21,
+              "managed_cpu_read_gbs": 24.75
+            },
+            {
+              "size_bytes": 1048576,
+              "size_label": "1 MiB",
+              "pinned_h2d_gbs": 51.82,
+              "pinned_d2h_gbs": 52.46,
+              "pinned_bidir_gbs": 51.46,
+              "mapped_gpu_read_gbs": 218.49,
+              "mapped_gpu_write_gbs": 187.14,
+              "managed_gpu_read_gbs": 55.54,
+              "managed_cpu_read_gbs": 25.47
+            },
+            {
+              "size_bytes": 4194304,
+              "size_label": "4 MiB",
+              "pinned_h2d_gbs": 57.97,
+              "pinned_d2h_gbs": 56.48,
+              "pinned_bidir_gbs": 56.34,
+              "mapped_gpu_read_gbs": 263.7,
+              "mapped_gpu_write_gbs": 208.52,
+              "managed_gpu_read_gbs": 118.67,
+              "managed_cpu_read_gbs": 24.99
+            },
+            {
+              "size_bytes": 16777216,
+              "size_label": "16 MiB",
+              "pinned_h2d_gbs": 59.4,
+              "pinned_d2h_gbs": 57.43,
+              "pinned_bidir_gbs": 57.46,
+              "mapped_gpu_read_gbs": 284.69,
+              "mapped_gpu_write_gbs": 214.84,
+              "managed_gpu_read_gbs": 182.46,
+              "managed_cpu_read_gbs": 29.0
+            },
+            {
+              "size_bytes": 67108864,
+              "size_label": "64 MiB",
+              "pinned_h2d_gbs": 58.07,
+              "pinned_d2h_gbs": 57.64,
+              "pinned_bidir_gbs": 57.69,
+              "mapped_gpu_read_gbs": 287.59,
+              "mapped_gpu_write_gbs": 217.48,
+              "managed_gpu_read_gbs": 158.0,
+              "managed_cpu_read_gbs": 33.47
+            },
+            {
+              "size_bytes": 268435456,
+              "size_label": "256 MiB",
+              "pinned_h2d_gbs": 61.04,
+              "pinned_d2h_gbs": 61.23,
+              "pinned_bidir_gbs": 61.51,
+              "mapped_gpu_read_gbs": 290.18,
+              "mapped_gpu_write_gbs": 220.02,
+              "managed_gpu_read_gbs": 159.82,
+              "managed_cpu_read_gbs": 34.51
+            }
+          ],
+          "per_core_64m": [
+            {
+              "cpu": 0,
+              "cluster": 0,
+              "arch": "Cortex-A725",
+              "tier": "C0-A725",
+              "pinned_h2d_gbs": 61.43,
+              "pinned_d2h_gbs": 61.44
+            },
+            {
+              "cpu": 1,
+              "cluster": 0,
+              "arch": "Cortex-A725",
+              "tier": "C0-A725",
+              "pinned_h2d_gbs": 61.5,
+              "pinned_d2h_gbs": 61.44
+            },
+            {
+              "cpu": 2,
+              "cluster": 0,
+              "arch": "Cortex-A725",
+              "tier": "C0-A725",
+              "pinned_h2d_gbs": 61.46,
+              "pinned_d2h_gbs": 61.43
+            },
+            {
+              "cpu": 3,
+              "cluster": 0,
+              "arch": "Cortex-A725",
+              "tier": "C0-A725",
+              "pinned_h2d_gbs": 61.51,
+              "pinned_d2h_gbs": 61.39
+            },
+            {
+              "cpu": 4,
+              "cluster": 0,
+              "arch": "Cortex-A725",
+              "tier": "C0-A725",
+              "pinned_h2d_gbs": 61.46,
+              "pinned_d2h_gbs": 61.43
+            },
+            {
+              "cpu": 5,
+              "cluster": 0,
+              "arch": "Cortex-X925",
+              "tier": "C0-X925",
+              "pinned_h2d_gbs": 61.46,
+              "pinned_d2h_gbs": 61.45
+            },
+            {
+              "cpu": 6,
+              "cluster": 0,
+              "arch": "Cortex-X925",
+              "tier": "C0-X925",
+              "pinned_h2d_gbs": 61.46,
+              "pinned_d2h_gbs": 61.4
+            },
+            {
+              "cpu": 7,
+              "cluster": 0,
+              "arch": "Cortex-X925",
+              "tier": "C0-X925",
+              "pinned_h2d_gbs": 61.42,
+              "pinned_d2h_gbs": 61.38
+            },
+            {
+              "cpu": 8,
+              "cluster": 0,
+              "arch": "Cortex-X925",
+              "tier": "C0-X925",
+              "pinned_h2d_gbs": 61.42,
+              "pinned_d2h_gbs": 61.31
+            },
+            {
+              "cpu": 9,
+              "cluster": 0,
+              "arch": "Cortex-X925",
+              "tier": "C0-X925",
+              "pinned_h2d_gbs": 61.38,
+              "pinned_d2h_gbs": 61.49
+            },
+            {
+              "cpu": 10,
+              "cluster": 1,
+              "arch": "Cortex-A725",
+              "tier": "C1-A725",
+              "pinned_h2d_gbs": 61.41,
+              "pinned_d2h_gbs": 61.47
+            },
+            {
+              "cpu": 11,
+              "cluster": 1,
+              "arch": "Cortex-A725",
+              "tier": "C1-A725",
+              "pinned_h2d_gbs": 61.45,
+              "pinned_d2h_gbs": 61.48
+            },
+            {
+              "cpu": 12,
+              "cluster": 1,
+              "arch": "Cortex-A725",
+              "tier": "C1-A725",
+              "pinned_h2d_gbs": 61.48,
+              "pinned_d2h_gbs": 61.34
+            },
+            {
+              "cpu": 13,
+              "cluster": 1,
+              "arch": "Cortex-A725",
+              "tier": "C1-A725",
+              "pinned_h2d_gbs": 61.5,
+              "pinned_d2h_gbs": 61.41
+            },
+            {
+              "cpu": 14,
+              "cluster": 1,
+              "arch": "Cortex-A725",
+              "tier": "C1-A725",
+              "pinned_h2d_gbs": 61.45,
+              "pinned_d2h_gbs": 61.17
+            },
+            {
+              "cpu": 15,
+              "cluster": 1,
+              "arch": "Cortex-X925",
+              "tier": "C1-X925",
+              "pinned_h2d_gbs": 61.5,
+              "pinned_d2h_gbs": 61.4
+            },
+            {
+              "cpu": 16,
+              "cluster": 1,
+              "arch": "Cortex-X925",
+              "tier": "C1-X925",
+              "pinned_h2d_gbs": 61.47,
+              "pinned_d2h_gbs": 61.29
+            },
+            {
+              "cpu": 17,
+              "cluster": 1,
+              "arch": "Cortex-X925",
+              "tier": "C1-X925",
+              "pinned_h2d_gbs": 61.31,
+              "pinned_d2h_gbs": 61.42
+            },
+            {
+              "cpu": 18,
+              "cluster": 1,
+              "arch": "Cortex-X925",
+              "tier": "C1-X925",
+              "pinned_h2d_gbs": 61.45,
+              "pinned_d2h_gbs": 61.47
+            },
+            {
+              "cpu": 19,
+              "cluster": 1,
+              "arch": "Cortex-X925",
+              "tier": "C1-X925",
+              "pinned_h2d_gbs": 61.49,
+              "pinned_d2h_gbs": 61.65
+            }
+          ],
+          "tier_summary_64m": [
+            {
+              "tier": "C1-X925",
+              "cluster": 1,
+              "arch": "Cortex-X925",
+              "l3_mib": 16,
+              "max_freq_mhz": 4004.0,
+              "cpus": [
+                15,
+                16,
+                17,
+                18,
+                19
+              ],
+              "h2d_min_gbs": 61.31,
+              "h2d_median_gbs": 61.47,
+              "h2d_max_gbs": 61.5,
+              "d2h_min_gbs": 61.29,
+              "d2h_median_gbs": 61.42,
+              "d2h_max_gbs": 61.65
+            },
+            {
+              "tier": "C0-X925",
+              "cluster": 0,
+              "arch": "Cortex-X925",
+              "l3_mib": 8,
+              "max_freq_mhz": 4004.0,
+              "cpus": [
+                5,
+                6,
+                7,
+                8,
+                9
+              ],
+              "h2d_min_gbs": 61.38,
+              "h2d_median_gbs": 61.42,
+              "h2d_max_gbs": 61.46,
+              "d2h_min_gbs": 61.31,
+              "d2h_median_gbs": 61.4,
+              "d2h_max_gbs": 61.49
+            },
+            {
+              "tier": "C0-A725",
+              "cluster": 0,
+              "arch": "Cortex-A725",
+              "l3_mib": 8,
+              "max_freq_mhz": 2808.0,
+              "cpus": [
+                0,
+                1,
+                2,
+                3,
+                4
+              ],
+              "h2d_min_gbs": 61.43,
+              "h2d_median_gbs": 61.46,
+              "h2d_max_gbs": 61.51,
+              "d2h_min_gbs": 61.39,
+              "d2h_median_gbs": 61.43,
+              "d2h_max_gbs": 61.44
+            },
+            {
+              "tier": "C1-A725",
+              "cluster": 1,
+              "arch": "Cortex-A725",
+              "l3_mib": 16,
+              "max_freq_mhz": 2808.0,
+              "cpus": [
+                10,
+                11,
+                12,
+                13,
+                14
+              ],
+              "h2d_min_gbs": 61.41,
+              "h2d_median_gbs": 61.45,
+              "h2d_max_gbs": 61.5,
+              "d2h_min_gbs": 61.17,
+              "d2h_median_gbs": 61.41,
+              "d2h_max_gbs": 61.48
+            }
+          ]
+        },
+        "gpu_to_memory": {
+          "method": "Vectorized float4 (128-bit) CUDA STREAM Read/Write/Copy/Triad + cudaMemcpyDeviceToDevice across 1 MiB - 1 GiB working set (CUDA event timed, 5 trials median) for both cudaMalloc (Device) and cudaMallocManaged (UM, GPU-initialized)",
+          "unit": "GB/s",
+          "device": [
+            {
+              "size_bytes": 1048576,
+              "size_label": "1 MiB",
+              "read_gbs": 594.59,
+              "write_gbs": 592.82,
+              "copy_gbs": 599.76,
+              "triad_gbs": 627.05,
+              "d2d_memcpy_gbs": 582.7
+            },
+            {
+              "size_bytes": 8388608,
+              "size_label": "8 MiB",
+              "read_gbs": 1587.55,
+              "write_gbs": 897.71,
+              "copy_gbs": 1492.24,
+              "triad_gbs": 1872.13,
+              "d2d_memcpy_gbs": 1563.14
+            },
+            {
+              "size_bytes": 16777216,
+              "size_label": "16 MiB",
+              "read_gbs": 1716.69,
+              "write_gbs": 328.01,
+              "copy_gbs": 1354.09,
+              "triad_gbs": 2086.17,
+              "d2d_memcpy_gbs": 1459.52
+            },
+            {
+              "size_bytes": 67108864,
+              "size_label": "64 MiB",
+              "read_gbs": 279.69,
+              "write_gbs": 192.94,
+              "copy_gbs": 256.22,
+              "triad_gbs": 253.98,
+              "d2d_memcpy_gbs": 245.4
+            },
+            {
+              "size_bytes": 268435456,
+              "size_label": "256 MiB",
+              "read_gbs": 281.7,
+              "write_gbs": 193.36,
+              "copy_gbs": 256.83,
+              "triad_gbs": 258.21,
+              "d2d_memcpy_gbs": 238.16
+            },
+            {
+              "size_bytes": 1073741824,
+              "size_label": "1 GiB",
+              "read_gbs": 283.61,
+              "write_gbs": 190.63,
+              "copy_gbs": 255.55,
+              "triad_gbs": 255.83,
+              "d2d_memcpy_gbs": 245.48
+            }
+          ],
+          "managed": [
+            {
+              "size_bytes": 1048576,
+              "size_label": "1 MiB",
+              "read_gbs": 596.0,
+              "write_gbs": 586.08,
+              "copy_gbs": 596.43,
+              "triad_gbs": 630.91,
+              "d2d_memcpy_gbs": 594.65
+            },
+            {
+              "size_bytes": 8388608,
+              "size_label": "8 MiB",
+              "read_gbs": 1582.76,
+              "write_gbs": 215.66,
+              "copy_gbs": 1496.5,
+              "triad_gbs": 1889.21,
+              "d2d_memcpy_gbs": 1559.51
+            },
+            {
+              "size_bytes": 16777216,
+              "size_label": "16 MiB",
+              "read_gbs": 112.99,
+              "write_gbs": 112.34,
+              "copy_gbs": 150.47,
+              "triad_gbs": 142.58,
+              "d2d_memcpy_gbs": 139.91
+            },
+            {
+              "size_bytes": 67108864,
+              "size_label": "64 MiB",
+              "read_gbs": 158.15,
+              "write_gbs": 113.29,
+              "copy_gbs": 157.62,
+              "triad_gbs": 157.48,
+              "d2d_memcpy_gbs": 155.98
+            },
+            {
+              "size_bytes": 268435456,
+              "size_label": "256 MiB",
+              "read_gbs": 158.09,
+              "write_gbs": 113.3,
+              "copy_gbs": 158.42,
+              "triad_gbs": 157.67,
+              "d2d_memcpy_gbs": 157.61
+            },
+            {
+              "size_bytes": 1073741824,
+              "size_label": "1 GiB",
+              "read_gbs": 157.32,
+              "write_gbs": 112.06,
+              "copy_gbs": 158.57,
+              "triad_gbs": 157.27,
+              "d2d_memcpy_gbs": 157.81
+            }
+          ]
+        },
+        "concurrent_uma": {
+          "method": "Simultaneous 20-core pinned CPU NEON (320-480 MiB) + 48-SM GPU double-buffered float4 (256 MiB) DRAM Read and Triad over 500 ms overlap window (3 trials median), compared against CPU-solo and GPU-solo runs",
+          "unit": "GB/s",
+          "read": {
+            "cpu_solo_gbs": 160.73,
+            "gpu_solo_gbs": 287.22,
+            "concurrent_cpu_gbs": 52.0,
+            "concurrent_gpu_gbs": 228.9,
+            "concurrent_combined_gbs": 280.58
+          },
+          "triad": {
+            "cpu_solo_gbs": 166.81,
+            "gpu_solo_gbs": 255.46,
+            "concurrent_cpu_gbs": 59.18,
+            "concurrent_gpu_gbs": 173.24,
+            "concurrent_combined_gbs": 232.33
+          }
+        }
       }
     }
   ]
