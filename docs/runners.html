@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Runner Details — ngspice-bench Hardware &amp; Latency Characterization</title>
+  <meta name="description" content="Core-to-core latency heatmaps, CPU-to-GPU UMA coherency latency, and cluster/cache hardware topology for ngspice-bench runners." />
+  <meta name="theme-color" content="#d9423a" />
+  <link rel="stylesheet" href="style.css?v=28" />
+  <style>
+    .runner-spec-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 920px) {
+      .runner-spec-grid { grid-template-columns: 1fr; }
+    }
+    .spec-card-body {
+      padding: 16px 20px 20px;
+    }
+    .cluster-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 600px) {
+      .cluster-grid { grid-template-columns: 1fr; }
+    }
+    .cluster-box {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .cluster-box-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .cluster-box-title {
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .cluster-l3-pill {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--accent);
+    }
+    .core-group-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      margin-top: 6px;
+    }
+    .core-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+    }
+    .core-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .spec-kv-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 14px;
+      font-size: 12.5px;
+    }
+    .spec-kv {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .spec-kv-label {
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .spec-kv-val {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+      overflow-wrap: anywhere;
+    }
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 12px;
+    }
+    .meta-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11.5px;
+      font-family: var(--mono);
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .meta-badge.ok {
+      background: var(--green-bg);
+      color: var(--green);
+      border-color: transparent;
+      font-weight: 600;
+    }
+    .viz-wrap {
+      padding: 12px 18px 18px;
+      overflow-x: auto;
+    }
+    .viz-wrap svg {
+      display: block;
+      margin: 0 auto;
+      max-width: 100%;
+      height: auto;
+    }
+    .heatmap-cell {
+      cursor: pointer;
+      transition: opacity 0.1s ease;
+    }
+    .heatmap-cell:hover {
+      stroke: var(--text);
+      stroke-width: 1.8px;
+    }
+    .gpu-bar {
+      cursor: pointer;
+      transition: opacity 0.12s ease;
+    }
+    .gpu-bar:hover {
+      opacity: 0.85;
+    }
+    .runner-tooltip {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 13px;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.22);
+      font-size: 12px;
+      line-height: 1.45;
+      max-width: 310px;
+    }
+    .runner-tooltip[hidden] {
+      display: none;
+    }
+    .tt-title {
+      font-weight: 700;
+      font-size: 12.5px;
+      margin-bottom: 4px;
+      color: var(--text);
+    }
+    .tt-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+    }
+    .tt-muted {
+      color: var(--muted);
+      font-family: var(--sans);
+    }
+    .section-subtable {
+      border-top: 1px solid var(--border);
+      padding: 14px 18px 18px;
+    }
+    .section-subtable h3 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      color: var(--text);
+    }
+    .tier-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+    .runner-controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+    .runner-selector-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 18px;
+      margin-bottom: 14px;
+      padding: 12px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: var(--shadow);
+    }
+    .runner-selector-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .runner-selector-left label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .runner-selector-left select {
+      font-family: var(--sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .gpu-legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      padding: 8px 18px 2px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .gpu-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .gpu-legend-swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+      display: inline-block;
+    }
+  </style>
+  <script>try{var t=localStorage.getItem('ngspice-bench-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="header-main">
+        <div class="eyebrow">Silicon Interconnect &amp; GPU Coherency Characterization &middot; Measured On-Hardware</div>
+        <h1><span class="brand-mark">ngspice</span>-bench <span class="badge-mode">Runner Details</span></h1>
+        <p class="subtitle">
+          Measured core-to-core cache-coherency latency matrices, per-core CPU-to-GPU unified-memory ping-pong &amp; launch latency,
+          and cluster/L3/NUMA topology for our benchmark runners.
+        </p>
+        <nav class="header-links" aria-label="Primary navigation">
+          <a class="btn-link btn-secondary" href="index.html">Single-Core</a>
+          <a class="btn-link btn-secondary" href="multithread.html">Multi-Thread</a>
+          <a class="btn-link btn-secondary btn-multiline" href="superlarge.html">Super-Large-Scale<br>Multi-Thread</a>
+          <a class="btn-link btn-secondary" href="lineage.html">Lineage</a>
+          <a class="btn-link btn-secondary" href="workloads.html">Workloads</a>
+          <a class="btn-link btn-secondary" href="settings.html">Settings</a>
+          <a class="btn-link" href="runners.html" aria-current="page">Runner Details</a>
+          <a class="btn-link btn-secondary" href="https://github.com/AL-255/ngspice-bench" target="_blank" rel="noopener">GitHub Repo</a>
+          <a class="btn-link btn-secondary" href="https://github.com/AL-255/ngspice-bench#quick-start--run-guide" target="_blank" rel="noopener">Run &amp; Submit</a>
+          <button class="iconbtn" id="theme" title="Toggle light / dark theme" aria-label="Toggle theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg></button>
+        </nav>
+      </div>
+      <a class="brand-logo-link" href="https://analogmiko.com/" target="_blank" rel="noopener" title="AnalogMiko" aria-label="AnalogMiko"><img class="brand-logo" src="https://analogmiko.com/static/AMK1.png" alt="AnalogMiko" width="149" height="144" /></a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="runner-selector-bar">
+      <div class="runner-selector-left">
+        <label for="runner-select">Hardware Runner</label>
+        <select id="runner-select" aria-label="Select hardware runner">
+          <option value="">Loading runner details...</option>
+        </select>
+      </div>
+      <span class="hint" id="runner-generated-meta">Loading hardware measurements...</span>
+    </section>
+
+    <section class="kpi-grid" id="runner-kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Intra-Cluster Core-to-Core</div>
+        <div class="kpi-value" id="kpi-intra-val">—</div>
+        <div class="kpi-sub" id="kpi-intra-sub">Loading...</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Cross-Cluster Core-to-Core</div>
+        <div class="kpi-value" id="kpi-cross-val">—</div>
+        <div class="kpi-sub" id="kpi-cross-sub">Loading...</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">CPU&harr;GPU Ping-Pong (Half-RTT)</div>
+        <div class="kpi-value" id="kpi-gpu-pp-val">—</div>
+        <div class="kpi-sub" id="kpi-gpu-pp-sub">Loading...</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">CUDA Kernel Launch + Sync RTT</div>
+        <div class="kpi-value" id="kpi-gpu-launch-val">—</div>
+        <div class="kpi-sub" id="kpi-gpu-launch-sub">Loading...</div>
+      </div>
+    </section>
+
+    <section class="runner-spec-grid">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 id="cpu-card-title">CPU Cluster &amp; Cache Topology</h2>
+            <span class="hint" id="cpu-card-sub">Core microarchitectures, private L1/L2, and shared L3 clusters</span>
+          </div>
+        </div>
+        <div class="spec-card-body" id="cpu-topo-body">Loading...</div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 id="gpu-card-title">GPU &amp; Unified Memory Subsystem</h2>
+            <span class="hint" id="gpu-card-sub">Compute architecture, coherency flags, and measurement stack</span>
+          </div>
+        </div>
+        <div class="spec-card-body" id="gpu-spec-body">Loading...</div>
+      </div>
+    </section>
+
+    <section class="card chart-card" id="c2c-card">
+      <div class="card-header">
+        <div>
+          <h2 id="c2c-title">Core-to-Core Latency Matrix (20&times;20)</h2>
+          <span class="hint" id="c2c-subtitle">Cache-line atomic CAS ping-pong latency across all physical cores &middot; Hover any cell for exact pair details</span>
+        </div>
+        <div class="runner-controls-row">
+          <div class="toggle-group" id="c2c-metric-toggles" role="group" aria-label="Core-to-core latency metric">
+            <button type="button" class="toggle-btn active" data-c2c-mode="half">One-Way (RTT/2 ns)</button>
+            <button type="button" class="toggle-btn" data-c2c-mode="rtt">Full RTT (ns)</button>
+          </div>
+        </div>
+      </div>
+      <div class="viz-wrap" id="c2c-heatmap-wrap"></div>
+      <div class="section-subtable">
+        <h3>Interconnect Domain Latency Summary</h3>
+        <div class="table-wrap">
+          <table id="c2c-domain-table">
+            <thead>
+              <tr>
+                <th>Domain / Pair Class</th>
+                <th class="num">Min (ns)</th>
+                <th class="num">Median (ns)</th>
+                <th class="num">Max (ns)</th>
+                <th class="num">Pairs</th>
+              </tr>
+            </thead>
+            <tbody id="c2c-domain-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="card chart-card" id="c2g-card">
+      <div class="card-header">
+        <div>
+          <h2 id="c2g-title">Per-Core CPU-to-GPU Latency (cpu0&ndash;cpu19)</h2>
+          <span class="hint" id="c2g-subtitle">Persistent-kernel coherent UMA memory ping-pong vs. CUDA kernel launch + stream synchronize RTT</span>
+        </div>
+        <div class="runner-controls-row">
+          <div class="toggle-group" id="c2g-metric-toggles" role="group" aria-label="Core-to-GPU latency metric">
+            <button type="button" class="toggle-btn active" data-c2g-mode="compare">Mapped vs Managed (Half-RTT ns)</button>
+            <button type="button" class="toggle-btn" data-c2g-mode="mapped">Mapped Zero-Copy (ns)</button>
+            <button type="button" class="toggle-btn" data-c2g-mode="managed">Managed UMA (ns)</button>
+            <button type="button" class="toggle-btn" data-c2g-mode="launch">Kernel Launch + Sync (&micro;s)</button>
+          </div>
+        </div>
+      </div>
+      <div class="gpu-legend-bar" id="c2g-legend"></div>
+      <div class="viz-wrap" id="c2g-chart-wrap"></div>
+
+      <div class="section-subtable">
+        <h3>Per-Tier CPU&harr;GPU Latency Summary</h3>
+        <div class="table-wrap">
+          <table id="c2g-tier-table">
+            <thead>
+              <tr>
+                <th>Core Tier (CPUs)</th>
+                <th class="num">Managed UM Half-RTT (ns)</th>
+                <th class="num">Managed Min&ndash;Max (ns)</th>
+                <th class="num">Mapped ZC Half-RTT (ns)</th>
+                <th class="num">Mapped Min&ndash;Max (ns)</th>
+                <th class="num">Launch + Sync RTT (&micro;s)</th>
+              </tr>
+            </thead>
+            <tbody id="c2g-tier-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="section-subtable">
+        <h3>UMA Transfer Latency &amp; Bandwidth (Pinned <code>cudaMemcpy</code> vs. <code>cudaMallocManaged</code>)</h3>
+        <div class="table-wrap">
+          <table id="c2g-xfer-table">
+            <thead>
+              <tr>
+                <th>Core Tier (Pinned CPU)</th>
+                <th>Size</th>
+                <th class="num">Pinned H2D (&micro;s)</th>
+                <th class="num">H2D BW (GB/s)</th>
+                <th class="num">Pinned D2H (&micro;s)</th>
+                <th class="num">D2H BW (GB/s)</th>
+                <th class="num">Managed RT (&micro;s)</th>
+                <th class="num">Managed BW (GB/s)</th>
+              </tr>
+            </thead>
+            <tbody id="c2g-xfer-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="card methodology-card">
+      <div class="card-header">
+        <h2>Measurement Methodology &amp; SPICE Scaling Implications</h2>
+      </div>
+      <div class="methodology-grid" id="runner-methodology-grid">
+        <div>
+          <h3>Core-to-Core Atomic Ping-Pong</h3>
+          <p id="meth-c2c-text">
+            Two threads are pinned to distinct physical cores via <code>pthread_setaffinity_np</code>, frequency-warmed so
+            <code>schedutil</code> boosts to peak clocks, and run a 64B-aligned acquire-release atomic cache-line ping-pong
+            (20,000 round-trips &times; 5 trials, median one-way <code>RTT / 2</code> in nanoseconds).
+          </p>
+        </div>
+        <div>
+          <h3>Persistent-Kernel CPU&harr;GPU Ping-Pong</h3>
+          <p id="meth-c2g-text">
+            A single-thread persistent CUDA kernel spins using system-scope atomics (<code>__threadfence_system()</code> /
+            <code>atomicAdd_system</code>) while a pinned CPU thread bounces a cache-aligned flag across both
+            <code>cudaHostAllocMapped</code> (zero-copy UMA) and <code>cudaMallocManaged</code> (coherent UM), isolating pure
+            hardware coherency latency from CUDA launch overhead.
+          </p>
+        </div>
+        <div>
+          <h3>Why This Matters for <code>ngspice</code></h3>
+          <p>
+            On heterogeneous multi-cluster SoCs like NVIDIA N1X, intra-cluster Cluster-1 X925&harr;X925 coherency is dramatically
+            faster than cross-cluster C0&harr;C1 traffic, directly explaining why <code>opt/universal</code> clamps latency-bound
+            KLU SpTRSV/IR waves to Cluster-1's 5&times; X925 (16 MiB L3) while scaling full-chip SLS load/refactor across all cores
+            plus zero-copy Blackwell UMA GPU offload.
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span id="footer-meta">ngspice-bench &middot; Runner Details</span>
+      <span><a href="data/runner_details.json">Raw JSON</a></span>
+    </div>
+  </footer>
+
+  <div id="runner-tooltip" class="runner-tooltip" hidden></div>
+
+  <script src="runners.js?v=1"></script>
+</body>
+</html>
