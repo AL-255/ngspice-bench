@@ -279,6 +279,44 @@
       border-radius: 3px;
       display: inline-block;
     }
+    .runner-kpi-grid-6 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    @media (max-width: 960px) {
+      .runner-kpi-grid-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 580px) {
+      .runner-kpi-grid-6 { grid-template-columns: 1fr; }
+    }
+    .bw-section-divider {
+      margin: 26px 0 14px;
+      padding-bottom: 6px;
+      border-bottom: 2px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .bw-section-divider h2 {
+      margin: 0;
+      font-size: 18px;
+      color: var(--text);
+    }
+    .bw-two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 960px) {
+      .bw-two-col { grid-template-columns: 1fr; }
+    }
+    .svg-pt {
+      cursor: pointer;
+    }
+    .svg-pt:hover {
+      stroke-width: 2.6px;
+    }
   </style>
   <script>try{var t=localStorage.getItem('ngspice-bench-theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
@@ -320,7 +358,7 @@
       <span class="hint" id="runner-generated-meta">Loading hardware measurements...</span>
     </section>
 
-    <section class="kpi-grid" id="runner-kpi-grid">
+    <section class="kpi-grid runner-kpi-grid-6" id="runner-kpi-grid">
       <div class="kpi-card">
         <div class="kpi-label">Intra-Cluster Core-to-Core</div>
         <div class="kpi-value" id="kpi-intra-val">—</div>
@@ -340,6 +378,16 @@
         <div class="kpi-label">CUDA Kernel Launch + Sync RTT</div>
         <div class="kpi-value" id="kpi-gpu-launch-val">—</div>
         <div class="kpi-sub" id="kpi-gpu-launch-sub">Loading...</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Peak CPU-to-Memory DRAM BW</div>
+        <div class="kpi-value" id="kpi-cpu-bw-val">—</div>
+        <div class="kpi-sub" id="kpi-cpu-bw-sub">Loading...</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Peak GPU-to-Memory DRAM BW</div>
+        <div class="kpi-value" id="kpi-gpu-bw-val">—</div>
+        <div class="kpi-sub" id="kpi-gpu-bw-sub">Loading...</div>
       </div>
     </section>
 
@@ -457,6 +505,187 @@
       </div>
     </section>
 
+    <div class="bw-section-divider">
+      <h2>Transfer Bandwidth Characterization (SI GB/s)</h2>
+      <span class="hint" id="bw-unit-note">Core-to-Core &middot; Core-to-GPU &middot; Core-to-Memory &middot; GPU-to-Memory &middot; Concurrent UMA</span>
+    </div>
+
+    <section class="card chart-card" id="bw-c2c-card">
+      <div class="card-header">
+        <div>
+          <h2>Core-to-Core Transfer Bandwidth Matrix (20&times;20)</h2>
+          <span class="hint" id="bw-c2c-subtitle">Unidirectional producer&rarr;consumer coherent streaming transfer (256 KiB double-buffered NEON, SI GB/s) &middot; Higher is faster</span>
+        </div>
+      </div>
+      <div class="viz-wrap" id="bw-c2c-heatmap-wrap"></div>
+      <div class="section-subtable">
+        <h3>Core-to-Core Domain Bandwidth Summary</h3>
+        <div class="table-wrap">
+          <table id="bw-c2c-domain-table">
+            <thead>
+              <tr>
+                <th>Domain / Pair Class</th>
+                <th>Scope</th>
+                <th class="num">Min (GB/s)</th>
+                <th class="num">Median (GB/s)</th>
+                <th class="num">Max (GB/s)</th>
+                <th class="num">Pairs</th>
+              </tr>
+            </thead>
+            <tbody id="bw-c2c-domain-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="card chart-card" id="bw-c2g-card">
+      <div class="card-header">
+        <div>
+          <h2>Core-to-GPU Transfer Bandwidth</h2>
+          <span class="hint" id="bw-c2g-subtitle">Pinned DMA (H2D/D2H/Bidir), Zero-Copy Mapped (<code>cudaHostAllocMapped</code>), and Managed UMA (<code>cudaMallocManaged</code>)</span>
+        </div>
+        <div class="runner-controls-row">
+          <div class="toggle-group" id="bw-c2g-mode-toggles" role="group" aria-label="Core-to-GPU bandwidth view">
+            <button type="button" class="toggle-btn active" data-bw-c2g-mode="sweep">Size Sweep (64 KiB&ndash;256 MiB)</button>
+            <button type="button" class="toggle-btn" data-bw-c2g-mode="percore">Per-Core 64 MiB (cpu0&ndash;cpu19)</button>
+          </div>
+        </div>
+      </div>
+      <div class="gpu-legend-bar" id="bw-c2g-legend"></div>
+      <div class="viz-wrap" id="bw-c2g-chart-wrap"></div>
+      <div class="section-subtable">
+        <h3>Core-to-GPU Transfer Size Sweep (C1-X925 cpu15, SI GB/s)</h3>
+        <div class="table-wrap">
+          <table id="bw-c2g-sweep-table">
+            <thead>
+              <tr>
+                <th>Size</th>
+                <th class="num">Pinned H2D</th>
+                <th class="num">Pinned D2H</th>
+                <th class="num">Pinned Bidir</th>
+                <th class="num">Mapped GPU Read</th>
+                <th class="num">Mapped GPU Write</th>
+                <th class="num">Managed GPU Read</th>
+                <th class="num">Managed 1c CPU Read</th>
+              </tr>
+            </thead>
+            <tbody id="bw-c2g-sweep-body"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="section-subtable">
+        <h3>Per-Tier Pinned DMA Bandwidth @ 64 MiB</h3>
+        <div class="table-wrap">
+          <table id="bw-c2g-tier-table">
+            <thead>
+              <tr>
+                <th>Core Tier (CPUs)</th>
+                <th class="num">H2D Median (GB/s)</th>
+                <th class="num">H2D Min&ndash;Max</th>
+                <th class="num">D2H Median (GB/s)</th>
+                <th class="num">D2H Min&ndash;Max</th>
+              </tr>
+            </thead>
+            <tbody id="bw-c2g-tier-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="card chart-card" id="bw-mem-card">
+      <div class="card-header">
+        <div>
+          <h2>Core-to-Memory &amp; GPU-to-Memory Hierarchy Bandwidth (16 KiB &rarr; 1 GiB)</h2>
+          <span class="hint" id="bw-mem-subtitle">L1D &rarr; L2 &rarr; L3 / GPU L2 &rarr; LPDDR5X DRAM sweep across C1-X925, C1-A725, GPU Device (<code>cudaMalloc</code>), and GPU Managed (UM)</span>
+        </div>
+        <div class="runner-controls-row">
+          <div class="toggle-group" id="bw-hier-op-toggles" role="group" aria-label="STREAM operation">
+            <button type="button" class="toggle-btn active" data-bw-op="triad">Triad</button>
+            <button type="button" class="toggle-btn" data-bw-op="read">Read</button>
+            <button type="button" class="toggle-btn" data-bw-op="copy">Copy</button>
+            <button type="button" class="toggle-btn" data-bw-op="write">Write</button>
+          </div>
+          <div class="toggle-group" id="bw-hier-yscale-toggles" role="group" aria-label="Y-axis scale">
+            <button type="button" class="toggle-btn active" data-bw-yscale="log">Log Y</button>
+            <button type="button" class="toggle-btn" data-bw-yscale="linear">Linear Y</button>
+          </div>
+        </div>
+      </div>
+      <div class="gpu-legend-bar" id="bw-hier-legend"></div>
+      <div class="viz-wrap" id="bw-hier-chart-wrap"></div>
+
+      <div class="section-subtable">
+        <div class="card-header" style="padding:0 0 12px;border:0;">
+          <div>
+            <h3 style="margin:0;">Multi-Core CPU, GPU, and Concurrent 20c CPU + GPU UMA DRAM Scaling</h3>
+            <span class="hint">256 MiB&ndash;1 GiB DRAM working sets (beyond all caches) &middot; Shows Cluster-1 vs Cluster-0 fabric asymmetry and shared 256-bit LPDDR5X UMA arbitration</span>
+          </div>
+          <div class="toggle-group" id="bw-scale-op-toggles" role="group" aria-label="DRAM scaling operation">
+            <button type="button" class="toggle-btn active" data-bw-scale-op="read">Read</button>
+            <button type="button" class="toggle-btn" data-bw-scale-op="triad">Triad</button>
+            <button type="button" class="toggle-btn" data-bw-scale-op="copy">Copy</button>
+            <button type="button" class="toggle-btn" data-bw-scale-op="write">Write</button>
+          </div>
+        </div>
+        <div class="viz-wrap" style="padding:4px 0 10px;" id="bw-scale-chart-wrap"></div>
+      </div>
+
+      <div class="section-subtable">
+        <div class="bw-two-col">
+          <div>
+            <h3>Multi-Core CPU DRAM Scaling (256 MiB, SI GB/s)</h3>
+            <div class="table-wrap">
+              <table id="bw-cpu-scale-table">
+                <thead>
+                  <tr>
+                    <th>Configuration</th>
+                    <th class="num">Read</th>
+                    <th class="num">Write</th>
+                    <th class="num">Copy</th>
+                    <th class="num">Triad</th>
+                  </tr>
+                </thead>
+                <tbody id="bw-cpu-scale-body"></tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <h3>GPU-to-Memory &amp; Concurrent UMA Summary (SI GB/s)</h3>
+            <div class="table-wrap">
+              <table id="bw-gpu-mem-table">
+                <thead>
+                  <tr>
+                    <th>Path / Size</th>
+                    <th class="num">Read</th>
+                    <th class="num">Write</th>
+                    <th class="num">Copy</th>
+                    <th class="num">Triad</th>
+                    <th class="num">D2D</th>
+                  </tr>
+                </thead>
+                <tbody id="bw-gpu-mem-body"></tbody>
+              </table>
+            </div>
+            <div class="table-wrap" style="margin-top:12px;">
+              <table id="bw-uma-table">
+                <thead>
+                  <tr>
+                    <th>Concurrent 20c CPU + 48-SM GPU</th>
+                    <th class="num">CPU Solo</th>
+                    <th class="num">GPU Solo</th>
+                    <th class="num">Conc. CPU</th>
+                    <th class="num">Conc. GPU</th>
+                    <th class="num">Combined</th>
+                  </tr>
+                </thead>
+                <tbody id="bw-uma-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="card methodology-card">
       <div class="card-header">
         <h2>Measurement Methodology &amp; SPICE Scaling Implications</h2>
@@ -501,6 +730,6 @@
 
   <div id="runner-tooltip" class="runner-tooltip" hidden></div>
 
-  <script src="runners.js?v=1"></script>
+  <script src="runners.js?v=2"></script>
 </body>
 </html>
