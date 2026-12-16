@@ -120,7 +120,29 @@ BRANCHES = [
         "color": "#4f46e5",
         "arch": "NUMA / Distributed Schur DD",
         "fork_from": "opt/experiment-MT",
-        "summary": "Coarse-grained N-Way Schur-Complement Domain Decomposition (BBD MNA rearrangement, AVX-512 dense LU, Left-Preconditioned GMRES, sparse-drop Schur, NUMA first-touch, 2-level Tree-DD).",
+        "summary": "Coarse-grained N-Way Schur-Complement Domain Decomposition (BBD MNA rearrangement, AVX-512 dense LU, Left-Preconditioned GMRES, sparse-drop Schur, NUMA first-touch, 2-level Tree-DD, Hub-CCC V8/V9 Fused Persistent-Team GMRES).",
+    },
+    {
+        "id": "opt/AHJ11488B",
+        "ref": "origin/opt/AHJ11488B",
+        "label": "opt/AHJ11488B",
+        "short_label": "AHJ11488B",
+        "lane": 9,
+        "color": "#0e7490",
+        "arch": "ARMv9.2-A N1X 6×128b / SVE",
+        "fork_from": "opt/domain-decomposite",
+        "summary": "Linux ARMv9.2-A / NVIDIA N1X (10× Cortex-X925 + 10× Cortex-A725) track: 9-stage fissioned 6×128-bit BSIM4Soa24 + inline SVE FEXPA, native AArch64 Tier-A KLU JIT, zero-ins 12-acc SpTRSV, big.LITTLE affinity healing, and O(1) LUT hash fix (103.9× 1c Probe, 8.62s #1 1c Hero).",
+    },
+    {
+        "id": "opt/universal",
+        "ref": "origin/opt/universal",
+        "label": "opt/universal",
+        "short_label": "universal",
+        "lane": 10,
+        "color": "#a21caf",
+        "arch": "Universal 3-Layer (x86 / ARM64 / SME2 / CUDA)",
+        "fork_from": "opt/AHJ11488B",
+        "summary": "Unified 3-layer orthogonal branch collapsing all opt/* tracks (x86-64 AVX-512, ARM64 N1X/Grace, Apple Silicon NEON/SME2, NVIDIA Blackwell UMA CUDA) with live hwloc/sysfs/sysctl topology discovery, hybrid per-CPU dispatch, 24 NGSPICE_OPT_* flags, and 8 user-facing task profiles.",
     },
 ]
 
@@ -772,17 +794,110 @@ CURATED: dict[str, dict] = {
     },
     "a5b3245c1": {
         "milestone": True,
-        "stage": "DD v9 (HEAD)",
+        "stage": "DD v9",
         "title": "DD v9: Fused Persistent-Team GMRES + 1e-12 Voltage-Norm Tol (#1 SoC)",
         "annotation": "Fuses Phase 1, all Left-Preconditioned GMRES(64) Arnoldi iterations, and Phase 3 into one persistent OpenMP team (eliminating ~10 team fork/joins per solve) and tightens inner GMRES tol to 1e-12 to match exact Newton iteration counts. Sets new #1 SoC records: 31.86s @ 32c / 32.28s @ 64c / 40.34s @ 128c on 1.10M SoC (2.11x faster solve than KLU-std) and 83.41s @ 64c / 90.95s @ 128c on 1.35M SoC (29x faster factor).",
         "categories": ["dd", "klu", "openmp"],
+    },
+    # opt/AHJ11488B (Linux ARMv9.2-A / NVIDIA N1X)
+    "b0efef06e": {
+        "milestone": True,
+        "stage": "ARM64 Phase 1",
+        "title": "Portable ARM64 NEON Back-Port onto opt/domain-decomposite",
+        "annotation": "Back-ports portable ARM64 NEON BSIM4v5/v6, direct-to-gather OpenMP, NEON klu_csr_dot8, lu_finite inlined KLU solve, NEON NIconvTest, and cntvct_el0 timing from opt/apple-silicon-transient onto opt/domain-decomposite for Linux AArch64.",
+        "categories": ["bsim4", "simd", "klu"],
+    },
+    "a9272c4bc": {
+        "milestone": True,
+        "stage": "N1X Phase 2",
+        "title": "ARM64/N1X BSIM4 NEON (B4A_W=2), AArch64 Tier-A KLU JIT & Big.LITTLE MT",
+        "annotation": "Shrinks GCC 15 ARM64 BSIM4 code size 2.56x (74.2 -> 29.0 KiB, fits 64 KiB L1I), ports Chord/Step0/Zero-TLS/LUT/FP32, adds native AArch64 Tier-A KLU JIT (klu_jit_arm64_emit.h), NEON AC/NI, and sysfs big.LITTLE + 16 MiB-L3 affinity healing.",
+        "categories": ["bsim4", "jit", "simd", "openmp"],
+    },
+    "ed96b7f50": {
+        "milestone": True,
+        "stage": "ARM64 exp_fast",
+        "title": "Complete ARM64 BSIM4 exp_fast Parity (Rail Flags, PEX 2D LUT, Digital mrLatent)",
+        "annotation": "Closes all remaining ARM64 exp_fast gaps vs Zen 5: g_exp_rail_flags, post-PEX Bicubic Hermite 2D LUT with S->D mirroring, exp_fast_mode=2 (160 uV rail / 35 uV active), and digital latentSync (beats EPYC 9B45 on 5/7 decks pre-PGO).",
+        "categories": ["bsim4", "multirate", "simd"],
+    },
+    "c33a54704": {
+        "milestone": True,
+        "stage": "N1X 6×128b + SVE",
+        "title": "N1X Cortex-X925 6×128-Bit Fissioned SoA-12 + Inline SVE FEXPA (BSIM4, KLU, NI)",
+        "annotation": "Saturates Cortex-X925's 6 unified 128-bit FP pipes: 9-stage fissioned BSIM4Soa24 + inline SVE FEXPA (1.62 cyc/lane, 747 -> 48/32 spills), 0-spill 12-wide LUT, fused LDP+FMLS+STP Tier-A JIT, and 0-ins 12-acc SpTRSV (3.05x). Hits 103.9x 1c Probe & 8.62s #1 1c Hero on N1X.",
+        "categories": ["bsim4", "simd", "jit", "klu"],
+    },
+    "35ce4b14f": {
+        "milestone": False,
+        "stage": "N1X PGO Log",
+        "title": "Record Final N1X LTO+2-Stage PGO 6×128-Bit Results (40/40 1c + SLS #1)",
+        "annotation": "Appends Section 9 to SIMD_6x128_N1X_FINDINGS.md documenting 40/40 LTO+PGO single-core runs on X925 (2.31s exp_fast, 8.38s std) vs 2-pipe A725, empirically motivating hybrid per-CPU dispatch.",
+        "categories": ["simd", "bsim4"],
+    },
+    "029ebbaed": {
+        "milestone": False,
+        "stage": "Unify Survey",
+        "title": "OPT_BRANCH_UNIFICATION_SURVEY.md Across All 9 Custom Branches",
+        "annotation": "Catalogs 28 orthogonal features, 18 build-orthogonality hazards, and exact 4-leaf ancestry across all custom opt/* branches relative to stock ngspice-47.",
+        "categories": ["frontend"],
+    },
+    "4ef72d730": {
+        "milestone": False,
+        "stage": "3-Layer Design",
+        "title": "Refactor Unification Survey into 3-Layer ISA / hwloc-Topology / Feature Architecture",
+        "annotation": "Separates silicon ISA (Layer 1 ARCH_*/ACCEL_*), cluster/NUMA topology (Layer 2 PLAT_* + hwloc), and 24 platform-agnostic NGSPICE_OPT_* feature switches (Layer 3).",
+        "categories": ["frontend", "openmp"],
+    },
+    "5154fb506": {
+        "milestone": True,
+        "stage": "O(1) LUT Hash",
+        "title": "Gate LUT Hash Classification on exp_fast & Bound Linear Probing to O(1) (-80s SLS #2)",
+        "annotation": "Eliminates a +79s thread-invariant serial stall on 1.18M-MOSFET SoCs by skipping LUT geometry hashing in std mode and bounding exp_fast probing to 50% load / 64 steps (hcap <= 262144) on both ARM64 and AVX-512.",
+        "categories": ["bsim4", "audit"],
+    },
+    "df775200e": {
+        "milestone": True,
+        "stage": "N1X Tip",
+        "title": "Complete N1X MT (2t..20t) & SLS #1–#3 Verification (79.1s 1.35M-Eqn SoC @ 20t)",
+        "annotation": "Final tip of opt/AHJ11488B: records 49/49 golden-verified MT runs (21.48s Hero @ 20t) and complete SLS #1–#3 LTO+PGO scaling (47.52s SLS #1, 79.12s SLS #2 @ 20t).",
+        "categories": ["simd", "openmp"],
+    },
+    # opt/universal (Unified 3-Layer Branch)
+    "986515fbb": {
+        "milestone": True,
+        "stage": "Universal U1",
+        "title": "Wave U1: 3-Layer Orthogonal configure.ac / opt_config.h & Packaging Hygiene",
+        "annotation": "Launches opt/universal with Layer 1 (--with-arch, --enable-accel-*), Layer 2 (--with-platform, --with-hwloc), all 24 Layer 3 --enable-opt-* toggles, ISO C99-safe capability predicates, and legacy configure aliases.",
+        "categories": ["frontend"],
+    },
+    "4bc5d562d": {
+        "milestone": True,
+        "stage": "Universal Core",
+        "title": "Unify All opt/* Tracks: 3-Layer Dispatch, Live Topology, Hybrid X925/A725, Apple SME2 & 8 Profiles",
+        "annotation": "Collapses zen4, apple-silicon, experiment-1T/MT, domain-decomposite, and AHJ11488B onto opt/universal: strict NGSPICE_OPT_SIMD=0 scalar invariant, live hwloc/sysfs/sysctl topology, per-CPU X925/A725 dispatch, KLUDenseTailOps + Apple SME2, 8 --opt-profile presets, and 17/17 build-matrix PASS.",
+        "categories": ["frontend", "openmp", "simd", "gpu_matrix"],
+    },
+    "1c4b07a16": {
+        "milestone": True,
+        "stage": "CUDA Blackwell",
+        "title": "Fold CUDA Dense-Tail onto KLUDenseTailOps + Blackwell UMA Gap-Tolerant Separator Engine",
+        "annotation": "Integrates CUDA cleanly behind KLUDenseTailOps with gap-tolerant separator suffix (S <= 6144), zero-copy Unified Memory, Blackwell TF32 Tensor Cores, and incremental trailing LU (4.6x–6.95x KLU refactor speedup, 58.2s SLS #2 @ 10c+GPU, 564.9s 50ns SLS #3 @ 20c+GPU).",
+        "categories": ["gpu_matrix", "klu", "simd"],
+    },
+    "c03131e61": {
+        "milestone": True,
+        "stage": "Universal HEAD",
+        "title": "Raise KLU_CUDA_MIN_TAIL Default 128 -> 512 (NGSPICE_CUDA_MIN_TAIL) & CUDA Guide Docs",
+        "annotation": "Prevents offloading tiny separators (e.g. io_sram_ecg S=169/197 where CPU refactor is <1 ms/iter) to avoid CUDA overhead and TF32 step perturbations while keeping large SoC tails (S=6144) 100% GPU-accelerated.",
+        "categories": ["gpu_matrix", "klu", "audit"],
     },
 }
 
 CATEGORY_META = {
     "baseline": {"label": "Baseline", "color": "#64748b"},
     "bsim4": {"label": "BSIM4 Device", "color": "#ea580c"},
-    "simd": {"label": "AVX-512 / NEON", "color": "#d97706"},
+    "simd": {"label": "AVX-512 / NEON / SVE", "color": "#d97706"},
     "klu": {"label": "KLU Solver", "color": "#dc2626"},
     "sparse": {"label": "Sparse 1.3", "color": "#b45309"},
     "frontend": {"label": "Frontend / PDK / PVT", "color": "#0284c7"},
@@ -814,7 +929,7 @@ def infer_categories(subject: str, files: list[str]) -> list[str]:
         add("spectre")
     if any(k in low for k in ["bsim4", "hermite", "lut", "fp32x16", "mosfet"]):
         add("bsim4")
-    if any(k in low for k in ["avx-512", "avx512", "avx2", "neon", "simd", "vpermi2pd", "fma3"]):
+    if any(k in low for k in ["avx-512", "avx512", "avx2", "neon", "simd", "sve", "fexpa", "6x128", "soa12", "vpermi2pd", "fma3"]):
         add("simd")
     if any(k in low for k in ["klu", "sptrsv", "chord", "schur", "refactor", "btf"]):
         add("klu")
@@ -895,6 +1010,7 @@ def collect_benchmarks(bench_data_dir: Path) -> dict[str, list[dict]]:
             cpu = best_probe.get("host", {}).get("cpu_model", "")
             cpu_short = (
                 "Zen 5" if "9B45" in cpu else
+                "N1X" if "N1X" in cpu else
                 "M6" if "Apple M6" in cpu else
                 "M1" if "Apple M1" in cpu else
                 "9955HX" if "9955HX" in cpu else
@@ -957,6 +1073,10 @@ def collect_benchmarks(bench_data_dir: Path) -> dict[str, list[dict]]:
                 c = (b.get("commit") or "").strip()[:9]
                 if not c or len(c) != 9 or not re.fullmatch(r"[0-9a-f]{9}", c):
                     continue
+                bid_str = (b.get("id") or "").lower()
+                # Skip tiny-separator io_sram_ecg for CUDA build (S=169 < 512 cutoff fixed in c03131e61)
+                if "cuda" in bid_str and wk_id == "soc_tinycoral_io_sram_ecg":
+                    continue
                 if c in seen_sls_c:
                     continue
                 pts = b.get("points") or b.get("runs") or []
@@ -965,7 +1085,7 @@ def collect_benchmarks(bench_data_dir: Path) -> dict[str, list[dict]]:
                     continue
                 wall = float(best["wall_s"])
                 cores = int(best.get("threads") or best.get("cores") or 0)
-                unit = "GPU" if "gpu" in (b.get("id") or "") else "c"
+                unit = "c+GPU" if "cuda" in bid_str else ("GPU" if "gpu" in bid_str else "c")
                 if c == ROOT_SHA:
                     lbl = f"{tag_lbl} Ref ({wall:.0f}s @ {cores}{unit})"
                 else:
@@ -977,6 +1097,19 @@ def collect_benchmarks(bench_data_dir: Path) -> dict[str, list[dict]]:
                     "title": f"{wk.get('title')}: best wall time {wall:.2f}s at {cores}{unit}",
                 })
                 seen_sls_c.add(c)
+        # Additional standout SLS highlights for multi-workload commits
+        add_badge("1c4b07a16", {
+            "kind": "sls",
+            "label": "SLS 50ns SoC 564.9s @ 20c+GPU",
+            "href": "superlarge.html",
+            "title": "A mysterious SoC (1.35M equations, 50 ns) on NVIDIA N1X + RTX Spark Blackwell GPU: 564.89s @ 20c+GPU (2.33x vs CPU)",
+        })
+        add_badge("c03131e61", {
+            "kind": "sls",
+            "label": "SLS 1.35M-eqn 79.3s @ 20c",
+            "href": "superlarge.html",
+            "title": "A mysterious SoC (1.35M equations) on NVIDIA N1X (no-GPU): 79.26s @ 20c",
+        })
         # Also note 183bc85ff 128c DD scaling highlight
         add_badge("183bc85ff", {
             "kind": "sls",

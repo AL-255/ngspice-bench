@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const DATA_URL = 'data/lineage.json?v=4';
+  const DATA_URL = 'data/lineage.json?v=5';
 
   const state = {
     data: null,
@@ -305,25 +305,27 @@
     if (!svg || !state.data) return;
     svg.innerHTML = '';
 
-    const W = 1160;
-    const H = 338;
+    const W = 1180;
+    const H = 418;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
 
     // Curated horizontal layout matching the real git topology (with non-overlapping note placements)
     const nodes = [
-      // y coordinates for 8 horizontal tracks (master + zen4 share main center spine y=188)
-      { id: 'feat/spectre-compat',        y: 42,  x0: 155, x1: 425, forkY: 188, mergeX: 468, mergeY: 188, note: 'Spectre .scs + OSDI (3 commits)', noteSide: 'right' },
-      { id: 'opt/domain-decomposite',     y: 80,  x0: 845, x1: 1125, forkY: 116, note: 'N-Way Schur DD + Tree-DD (v6)', noteSide: 'right' },
-      { id: 'opt/experiment-MT',          y: 116, x0: 745, x1: 880, forkY: 152, note: 'Zero-TLS + Fork-PVT (17.2s Hero)', noteSide: 'right' },
-      { id: 'opt/experiment-1T',          y: 152, x0: 575, x1: 775, forkY: 188, note: 'JIT LU, PVT-VM, XSPICE (104.3× 1c)', noteSide: 'right' },
-      { id: 'opt/zen4-transient',         y: 188, x0: 155, x1: 625, forkY: 188, note: 'Stages 2–12 + MC Waves 1–3B + 96c+', noteSide: 'below' },
-      { id: 'opt/cuda',                   y: 232, x0: 525, x1: 725, forkY: 188, note: 'CUDA Schur-Complement KLU (2 commits)', noteSide: 'right' },
-      { id: 'opt/apple-silicon-transient',y: 274, x0: 300, x1: 840, forkY: 188, note: 'Stages A–I.2 NEON + SME2 FMOPA (13.5× M6)', noteSide: 'right' },
-      { id: 'opt/apple-silicon-gpu',      y: 314, x0: 740, x1: 965, forkY: 274, note: 'Metal 4 Ozaki-II FP64 GPU (50.1s 24-GPU)', noteSide: 'right' },
+      // y coordinates for 10 horizontal tracks (master + zen4 share center spine y=262)
+      { id: 'opt/universal',               y: 34,  x0: 860, x1: 1148, forkY: 72,  note: '3-Layer Unified: x86 / ARM64 / SME2 / CUDA', noteSide: 'left' },
+      { id: 'opt/AHJ11488B',               y: 72,  x0: 755, x1: 895,  forkY: 110, note: 'N1X 6×128b + SVE (103.9× 1c)', noteSide: 'right' },
+      { id: 'opt/domain-decomposite',      y: 110, x0: 655, x1: 795,  forkY: 148, note: 'DD v9 Hub-CCC + Fused GMRES (31.9s @ 32c)', noteSide: 'right' },
+      { id: 'opt/experiment-MT',           y: 148, x0: 565, x1: 700,  forkY: 186, note: 'Zero-TLS + Fork-PVT + Parareal (17.2s Hero)', noteSide: 'right' },
+      { id: 'opt/experiment-1T',           y: 186, x0: 465, x1: 610,  forkY: 262, note: 'JIT LU, PVT-VM, XSPICE (104.3× 1c Zen 5)', noteSide: 'right' },
+      { id: 'feat/spectre-compat',         y: 224, x0: 155, x1: 355,  forkY: 262, mergeX: 395, mergeY: 262, note: 'Spectre .scs + OSDI', noteSide: 'right' },
+      { id: 'opt/zen4-transient',          y: 262, x0: 155, x1: 535,  forkY: 262, note: 'Stages 2–12 + MC Waves 1–3B + 96c+', noteSide: 'below' },
+      { id: 'opt/cuda',                    y: 306, x0: 490, x1: 685,  forkY: 262, note: 'CUDA Schur KLU (2c) → folded in universal', noteSide: 'right' },
+      { id: 'opt/apple-silicon-transient', y: 348, x0: 285, x1: 815,  forkY: 262, note: 'Stages A–I.2 NEON + SME2 FMOPA (13.5× M6)', noteSide: 'right' },
+      { id: 'opt/apple-silicon-gpu',       y: 390, x0: 715, x1: 945,  forkY: 348, note: 'Metal 4 Ozaki-II FP64 GPU (50.1s 24-GPU)', noteSide: 'right' },
     ];
 
     const rootX = 110;
-    const rootY = 188;
+    const rootY = 262;
 
     // Subtle horizontal guide lines
     const guidesG = svgEl('g', { class: 'ov-guides' });
@@ -337,10 +339,10 @@
 
     // Cross-branch periodic merges from opt/zen4-transient -> opt/apple-silicon-transient
     const zenToAppleMerges = [
-      { x: 360, label: 'Stg 9–10' },
-      { x: 408, label: 'Stg 11–12' },
-      { x: 456, label: 'MC W1–2' },
-      { x: 504, label: 'MC W3/3B' },
+      { x: 345, label: 'Stg 9–10' },
+      { x: 390, label: 'Stg 11–12' },
+      { x: 435, label: 'MC W1–2' },
+      { x: 480, label: 'MC W3/3B' },
     ];
     const mergesG = svgEl('g', { class: 'ov-merges' });
     for (const m of zenToAppleMerges) {
@@ -348,7 +350,7 @@
         state.branchFilter === 'opt/apple-silicon-transient' ||
         state.branchFilter === 'opt/zen4-transient';
       const path = svgEl('path', {
-        d: `M ${m.x} 188 C ${m.x} 230, ${m.x + 16} 232, ${m.x + 20} 274`,
+        d: `M ${m.x} 262 C ${m.x} 304, ${m.x + 16} 306, ${m.x + 20} 348`,
         fill: 'none',
         stroke: '#0f766e',
         'stroke-width': 1.6,
@@ -357,9 +359,33 @@
       });
       mergesG.appendChild(path);
       mergesG.appendChild(svgEl('circle', {
-        cx: m.x + 20, cy: 274, r: 3.3,
+        cx: m.x + 20, cy: 348, r: 3.3,
         fill: 'var(--surface)', stroke: '#0f766e', 'stroke-width': 1.8,
         opacity: active ? 0.9 : 0.2,
+      }));
+    }
+
+    // Feature-fold convergence arcs from opt/apple-silicon-transient (SME2/NEON) and opt/cuda -> opt/universal
+    const universalFolds = [
+      { fromBranch: 'opt/apple-silicon-transient', x0: 815, y0: 348, x1: 1068, y1: 34, bendX: 1068, color: '#0f766e' },
+      { fromBranch: 'opt/cuda',                    x0: 685, y0: 306, x1: 1114, y1: 34, bendX: 1114, color: '#16a34a' },
+    ];
+    for (const f of universalFolds) {
+      const active = state.branchFilter === 'all' ||
+        state.branchFilter === 'opt/universal' ||
+        state.branchFilter === f.fromBranch;
+      mergesG.appendChild(svgEl('path', {
+        d: `M ${f.x0} ${f.y0} C ${f.bendX} ${f.y0}, ${f.bendX} ${f.y1 + 52}, ${f.x1} ${f.y1}`,
+        fill: 'none',
+        stroke: f.color,
+        'stroke-width': 1.8,
+        'stroke-dasharray': '5 4',
+        opacity: active ? 0.65 : 0.14,
+      }));
+      mergesG.appendChild(svgEl('circle', {
+        cx: f.x1, cy: f.y1, r: 3.8,
+        fill: 'var(--surface)', stroke: f.color, 'stroke-width': 2,
+        opacity: active ? 0.95 : 0.2,
       }));
     }
     svg.appendChild(mergesG);
@@ -453,7 +479,7 @@
       if (n.noteSide === 'below') {
         noteX = pillX;
         noteY = n.y + 6;
-      } else if (noteX + noteW > W - 8) {
+      } else if (n.noteSide === 'left' || noteX + noteW > W - 8) {
         noteX = Math.max(16, pillX - noteW - 8);
       }
 

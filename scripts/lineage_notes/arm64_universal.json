@@ -1,0 +1,471 @@
+{
+  "b0efef06e": {
+    "algorithm_overview": "Prior to `opt/AHJ11488B`, NGSPICE's optimization history had diverged across two architectural lineages: the Linux x86-64 research spine (`opt/experiment-1T` $\\rightarrow$ `opt/experiment-MT` $\\rightarrow$ `opt/domain-decomposite`, carrying KLU JIT, PVT-VM, Zero-TLS stamping, Fork-PVT/Parareal, and Hub-CCC V9 Domain Decomposition) and the macOS ARM64 branch (`opt/apple-silicon-transient`, carrying NEON BSIM4v5/v6, direct-to-gather OpenMP, and ARM64 KLU kernels). Commit `b0efef06e` bridges that divide by back-porting all portable ARM64 NEON device, solver, and runtime optimizations from `opt/apple-silicon-transient` directly onto `opt/domain-decomposite` for Linux AArch64 (`--enable-opt-apple`, aliased as `NGSPICE_OPT_ARM64` and `NGSPICE_OPT_BSIM4_SIMD`) while stripping macOS-only SME2 and `pthread_qos` dependencies.\n\nIn the BSIM4v5/v6 evaluation layer (`bsim4_apple_core.h`, `bsim4_apple_glue.h`, `b4v{5,6}ld.c`), this commit enables the 4-wide ($2 \\times \\mathrm{float64x2\\_t}$) three-phase NEON evaluator—Phase 1 ($V_{\\mathrm{th}}$, $V_{\\mathrm{gsteff}}$, mobility), Phase 2 ($I_{\\mathrm{ds}}$, $V_A$, junction diodes), and Phase 3 (`capMod=2` Meyer/Ward-Dutton charges and L2 charge-sync)—alongside direct-to-gather conflict-free OpenMP stamping (`b4v{5,6}_omp_gather.h`) and NEON convergence/truncation hooks (`b4v{5,6}cvtest.c`, `b4v{5,6}trunc.c`). Crucially, the merge preserves every `experiment-1T`/`MT`/`domain-decomposite` invariant: `CKTjobEpoch` stash invalidation, `CKTloadRhsOnly` `NULL`-`ax` fallback, empty-model fast-skip, and untouched x86-64 AVX-512 Zero-TLS/LUT paths.\n\nAcross the linear-solver and Newton-Raphson loop, `b0efef06e` ports portable ARM64 low-level primitives: an `asm volatile(\"yield\")` + `sched_yield()` spin-wait helper and separator $\\Delta A$ tracking in `klu_refactor.c`; an 8-wide NEON CSR sparse dot-product kernel (`klu_csr_dot8`) in `klu_sptrsv.c`; strict IEEE-754 inlined single-RHS triangular solves (`nr == 1`) with an explicit `lu_finite` guard in `klu_solve.c`; NEON-vectorized `NIconvTest` respecting `curr_abstol`/`reltol` and `rflags_dig` in `niconv.c`; and direct ARMv8 generic-timer reads (`mrs %0, cntvct_el0` / `cntfrq_el0`) in `misc_time.c` to eliminate `clock_gettime` syscall latency.",
+    "equations": [
+      {
+        "label": "4-Wide NEON Paired-Vector BSIM4 Evaluation Throughput",
+        "latex": "\\mathbf{I}_{\\mathrm{ds}}^{(g:g+3)} = \\Phi_{\\mathrm{BSIM4}}\\bigl(V_{\\mathrm{gs}}^{(g:g+3)},\\, V_{\\mathrm{ds}}^{(g:g+3)},\\, V_{\\mathrm{bs}}^{(g:g+3)};\\, \\mathbf{p}_{m}\\bigr), \\qquad \\mathbf{v} = \\bigl(\\mathrm{v}_0,\\, \\mathrm{v}_1\\bigr) \\in \\bigl(\\mathbb{F}_{64}^2\\bigr)^2",
+        "explanation": "Each BSIM4 NEON batch evaluates $W = 4$ same-model, same-geometry (`pParam`) MOSFETs using two paired 128-bit `float64x2_t` vectors per physical variable, amortizing L1D parameter loads across four transistors while remaining strictly IEEE-754 FP64."
+      },
+      {
+        "label": "ARM64 Architectural Generic Timer Conversion",
+        "latex": "t_{\\mathrm{wall}} = \\frac{\\mathrm{CNTVCT\\_EL0}}{\\mathrm{CNTFRQ\\_EL0}} \\quad (\\text{zero-syscall user-space read, } \\approx 2\\text{–}4\\text{ ns latency})",
+        "explanation": "Reading the architectural virtual counter `cntvct_el0` scaled by the invariant frequency register `cntfrq_el0` in `misc_time.c` replaces repeated POSIX `clock_gettime()` calls inside high-frequency transient profiling and KLU phase timers."
+      }
+    ],
+    "mechanism_steps": [
+      "Add portable Linux AArch64 detection in `configure.ac` and `opt_config.h`, aliasing `--enable-opt-apple` to `NGSPICE_OPT_ARM64` and `NGSPICE_OPT_BSIM4_SIMD` without activating macOS-only SME2 or `pthread_qos` paths.",
+      "Introduce `bsim4_apple_core.h` (3,166 lines) and `bsim4_apple_glue.h` (2,567 lines) plus `b4v{5,6}_omp_gather.h` direct-to-gather OpenMP stamping hooks and wire them into `b4v{5,6}ld.c`, `b4v{5,6}cvtest.c`, `b4v{5,6}trunc.c`, `b4v{5,6}mdel.c`, `b4v{5,6}ask.c`, and `b4v{5,6}temp.c`.",
+      "Preserve `experiment-1T`/`MT`/`domain-decomposite` hooks in `b4v{5,6}ld.c` (`CKTjobEpoch`, `CKTloadRhsOnly` `NULL`-`ax` path, empty-model skip, and x86-64 Zero-TLS/LUT coexistence).",
+      "Port `klu_csr_dot8` and ARM64 `yield`+`sched_yield()` spin-wait into `klu_sptrsv.c` and `klu_refactor.c`, add `lu_finite`-guarded inlined `nr == 1` solve in `klu_solve.c`, port NEON `NIconvTest` honoring `rflags_dig` in `niconv.c`, and enable `cntvct_el0` timing in `misc_time.c`."
+    ],
+    "invariants": "All back-ported ARM64 NEON kernels operate in strict IEEE-754 double precision (`float64x2_t`) and preserve exact `experiment-1T`/`MT`/`domain-decomposite` semantics on both x86-64 (zero code change) and Linux AArch64. Inlined `klu_solve.c` (`nr == 1`) validates `lu_finite` before bypassing fallback checks, and `niconv.c` honors per-node `rflags_dig` tolerances so `exp_fast` and strict `std` modes remain cleanly isolated.",
+    "citations": [
+      {
+        "authors": "Arm Limited",
+        "title": "Arm Architecture Reference Manual for A-profile Architecture (NEON Advanced SIMD & Generic Timer)",
+        "venue": "Arm Technical Documentation DDI 0487",
+        "year": 2024,
+        "url": "https://developer.arm.com/documentation/ddi0487/latest/",
+        "note": "Specifies the AArch64 `float64x2_t` Advanced SIMD instruction set, `YIELD` hint, and user-space `CNTVCT_EL0`/`CNTFRQ_EL0` generic timer counters used across `bsim4_apple_core.h`, `klu_sptrsv.c`, and `misc_time.c`."
+      },
+      {
+        "authors": "BSIM Group, UC Berkeley",
+        "title": "BSIM4.8.0 MOSFET Model User's Manual",
+        "venue": "Department of Electrical Engineering and Computer Sciences, University of California, Berkeley",
+        "year": 2013,
+        "url": "https://bsim.berkeley.edu/models/bsim4/",
+        "note": "Defines the exact threshold voltage, unified mobility, channel current, and `capMod=2` charge equations vectorized in 3-phase NEON form."
+      }
+    ]
+  },
+  "a9272c4bc": {
+    "algorithm_overview": "Bringing the Phase 1 Apple Silicon NEON port onto Linux ARMv9.2-A hardware—specifically NVIDIA N1X (`10x Cortex-X925 + 10x Cortex-A725`, GCC 15.2.0)—exposed four major performance walls that commit `a9272c4bc` resolves across 28 files (+9,052 lines). First, Apple Clang's 4-wide `vector_size(32)` NEON abstraction (`B4A_W=4`) caused GCC 15 to bloat the 3-phase BSIM4 kernel to `74.2 KiB` (overflowing Cortex-X925's `64 KiB` L1I cache) with heavy register spilling. Defaulting Linux/GCC AArch64 to native 2-wide `float64x2_t` (`B4A_W=2`, while preserving `B4A_W=4` on Apple Clang) shrinks `p1+p2+p3` code size to `29.0 KiB`, cuts stack spills by $3.5\\times$, and eliminates $\\sim 40$ redundant `fdiv` and unused poly-depletion evaluations. At the same time, `a9272c4bc` brings full `experiment-1T`/`MT` BSIM4 feature parity to ARM64: Delta-Form Chord (`CKTloadRhsOnly`), Step0 Delta-Stamp bypass, Zero-TLS Direct Atomic+Rail stamping, 2-tier digital `mrLatent`, a 2D Bicubic Hermite Digital LUT (`bsim4_lut_arm64.h`), a 4-wide NEON FP32 RHS-only kernel (`bsim4_arm64_fp32.h`), and derivative-free FP64 `bsim4_apple_eval_batch_rhs_only`.\n\nSecond, `a9272c4bc` implements a **Native AArch64 Tier-A KLU Machine-Code JIT Emitter** (`klu_jit_arm64_emit.h`, 706 lines, integrated into `klu_jit_x64.c`). Compiling the fixed sparse elimination DAG directly into branchless AArch64 FP64/FP32/NEON instructions at runtime—with `2 MiB` L2 tier sizing tuned for Cortex-X925, NEON 4-wide dirty-unit scanning, and sorted `off_col_rows` for multi-BTF decks—eliminates interpreter dispatch overhead in both `KLU_refactor` and `SpTRSV`, complemented by ARM64 NEON paths in `klu_dd.h`, `klu_refactor.c`, `klu_sptrsv.c`, and `klusmp.c`.\n\nThird, AC small-signal and Newton-Raphson iteration loops gain ARM64 NEON acceleration: 8-frequency batched complex SpMV (`ac_v8d`) in `acan.c`, plus vectorized norm and convergence loops in `niconv.c` and `niiter.c`. Fourth, to solve severe heterogeneous big.LITTLE thread-migration and libgomp team-resize core-collision penalties on N1X's asymmetric two-cluster topology (`Cluster-1` with `16 MiB` L3 vs `Cluster-0` with `8 MiB` L3), `cktload.c` automatically ranks allowed CPUs via Linux sysfs (`cpuinfo_max_freq`, L3 size), applies fork-safe main-thread pinning, performs low-overhead vDSO `sched_getcpu()` affinity healing (`ngspice_arm64_heal_thread_affinity`) at every OpenMP region entry, clamps small/medium circuits ($N \\le 8192$) and latency-bound `SpTRSV` to the top-L3 big cluster ($\\le 5$ cores), caps `subckt.c`/`klu_refactor` to big cores ($\\le 10$), and switches heterogeneous X925+A725 loops to `schedule(guided)`.",
+    "equations": [
+      {
+        "label": "Instruction-Cache Footprint Contraction ($B4A\\_W: 4 \\to 2$ under GCC 15)",
+        "latex": "\\mathrm{Size}_{\\mathrm{L1I}}(p_1 + p_2 + p_3):\\; 74.2\\text{ KiB} > 64\\text{ KiB} \\;\\longrightarrow\\; 29.0\\text{ KiB} < 64\\text{ KiB} \\quad (2.56\\times\\text{ smaller},\\; 3.5\\times\\text{ fewer spills})",
+        "explanation": "Replacing emulated `vector_size(32)` 4-wide doubles with native 128-bit `float64x2_t` under GCC 15 restores full L1I residency on Cortex-X925's 64 KiB instruction cache while keeping Apple Clang's 4-wide path intact."
+      },
+      {
+        "label": "AArch64 Runtime JIT Elimination-DAG Code Generation",
+        "latex": "\\forall k \\in \\mathcal{D}_{\\mathrm{dirty}}:\\quad x_{r_i} \\leftarrow x_{r_i} - u_{jk}\\, L_{r_i,j} \\;\\xrightarrow{\\text{AArch64 JIT}}\\; \\texttt{fmls v}_d\\texttt{.2d},\\, \\texttt{v}_L\\texttt{.2d},\\, \\texttt{v}_0\\texttt{.d[0]}",
+        "explanation": "`klu_jit_arm64_emit.h` emits straight-line AArch64 machine instructions directly into an executable `mmap` buffer for dirty elimination-tree units, bypassing sparse index indirection in both FP64 and equilibrated FP32+IR modes."
+      },
+      {
+        "label": "Heterogeneous Big.LITTLE + Asymmetric-L3 Core Priority Score",
+        "latex": "\\mathrm{Rank}(c) = \\bigl(f_{\\max}(c),\\; \\mathrm{Size}_{\\mathrm{L3}}(c),\\; c\\bigr)_{\\text{lexicographic}}, \\qquad P_{\\mathrm{SpTRSV}} \\le |\\mathcal{C}_{\\mathrm{big},\\,\\max\\text{L3}}|",
+        "explanation": "Sorting allowed CPUs by peak frequency (`cpuinfo_max_freq`) and shared L3 capacity places Latency-bound `SpTRSV` and small-circuit teams inside N1X's 5-core Cortex-X925 Cluster-1 (`16 MiB` L3) before expanding to Cluster-0 (`8 MiB` L3) and Cortex-A725 cores."
+      }
+    ],
+    "mechanism_steps": [
+      "Adjust `B4A_W` selection in `bsim4_apple_core.h` to default Linux/GCC to native `2`-wide `float64x2_t` while preserving `4`-wide on Apple Clang; prune redundant `fdiv` and unused poly-depletion blocks.",
+      "Port `experiment-1T`/`MT` device optimizations onto ARM64: add `bsim4_lut_arm64.h` (2D Bicubic Hermite Digital LUT), `bsim4_arm64_fp32.h` (4-wide NEON FP32 RHS-only), derivative-free FP64 `bsim4_apple_eval_batch_rhs_only`, Step0 Delta-Stamp, Zero-TLS Direct Atomic+Rail stamping, and 2nd-order Taylor L1/L2 cache matching (`avxBypassTol = 15 uV`).",
+      "Implement `src/maths/KLU/klu_jit_arm64_emit.h` (706 lines) targeting AArch64 FP64/FP32/NEON machine code, wire it into `klu_jit_x64.c` with 2 MiB X925 L2 tier cutoffs and sorted `off_col_rows`, and add NEON loops to `klu_dd.h`, `klu_refactor.c`, `klu_sptrsv.c`, and `klusmp.c`.",
+      "Vectorize batched multi-frequency AC SpMV (`acan.c`) and Newton convergence/norm checks (`niconv.c`, `niiter.c`) with ARM64 NEON intrinsics.",
+      "Add sysfs-driven CPU ranking, fork-safe constructor pinning, and vDSO `sched_getcpu()` affinity healing (`ngspice_arm64_heal_thread_affinity`) in `cktload.c`, clamping small circuits and `SpTRSV` to the 5-core 16 MiB-L3 big cluster and using `schedule(guided)` across heterogeneous big+LITTLE teams."
+    ],
+    "invariants": "Native AArch64 JIT code buffers flush instruction caches (`__builtin___clear_cache`) before execution and preserve exact IEEE-754 elimination order (`sorted off_col_rows` fixes multi-BTF permutation consistency). Affinity healing checks `sched_getcpu()` via Linux vDSO in $\\sim 2\\text{ ns}$ and only issues `sched_setaffinity` on actual core mismatch, remaining fork-safe for `control_par_foreach.h` and `dctran_parareal.h`.",
+    "citations": [
+      {
+        "authors": "Timothy A. Davis and Ekanathan Palamadai Natarajan",
+        "title": "Algorithm 907: KLU, A Direct Sparse Solver for Circuit Simulation Problems",
+        "venue": "ACM Transactions on Mathematical Software (TOMS), Vol. 37, No. 3, Article 36",
+        "year": 2010,
+        "url": "https://doi.org/10.1145/1824801.1824814",
+        "note": "Provides the Gilbert-Peierls sparse LU elimination structure compiled into native AArch64 machine code by `klu_jit_arm64_emit.h`."
+      },
+      {
+        "authors": "C. D. Polychronopoulos and D. J. Kuck",
+        "title": "Guided Self-Scheduling: A Practical Scheduling Scheme for Parallel Supercomputers",
+        "venue": "IEEE Transactions on Computers, Vol. C-36, No. 12, pp. 1425–1439",
+        "year": 1987,
+        "url": "https://doi.org/10.1109/TC.1987.5009495",
+        "note": "Introduces guided loop scheduling, used here to dynamically load-balance heterogeneous 4.0 GHz Cortex-X925 and 2.8 GHz Cortex-A725 cores."
+      }
+    ]
+  },
+  "ed96b7f50": {
+    "algorithm_overview": "Even after Phase 2 (`a9272c4bc`), ARM64 `exp_fast` mode trailed Zen 5 `bsim4_avx512_glue.h` because several digital-circuit classification, LUT-eligibility, and multirate-latency paths remained x86-only. Commit `ed96b7f50` closes 100% of those `exp_fast` parity gaps in `bsim4_apple_glue.h`, `bsim4_apple_core.h`, and `bsim4_lut_arm64.h` while leaving standard strict mode (`CKTexpFast == 0`) byte-for-byte unchanged.\n\nFirst, `ensureAvxPack` now populates the global digital-node rail bitmap `g_exp_rail_flags` (marking NMOS rail bit `1u`, PMOS rail bit `2u`, and UIC medium digital/analog node bits `8u`/`16u`), unlocking the digital-node fast paths already present in `niconv.c`, `niiter.c`, and `dctran.c`. Second, DC supply-rail discovery and 2D Bicubic Hermite Digital LUT geometry classification are hoisted ahead of group sorting so `sameGroupKey` cleanly separates digital vs. analog instances into distinct SIMD batches (`is_dig` split). Full post-PEX LUT eligibility parity is added: diode-mirror gate filtering, complementary NMOS/PMOS verification, `allow_pex_lut` (`is_pex_sb_dig`/`is_pex_db_lut`), trap-tunneling guard `tt_lut_allow`, multiplicity threshold `m_sum >= min_hm`, per-instance `lut_geom_id` stored inside `BSIM4AppleStamp` padding, symmetric-LUT $\\pm 5\\times 10^{-4}\\text{ V}$ zero-crossing tolerance, and source-to-drain (`S->D`) prototype mirroring for PEX drain-bulk-tied standard cells.\n\nThird, `ed96b7f50` wires `exp_fast_mode = 2` (`160 uV` rail / `35 uV` active bypass thresholds) into `instCacheMatch` for both full-load L1/L2 stationary caches and cross-step RHS-only Chord checks. Fourth, digital `latentSync` reaches full Zen 5 parity: `isAnalogNode` wake/snap tolerance guards, digital multipliers (`dig_mult` $15\\times$/$5\\times$ with $8\\times 10^{-10}$ current floor), `lat_ef = 2`, new-step `cqb`/`cqg`/`cqd` capacitive-current checks, bounded linear charge/current re-anchoring, and automatic `KLUmatrixStep0Valid` invalidation upon block freeze. On N1X Cortex-X925, this achieves 7/7 golden PASS and already beats AMD EPYC 9B45 `exp_fast` on 5 of 7 single-core decks even prior to PGO.",
+    "equations": [
+      {
+        "label": "Two-Tier Digital vs. Analog Bypass & Latent Wake Criterion (`exp_fast_mode = 2`)",
+        "latex": "\\bigl|\\Delta V_t\\bigr| \\le \\varepsilon_{\\mathrm{bypass}}(n) = \\begin{cases} 160\\,\\mu\\mathrm{V}, & n \\in \\mathcal{R}_{\\mathrm{rail}} \\;(\\text{quiescent rail-clamped digital}) \\\\ 35\\,\\mu\\mathrm{V}, & n \\in \\mathcal{D}_{\\mathrm{act}} \\;(\\text{active digital transition}) \\\\ \\varepsilon_{\\mathrm{std}}, & n \\in \\mathcal{A}_{\\mathrm{ana}} \\;(\\text{precision analog, strict guard}) \\end{cases}",
+        "explanation": "Populating `g_exp_rail_flags` and splitting `sameGroupKey` on `is_dig` enables aggressive bypass and `latentSync` tolerances exclusively on classified digital CMOS nodes while preserving strict FP64 analog convergence on VCO, ADC, and op-amp nodes."
+      },
+      {
+        "label": "Post-PEX Bicubic Hermite Digital LUT Mirroring Symmetry",
+        "latex": "I_{\\mathrm{ds}}^{\\mathrm{LUT}}(V_{\\mathrm{gs}}, V_{\\mathrm{ds}} < 0) = -I_{\\mathrm{ds}}^{\\mathrm{LUT}}\\bigl(V_{\\mathrm{gs}} - V_{\\mathrm{ds}},\\, -V_{\\mathrm{ds}}\\bigr) \\quad (\\text{for } |V_{\\mathrm{ds}}| > 5\\times 10^{-4}\\text{ V})",
+        "explanation": "Source-drain prototype mirroring with a $\\pm 0.5\\text{ mV}$ zero-crossing guard allows post-extraction drain-bulk-tied (`is_pex_db_lut`) standard-cell transistors to share compact 2D Bicubic Hermite lookup tables without duplicating inverted-bias grids."
+      }
+    ],
+    "mechanism_steps": [
+      "Populate `g_exp_rail_flags` (`1u` NMOS rail, `2u` PMOS rail, `8u`/`16u` UIC medium digital/analog flags) in `bsim4_apple_glue.h` so `niconv.c`, `niiter.c`, and `dctran.c` engage their `exp_fast` digital fast paths on ARM64.",
+      "Hoist DC rail discovery and 2D Hermite LUT classification ahead of group sorting, split `sameGroupKey` on `is_dig`, store `lut_geom_id` inside existing `BSIM4AppleStamp` padding, and implement diode-mirror, complementary-pair, `allow_pex_lut`, `tt_lut_allow`, and `S->D` prototype mirroring.",
+      "Compute and wire `exp_fast_mode = 2` (`160 uV` rail / `35 uV` active) into `instCacheMatch` for full-load L1/L2 and cross-step RHS-only cache lookups.",
+      "Complete digital `latentSync` parity with `isAnalogNode` wake/snap guards, `dig_mult` ($15\\times/5\\times$, $8\\times 10^{-10}$ floor), new-step `cqb`/`cqg`/`cqd` checks, bounded charge/current re-anchoring, and `KLUmatrixStep0Valid` invalidation on freeze."
+    ],
+    "invariants": "When `CKTexpFast == 0`, every newly added rail flag, LUT table, relaxed threshold, and digital `latentSync` multiplier is completely bypassed, yielding zero regression in standard mode. Analog nodes are strictly shielded via `isAnalogNode` and `is_dig` batch separation; verified 7/7 golden PASS on N1X Cortex-X925 `exp_fast` (outperforming EPYC 9B45 on 5/7 decks before PGO).",
+    "citations": [
+      {
+        "authors": "F. N. Fritsch and R. E. Carlson",
+        "title": "Monotone Piecewise Cubic Interpolation",
+        "venue": "SIAM Journal on Numerical Analysis, Vol. 17, No. 2, pp. 238–246",
+        "year": 1980,
+        "url": "https://doi.org/10.1137/0717021",
+        "note": "Underlies the $C^1$-continuous 2D Bicubic Hermite MOSFET current/charge surrogate tables (`bsim4_lut_arm64.h`) extended here to post-PEX standard cells."
+      },
+      {
+        "authors": "N. B. G. Rabbat, A. L. Sangiovanni-Vincentelli, and H. Y. Hsieh",
+        "title": "A Multilevel Newton Algorithm with Macromodeling and Latency for the Analysis of Large-Scale Nonlinear Circuits in the Time Domain",
+        "venue": "IEEE Transactions on Circuits and Systems, Vol. CAS-26, No. 9, pp. 733–741",
+        "year": 1979,
+        "url": "https://doi.org/10.1109/TCS.1979.1084693",
+        "note": "Establishes the temporal latency exploitation and re-anchoring criteria realized in ARM64 digital `latentSync`."
+      }
+    ]
+  },
+  "c33a54704": {
+    "algorithm_overview": "Driven by empirical hardware microbenchmarking on NVIDIA N1X (`10x Cortex-X925 + 10x Cortex-A725`, documented in `SIMD_6x128_N1X_FINDINGS.md`), commit `c33a54704` re-architects BSIM4, KLU, and NI across 15 files (+10,225 lines) around six silicon-verified microarchitectural properties of Cortex-X925: (1) **6 unified 128-bit FP/FMA/ASIMD pipes** (`V0..V5`, delivering `24 FP64 FLOPs/cycle = 96 GFLOP/s/core`, vs 2 pipes on Cortex-A725), meaning prior `2x128b` left 71–83% of X925 idle; (2) **4x 128-bit L1D loads (`64 B/cyc`) run FREE alongside 6x FMA** (`8.76–8.89 ops/cyc`), making `.rodata` constant reloads strictly superior to pinning constants in registers; (3) a **$2\\times$ same-cache-line 128-bit store hazard** on X925 (`6.00` vs `3.06 cyc`), favoring 32-byte `stp q, q` across distinct cache lines; (4) **inline hardware SVE `FEXPA`** (`fexpa z.d, z.d`, $\\le 1$ ULP, `1.62 cyc/FP64-lane` on X925 and `3.90 cyc/lane` on A725—$1.9\\text{–}2.3\\times$ faster and $2.54\\times$ smaller than degree-13 NEON `b4a_exp2` with zero register moves because `z0..z31` alias `v0..v31`); and (5) a hard **`1.0 op/cyc` `umov`/`ins v.d[1]` cross-domain bottleneck**.\n\nIn **Stream B (BSIM4)**, rather than widening the monolithic 1,400-line BSIM4 loop to `6x128b` (which would catastrophically overflow AArch64's 32 vector registers and 64 KiB L1I), `bsim4_soa12_arm64.h` and `bsim4_soa12_stages.h` introduce a **9-Stage Fissioned L1D-Resident SoA Kernel** (`BSIM4Soa24`, $B \\le 24$, `nv <= 12` `float64x2_t`, `192 B = 3` cache lines per field to eliminate same-CL store hazards) paired with vectorized `b4s_s3c_vec_l2_assemble` and `noinline` 3x-unrolled SVE `FEXPA` (`b4s_exp_arr`, `0` spills) and 2x-unrolled `b4s_log_arr` (`0` spills). This cuts full-load 128-bit NEON stack spills **$15.6\\times\\text{–}23.3\\times$** (`747 -> 48` same-`pParam` / `32` super-group) with `INS.d = 0` and $\\le 3.5\\times 10^{-14}$ parity. Dual-instantiated `_sg` mixed-`pParam` stages with 33-bit `fmask` super-group tail pooling (`B4S_MAX_SG = 8`) raise `>=12`-device batch coverage from `24–65%` to `85.6–99.6%` in `exp_fast`. Complementing this, `bsim4_lut_arm64.h` eliminates **100% of spills** (`71 -> 0` Q-spills across all 16 LUT functions) with chunk=12 (`6x128b`) batched evaluation, `bsim4_arm64_fp32.h` introduces fissioned $B=24$ (`6x float32x4_t`) FP32 RHS-only evaluation (`106 -> 19` spills, $1.28\\times$ microbench), `bsim4_soa12_eval_batch_rhs_only` cuts FP64 RHS-only spills `112 -> 4` (`-24.7 KiB` L1I), and `truncAvx` drops `221 -> 18` spills.\n\nIn **Streams K1 & K2 (KLU & NI)**, `klu_jit_arm64_emit.h` adds fused `emit_a64_scatter_run` and `emit_a64_scale_run` (`6x/4x/2x/1x` `LDP+FMLS+STP` with zero redundant `MOV`s—$1.83\\times$ smaller JIT code and $1.21\\times$ faster L1D scatter at `0.313 cyc/FP64`, 80% of X925's store limit) plus 6-accumulator Belady row-dot `sptrsv_fn`. Tier-B `FLAT_CSC`/`FLAT_CSR`, `klu_refactor.c` ($1.91\\times$ scatter), `klu_dd.h`, `niconv.c`, and `niiter.c` all widen cleanly to `6x128b` with **0 stack spills**. Most notably, `klu_sptrsv.c` replaces `ins v.d[1]`-bound NEON gather packing with **12 independent scalar FP64 accumulators** (`0 ins`, driving all 6 FP pipes at $2\\times$ ILP) plus a `6x128b` contiguous-run fast path and lean `deg < 12` scalar short-row path—achieving a **$3.05\\times$** gather-dot speedup (`119.5 -> 39.2 ns`). With 2-stage LTO+PGO, N1X Cortex-X925 reaches **`103.85x` 1c Probe (`2.31s` `exp_fast`)** and **`72.71x` 1c Hero (`8.62s`, #1 single-core Hero overall)**, plus **`28.66x` `std` KLU** and **`21.48s` MT Hero @ 20t**.",
+    "equations": [
+      {
+        "label": "Hardware SVE `FEXPA` Range-Reduced Exponential ($\\le 1$ ULP)",
+        "latex": "z = \\operatorname{fma}\\!\\left(x,\\, \\tfrac{1}{\\ln 2},\\, \\tfrac{3}{2}\\cdot 2^{46} + 1023\\right), \\quad \\mathrm{scale} = \\texttt{fexpa}(z) = 2^{k}\\cdot 2^{j/64}, \\quad r = x - n\\,\\ln 2_{\\mathrm{hi}} - n\\,\\ln 2_{\\mathrm{lo}}",
+        "explanation": "A single SVE `fexpa z.d, z.d` instruction replaces the 64-entry table gather and exponent bit-shift, reducing $|r| \\le \\frac{\\ln 2}{128} \\approx 5.4\\times 10^{-3}$ so a 5th-degree Estrin polynomial $e^x \\approx \\mathrm{scale}\\cdot(1 + r + r^2(c_2 + c_3 r + r^2(c_4 + c_5 r)))$ achieves $\\le 1$ ULP in `1.62 cyc/FP64-lane` on X925 (`0` spills)."
+      },
+      {
+        "label": "Fissioned `BSIM4Soa24` L1D Tile & Zero-Spill Register Budget",
+        "latex": "\\mathrm{Regs}_{\\mathrm{live}}(\\text{stage } s) \\le 4 \\times 6 = 24 < 32, \\qquad \\mathrm{Stride}_{\\mathrm{SoA}} = 24 \\times 8\\text{ B} = 192\\text{ B} = 3 \\times 64\\text{ B CL}",
+        "explanation": "Fissioning BSIM4 into 9 compact `noinline` stages keeps live 6x128-bit vectors under AArch64's 32-register budget (slashing Q-spills `747 -> 48/32`) while aligning every intermediate array to 3 full cache lines to avoid X925's $2\\times$ same-CL store penalty."
+      },
+      {
+        "label": "Zero-`INS` 12-Accumulator Sparse Gather-Dot (`klu_sptrsv.c`)",
+        "latex": "\\sum_{p} A_{p}\\, x_{c_p} = \\sum_{q=0}^{11} s_q, \\qquad s_q \\mathrel{+}= A_{p+q}\\, x_{c_{p+q}} \\quad (0\\text{ }\\texttt{ins v.d[1]},\\; 6\\text{ FP pipes} \\times 2\\text{-cyc }\\texttt{fmadd}\\text{ lat})",
+        "explanation": "Avoiding `ins v.d[1]` (capped at `1.0 op/cyc` on X925) and unrolling 12 independent scalar FP64 accumulators saturates all 6 unified FP pipes on sparse indirect gathers, accelerating `klu_csr_dot` by $3.05\\times$ (`119.5 -> 39.2 ns`)."
+      },
+      {
+        "label": "Tier-A AArch64 Fused `6x128b` Contiguous Scatter Emission",
+        "latex": "\\text{12 FP64 updates: } 3\\,\\texttt{LDP q}\\,(X) + 3\\,\\texttt{LDP q}\\,(L) + 6\\,\\texttt{FMLS.2d} + 3\\,\\texttt{STP q}\\,(X) = 15\\text{ insns} \\;\\;(\\text{vs } 30\\text{ prior})",
+        "explanation": "Eliminating redundant `MOV Vd, VTMP` and pairing contiguous vector loads/stores cuts Tier-A JIT code size by $1.83\\times$ and reaches `0.313 cyc/FP64` (80% of X925's 2-store/cycle silicon limit)."
+      }
+    ],
+    "mechanism_steps": [
+      "Characterize Cortex-X925 (`cpu15`, 4.002 GHz) and Cortex-A725 (`cpu10`, 2.804 GHz) execution pipes, chain scaling, mixed-pipe contention, and `exp`/`log` ULP/cycle profiles, recording full tables in `SIMD_6x128_N1X_FINDINGS.md`.",
+      "Replace `b4a_exp2` with inline SVE `FEXPA` (`b4a_exp2_fexpa`, guarded by `__ARM_FEATURE_SVE` with NEON deg-13 fallback), mark `evalAppleGroupList*` `noclone`, and refactor `truncAvx` (`TerrParams` + `noinline` `terrPairNeon`, Q-spills `221 -> 18`).",
+      "Implement 9-stage fissioned `BSIM4Soa24` (`bsim4_soa12_arm64.h`, `bsim4_soa12_stages.h`) + vectorized `b4s_s3c_vec_l2_assemble` + dual-instantiated `_sg` mixed-`pParam` stages with 33-bit `fmask` `SgTailPool` pooling (`B4S_MAX_SG = 8`).",
+      "Refactor `bsim4_lut_arm64.h` to 0 Q-spills across all 16 functions with chunk=12 (`6x128b`) batched evaluation, add `BSIM4F32Soa24` $B=24$ FP32 RHS-only in `bsim4_arm64_fp32.h`, and add 4-stage FP64 RHS-only `bsim4_soa12_eval_batch_rhs_only`.",
+      "Upgrade `klu_jit_arm64_emit.h` with `a64_ldp_q_imm`/`a64_stp_q_imm`, fused `emit_a64_scatter_run`/`emit_a64_scale_run` (`6x/4x/2x/1x`), and 6-accumulator Belady `emit_row_dot_into_reg`; widen Tier-B `FLAT_CSC`/`FLAT_CSR` (`klu_jit_x64.c`), `klu_refactor.c`, `klu_dd.h`, `niconv.c`, and `niiter.c` to `6x128b` with 0 stack spills.",
+      "Replace `ins`-bound NEON gathers in `klu_sptrsv.c` with 12-accumulator scalar gather-dot + `6x128b` contiguous fast-path + lean `deg < 12` short-row path (reverting `acan.c` `ac_v12d` back to `ac_v8d` after honest negative-finding evaluation)."
+    ],
+    "invariants": "Verified bit-exact / machine-epsilon across every kernel: Tier-A JIT 86/86 standalone unit tests PASS (`max_err = 0.0`, `v23/v30 = 0`), BSIM4 `BSIM4Soa24` parity $\\le 3.5\\times 10^{-14}$ (`INS.d = 0`), FP64 RHS-only $\\le 5.8\\times 10^{-16}$, Digital LUT $\\le 6.4\\times 10^{-18}$ (bit-exact RHS-only), and `klu_csr_dot` `max_rel_err = 6.98e-16`. Full 2-stage LTO+PGO (`-ffp-contract=off`) passes 40/40 single-core runs (`N1X-X925` `exp_fast` 5-probe geomean `2.3117s` = `103.85x`, `sar12_hero` `8.62s` = `72.71x` [#1 overall], `std` KLU `8.3762s` = `28.66x`), 49/49 multi-core runs (`2t..20t`, `21.48s` Hero @ 20t), and SLS #1 parity (`<= 7.85e-04`).",
+    "citations": [
+      {
+        "authors": "Arm Limited",
+        "title": "Arm Scalable Vector Extension (SVE) and SVE2 Architecture Specification — FEXPA Instruction",
+        "venue": "Arm Architecture Reference Manual Supplement, DDI 0584 / DDI 0602",
+        "year": 2023,
+        "url": "https://developer.arm.com/documentation/ddi0602/latest/SVE-Instructions/FEXPA--Floating-point-exponential-accelerator-",
+        "note": "Defines the hardware `FEXPA` 64-entry $2^{j/64}$ lookup instruction exploited in `b4a_exp2_fexpa` for $1.62\\text{ cyc/lane}$ $\\le 1$-ULP FP64 exponentials."
+      },
+      {
+        "authors": "Arm Limited",
+        "title": "Arm Cortex-X925 and Cortex-A725 Core Software Optimization Guides",
+        "venue": "Arm Developer Documentation",
+        "year": 2024,
+        "url": "https://developer.arm.com/Processors/Cortex-X925",
+        "note": "Documents the ARMv9.2-A microarchitecture whose 6x128-bit ASIMD execution width (X925) vs 2x128-bit width (A725) was empirically mapped in `SIMD_6x128_N1X_FINDINGS.md`."
+      },
+      {
+        "authors": "Ping Tak Peter Tang",
+        "title": "Table-Driven Implementation of the Exponential Function in IEEE Floating-Point Arithmetic",
+        "venue": "ACM Transactions on Mathematical Software (TOMS), Vol. 15, No. 2, pp. 144–157",
+        "year": 1989,
+        "url": "https://doi.org/10.1145/63522.214389",
+        "note": "Establishes the $2^k \\cdot 2^{j/N}$ table-driven range reduction and split-$\\ln 2$ (`ln2_hi` + `ln2_lo`) error analysis implemented via hardware `FEXPA`."
+      }
+    ]
+  },
+  "35ce4b14f": {
+    "algorithm_overview": "Commit `35ce4b14f` appends Section 9 to `SIMD_6x128_N1X_FINDINGS.md`, recording the complete, apples-to-apples 2-stage LTO+PGO (`gcov=0`, `-ffp-contract=off`, 1,492 `.gcda` profiles) verification results for `opt/AHJ11488B@c33a54704` across all 40 single-core configurations (Cortex-X925 `cpu15` and Cortex-A725 `cpu10`, `exp_fast` + `std` KLU + `std` Sparse) and SLS #1 (`10t`/`20t`).\n\nCrucially, the side-by-side comparison between 6-pipe Cortex-X925 and 2-pipe Cortex-A725 provides direct empirical validation of the silicon pipeline model: on Cortex-X925, the 6x128-bit fissioned architecture accelerates `exp_fast` geomean from `2.47s -> 2.3117s` (`1.07x`, `sdm16` `1.18x` wall / `1.28x` load, `pll_ring` `1.16x`, `sar12_hero` `8.62s` #1 overall) and `std` KLU geomean from `9.07s -> 8.3762s` (`1.084x`, `28.66x` vs Stock), whereas on 2-pipe Cortex-A725 the SoA tile staging adds a modest `+1.6% / +2.1%` overhead outside `sdm16` and KLU factor. This quantitative divergence directly motivated the hybrid per-CPU runtime dispatch (`X925 -> BSIM4Soa24`, `A725 -> B4A_W=2`) later built into `opt/universal`.",
+    "equations": [
+      {
+        "label": "X925 vs. A725 Architectural Scaling Validation",
+        "latex": "S_{\\mathrm{X925}}^{\\mathrm{6\\times 128b}} = \\frac{9.07\\text{ s}}{8.376\\text{ s}} = 1.084\\times \\;(\\text{std}),\\; \\frac{2.47\\text{ s}}{2.312\\text{ s}} = 1.07\\times \\;(\\text{exp\\_fast}), \\qquad \\frac{T_{\\mathrm{A725}}^{\\mathrm{SoA24}}}{T_{\\mathrm{A725}}^{\\mathrm{W2}}} \\approx 1.016\\text{–}1.021",
+        "explanation": "Confirming that 6x128-bit fissioned tiles strictly benefit 6-pipe Cortex-X925 while 2-pipe Cortex-A725 prefers the lean 2-wide NEON kernel establishes the empirical basis for per-CPU-class hybrid dispatch."
+      }
+    ],
+    "mechanism_steps": [
+      "Document 40/40 single-core LTO+PGO timings and golden parity metrics for `N1X-X925` (`cpu15`, 4.004 GHz) and `N1X-A725` (`cpu10`, 2.808 GHz) in Section 9.1 and 9.2 of `SIMD_6x128_N1X_FINDINGS.md`.",
+      "Record SLS #1 (`soc_tinycoral_io_sram_ecg`, 1.10M eqns) `10t`/`20t` per-iteration load improvements (`36.2 -> 35.8` and `31.8 -> 30.9 ms/iter`) and `10t` vs `20t` parity (`7.85e-04`) in Section 9.3.",
+      "Distill five verified silicon engineering lessons (pipe measurement, fissioned SoA + `FEXPA`, zero-`ins` 12-acc gather-dot, `LDP`/`STP` Tier-A JIT, and `ac_v8d` footprint alignment) in Section 9.4."
+    ],
+    "invariants": "Documentation-only commit (+39/-1 lines in `SIMD_6x128_N1X_FINDINGS.md`); zero executable code changes. All reported timings are backed by verified 40/40 single-core (`all_ok=True`) and 2/2 SLS #1 benchmark logs.",
+    "citations": [
+      {
+        "authors": "Samuel Williams, Andrew Waterman, and David Patterson",
+        "title": "Roofline: An Insightful Visual Performance Model for Multicore Architectures",
+        "venue": "Communications of the ACM, Vol. 52, No. 4, pp. 65–76",
+        "year": 2009,
+        "url": "https://doi.org/10.1145/1498765.1498785",
+        "note": "Frames the compute-pipe vs. cache-footprint trade-off contrasting 6-pipe Cortex-X925 against 2-pipe Cortex-A725."
+      }
+    ]
+  },
+  "029ebbaed": {
+    "algorithm_overview": "Across five weeks of rapid optimization across x86-64 Zen 4/5, Apple Silicon M1–M6, Apple Metal 4, NVIDIA CUDA, and NVIDIA N1X, `ngspice-sf-mirror` accumulated 9 custom branches (`feat/spectre-compat` + 8 `opt/*` branches) touching 232 unique files. Commit `029ebbaed` adds `OPT_BRANCH_UNIFICATION_SURVEY.md` (450 lines), synthesizing a comprehensive 4-slice read-only architectural audit across every custom branch relative to upstream `ngspice-47` (`a80f6e3e9`).\n\nExact git-DAG ancestry analysis revealed a pivotal structural simplification: 6 of the 9 branches already form a strict linear chain (`feat/spectre-compat` $\\rightarrow$ `opt/zen4-transient` $\\rightarrow$ `opt/experiment-1T` $\\rightarrow$ `opt/experiment-MT` $\\rightarrow$ `opt/domain-decomposite` $\\rightarrow$ `opt/AHJ11488B`), meaning collapsing all 9 branches reduces to unifying just **4 leaf tips** (`opt/AHJ11488B` plus `opt/apple-silicon-transient`, `opt/apple-silicon-gpu`, and `opt/cuda`), with only 26 true 3-way conflict files. The survey catalogs all 28 orthogonal optimization features (`F01..F28`) and 60+ variants, documents 18 concrete build-orthogonality and portability hazards (such as `NGSPICE_OPT_GENERAL=0` compile failures, `ms_dig_part.c` `--disable-xspice` breaks, global `CUDA_LIBS` leaks, hardcoded N1X `5t`/`10t` clamps, and 7 conflicting `getenv()` naming/polarity conventions across 149 calls), and lays out the orthogonal flag algebra and 7-PR consolidation roadmap.",
+    "equations": [
+      {
+        "label": "Branch-Unification Leaf Reduction & Boolean Kernel Dispatch Algebra",
+        "latex": "\\mathcal{B}_{\\mathrm{all}}\\; (9\\text{ branches}) \\;\\equiv\\; \\bigcup_{b \\in \\{\\text{AHJ11488B},\\, \\text{apple-tran},\\, \\text{apple-gpu},\\, \\text{cuda}\\}} \\mathrm{Anc}(b), \\qquad \\mathrm{Emit}(k) = \\texttt{NGSPICE\\_OPT\\_}\\!f \\;\\land\\; \\texttt{ARCH\\_}\\!c",
+        "explanation": "Proving that 5 branches are strict linear ancestors of `opt/AHJ11488B` collapses unification to 4 leaves, while factoring compile-time guards into orthogonal feature $\\times$ architecture conjunctions guarantees every feature toggles cleanly on every target."
+      }
+    ],
+    "mechanism_steps": [
+      "Audit all 9 custom branches against `master@a80f6e3e9`, quantifying commit counts, file overlaps, 10 single-branch unique files, and 26 true 3-way conflict files.",
+      "Catalog 28 orthogonal optimization features (`F01..F28`) across Frontend, Devices, Analysis, Linear Solvers, and Hardware Accelerators.",
+      "Enumerate 18 verified build-orthogonality, packaging, and portability hazards plus 7 legacy `getenv()` naming/polarity discrepancies.",
+      "Propose the orthogonal flag algebra, 8 user-facing task profiles, and a 7-PR phased consolidation roadmap."
+    ],
+    "invariants": "Read-only architectural survey (`OPT_BRANCH_UNIFICATION_SURVEY.md`, +450 lines); zero source-code modifications. Every hazard and file count was verified directly against the 4 leaf git trees.",
+    "citations": [
+      {
+        "authors": "David L. Parnas",
+        "title": "On the Criteria To Be Used in Decomposing Systems into Modules",
+        "venue": "Communications of the ACM, Vol. 15, No. 12, pp. 1053–1058",
+        "year": 1972,
+        "url": "https://doi.org/10.1145/361598.361623",
+        "note": "Information-hiding modularity principles guiding the separation of orthogonal feature flags from hardware ISA and platform topology."
+      }
+    ]
+  },
+  "4ef72d730": {
+    "algorithm_overview": "Commit `4ef72d730` refactors `OPT_BRANCH_UNIFICATION_SURVEY.md` (+261/-129 lines) to sharpen the initial unification proposal into a clean **3-Layer Orthogonal Architecture** that strictly separates silicon ISA, machine topology, and simulation algorithms:\n\n- **Layer 1 (Core Microarchitecture & Accelerator ISA — `--with-arch`, `--enable-accel-*`)**: Pure CPU core classes (`ARCH_ZEN4`, `ARCH_ZEN5`, `ARCH_CORTEX_X925`, `ARCH_CORTEX_A725`, `ARCH_APPLE_SUPER`, etc.) and orthogonal accelerators (`ACCEL_APPLE_SME2`, `ACCEL_APPLE_METAL4`, `ACCEL_CUDA_SM`) with ISO C99-safe derived predicates (`ARCH_HAS_AVX512`, `ARCH_HAS_6X128_PIPES`, `ARCH_HAS_SVE_FEXPA`). Crucially, Layer 1 never names a SoC product and never forces an optimization ON by itself.\n- **Layer 2 (Platform, Cluster & NUMA Topology — `--with-platform`, `--with-hwloc=auto`)**: Compositional cluster/CCD/DSU blocks (`CLUSTER_ELDORA`, `CLUSTER_HALF_N1X_C0/C1`, `CLUSTER_APPLE_M6_SP/E`) and `OPT_NPS1/2/4` NUMA descriptors overridden at runtime by live `libhwloc` / Linux sysfs / macOS `sysctl` discovery—eliminating every hardcoded platform thread clamp.\n- **Layer 3 (24 Platform-Agnostic Feature Flags — `--enable-opt-*`)**: Pure `NGSPICE_OPT_*` toggles dispatched via `NGSPICE_OPT_<F> && ARCH_<C>`, guaranteeing the strict scalar invariant (`NGSPICE_OPT_SIMD=0` compiles 100% scalar on every core and platform) and supporting 8 user-facing runtime task profiles.",
+    "equations": [
+      {
+        "label": "3-Layer Orthogonal Configuration Factorization",
+        "latex": "\\mathrm{Config} = \\underbrace{\\bigl(\\mathrm{ARCH}_*,\\, \\mathrm{ACCEL}_*\\bigr)}_{\\text{Layer 1: Core/Accel ISA}} \\;\\times\\; \\underbrace{\\bigl(\\mathrm{PLAT}_*,\\, \\mathcal{T}_{\\mathrm{live}}(\\text{hwloc/OS})\\bigr)}_{\\text{Layer 2: Cluster/NUMA Topology}} \\;\\times\\; \\underbrace{\\bigl(\\{\\mathrm{OPT}_i\\}_{i=1}^{24},\\, \\pi_{\\mathrm{profile}}\\bigr)}_{\\text{Layer 3: Features \\& Runtime Profile}}",
+        "explanation": "Decoupling SoC topology (Layer 2) from core ISA (Layer 1) and algorithmic features (Layer 3) allows one binary to support heterogeneous multi-core-class CPUs, arbitrary NPS1/2/4 BIOS NUMA splits, and clean scalar fallbacks."
+      }
+    ],
+    "mechanism_steps": [
+      "Split the survey's original platform axis into Layer 1 (pure core microarchitecture `ARCH_*` + orthogonal `ACCEL_*`) and Layer 2 (compositional `PLAT_*` cluster/NPSx descriptors + live `libhwloc`/sysfs/`sysctl` runtime discovery).",
+      "Formalize the 24-flag Layer 3 `NGSPICE_OPT_*` catalog, `ARCH_IS_MULTI_CORE_CLASS` hybrid runtime dispatch rules, and the strict `--disable-opt-simd` scalar invariant.",
+      "Specify the `KLUDenseTailOps` vtable interface so Apple SME2, Metal 4, and NVIDIA CUDA plug cleanly into `klu_refactor.c` without cross-backend coupling."
+    ],
+    "invariants": "Architecture specification document (`OPT_BRANCH_UNIFICATION_SURVEY.md`); directly serves as the blueprint implemented in Wave U1 (`986515fbb`) and `opt/universal` (`4bc5d562d`).",
+    "citations": [
+      {
+        "authors": "François Broquedis, Jérôme Clet-Ortega, Stéphanie Moreaud, Nathalie Furmento, Brice Goglin, Guillaume Mercier, Samuel Thibault, and Raymond Namyst",
+        "title": "hwloc: A Generic Framework for Managing Hardware Affinities in HPC Applications",
+        "venue": "18th Euromicro Conference on Parallel, Distributed and Network-Based Processing (PDP 2010), pp. 180–186",
+        "year": 2010,
+        "url": "https://doi.org/10.1109/PDP.2010.67",
+        "note": "Defines the portable hierarchical hardware topology discovery model adopted as Layer 2's primary runtime discovery backend."
+      }
+    ]
+  },
+  "5154fb506": {
+    "algorithm_overview": "During Super-Large-Scale (SLS #2, `soc_tinycoral_ecg_1p18m_probe`, 1.18M MOSFETs / 1.35M equations) validation of `c33a54704`, profiling uncovered a mysterious **thread-count-invariant `+79s` serial stall inside `CKTload`** (`+80.7s @ 2t`, `+78.9s @ 5t`, `+78.7s @ 10t`, `+79.1s @ 20t`) that never appeared on SLS #1 (735K MOSFETs). Commit `5154fb506` diagnoses and eliminates this catastrophic $O(N \\cdot C)$ setup bottleneck identically in both `bsim4_apple_glue.h` (ARM64) and `bsim4_avx512_glue.h` (x86-64).\n\nRoot-cause analysis inside `ensureAvxPack` revealed two compounding bugs in the 2D Hermite digital-LUT geometry hash table (`hkeys[]`): (1) rail discovery, temporary array allocation (`instGeomId`, `instIsDig`, `instSymLut`), and hash insertion ran **unconditionally even in `std` mode (`ckt->CKTexpFast == 0`)**, where the LUT is never used; and (2) the open-addressing hash table capped its capacity at `hcap = 65536` with an unbounded linear probe (`for (pr = 0; pr < hcap; pr++)`). Because `chip_top_xtor.spice` contains more than `65,536` distinct post-PEX `(model, L, W, Ad, As, Pd, Ps)` geometry tuples, the table filled to **100% load factor** (`\\alpha = 1`), forcing over a million subsequent MOSFETs to execute full-table 65,536-slot `memcmp` scans ($\\sim 7.2\\times 10^{10}$ probes = `+79s` of pure serial stall).\n\nThe fix is minimal, surgical, and mathematically airtight: (1) gate all rail/LUT classification and its heap allocations strictly on `ckt->CKTexpFast != 0 && nElig > 32` (`0.000s` overhead in `std` mode), and (2) in `exp_fast` mode, quadruple the maximum hash table capacity to `hcap <= 262144`, enforce a strict $\\alpha \\le 0.50$ load-factor ceiling (`hused < (hcap >> 1)`), and cap linear probing at `pr < 64` steps—guaranteeing strict $O(1)$ per-instance classification time on multi-million-transistor SoC decks. SLS #2 `10t` wall time dropped immediately by **`-80.12s`** (`159.68s -> 79.56s`, `load` `95.30s -> 15.38s`) and final LTO+PGO reached `79.12s @ 20t`.",
+    "equations": [
+      {
+        "label": "Open-Addressing Linear-Probing Complexity Collapse ($\\alpha \\to 1$ vs. Bounded $\\alpha \\le 0.5$)",
+        "latex": "T_{\\mathrm{old}} = \\Theta\\bigl(N_{\\mathrm{MOS}} \\cdot h_{\\mathrm{cap}}\\bigr) \\approx 7.2\\times 10^{10}\\text{ probes} \\;(\\text{+79 s}) \\;\\longrightarrow\\; T_{\\mathrm{new}} \\le N_{\\mathrm{MOS}} \\cdot \\min\\!\\left(64,\\, \\tfrac{1}{2}\\!\\left(1 + \\tfrac{1}{(1-\\alpha)^2}\\right)\\right) = O(N_{\\mathrm{MOS}})",
+        "explanation": "Bounding the load factor at $\\alpha \\le 0.5$ (`hmax_used = hcap >> 1`, `hcap <= 262144`) keeps expected unsuccessful probes at $\\le 2.5$ (and hard-caps worst-case clustering at 64 probes), eliminating the quadratic hash-saturation wall on post-PEX million-MOSFET decks."
+      }
+    ],
+    "mechanism_steps": [
+      "Gate allocation and execution of `instGeomId`, `instIsDig`, `instSymLut`, `b4*_lut_discover_rails`, and geometry hashing in `ensureAvxPack` strictly on `ckt->CKTexpFast != 0 && nElig > 32` in both `bsim4_apple_glue.h` and `bsim4_avx512_glue.h`.",
+      "Raise maximum open-addressing hash capacity from `65536` to `262144` (`while (hcap < nElig * 2 && hcap < 262144) hcap <<= 1`).",
+      "Track occupied slots `hused` against `hmax_used = hcap >> 1` (50% max load factor) and bound the linear probe loop to `pr < 64` steps so unindexed rare geometries cleanly fall back to exact BSIM4 evaluation in $O(1)$ time."
+    ],
+    "invariants": "In `std` mode (`CKTexpFast == 0`), LUT classification performs zero work and zero allocations. In `exp_fast` mode, any geometry that does not fit within the 50%-load / 64-probe budget leaves `hslot_of_inst[idx] = -1` and safely falls back to exact FP64 BSIM4 evaluation—preserving 100% numerical correctness. Eliminates `-80.12s` on SLS #2 (`1.18M` MOSFETs) with zero regression across all single-core and MT suites (6/6 SLS #1 and 6/6 SLS #2 PASS).",
+    "citations": [
+      {
+        "authors": "Donald E. Knuth",
+        "title": "The Art of Computer Programming, Volume 3: Sorting and Searching (Section 6.4: Hashing — Linear Probing)",
+        "venue": "Addison-Wesley, 2nd Edition",
+        "year": 1998,
+        "url": "https://www-cs-faculty.stanford.edu/~knuth/taocp.html",
+        "note": "Derives the exact expected probe counts $\\frac{1}{2}(1 + (1-\\alpha)^{-2})$ for linear probing and proves catastrophic degradation as load factor $\\alpha \\to 1$."
+      }
+    ]
+  },
+  "df775200e": {
+    "algorithm_overview": "Commit `df775200e` marks the final tip of `opt/AHJ11488B` by appending Section 10 to `SIMD_6x128_N1X_FINDINGS.md`, publishing the complete multi-core (`2t..20t`) and Super-Large-Scale (SLS #1, #2, #3) verification tables for `c33a54704` and `5154fb506` on NVIDIA N1X (`2-stage LTO+PGO`, `-ffp-contract=off`).\n\nAcross the full 7-thread-count $\\times$ 7-deck multi-core suite (`2t`, `4t`, `5t`, `8t`, `10t`, `15t`, `20t`), `opt/AHJ11488B` passes **49/49 first-attempt golden checks** (`20t` 5-probe geomean `4.97s`, `sar12_hero` `21.48s`, `riscv` `51.98s @ 8t`). Across SLS #1–#3 with the $O(1)$ LUT hash fix (`5154fb506`), SLS #1 (`1.10M eqns`) achieves `154.55s @ 1t` ($1.24\\times$ wall / $1.30\\times$ load vs `a9272c4bc`) scaling to `47.52s @ 20t` (6/6 PASS $\\le 7.93\\times 10^{-4}$); SLS #2 (`1.35M eqns`) reaches **`79.12s @ 20t`** (beating 64-core Zen 5 DD v9 `83.41s`, 6/6 PASS $\\le 2.87\\times 10^{-3}$); and SLS #3 (`1.35M eqns`, 50 ns) reaches `1686.58s @ 5t` and `1318.98s @ 10t`, while honestly documenting and excluding a `20t` UIC startup trajectory bifurcation on `v(analog_pad_5)` despite $1.34\\times$ faster per-iteration `fact` and $1.09\\times$ faster `load`.",
+    "equations": [
+      {
+        "label": "SLS #1 & SLS #2 End-to-End Multi-Core Scaling on NVIDIA N1X (`5154fb506`)",
+        "latex": "S_{\\text{SLS\\#1}}(20\\mathrm{t}) = \\frac{154.55\\text{ s}}{47.52\\text{ s}} = 3.25\\times, \\qquad S_{\\text{SLS\\#2}}(20\\mathrm{t}) = \\frac{196.80\\text{ s}}{79.12\\text{ s}} = 2.49\\times \\;\\;\\bigl(T_{\\text{load}}: 56.12\\text{ s} \\to 14.56\\text{ s} = 3.85\\times\\bigr)",
+        "explanation": "On 1.10M–1.35M equation post-PEX SoC netlists, `opt/AHJ11488B` scales cleanly across N1X's 10x X925 + 10x A725 cores with $3.85\\times$ device-load scaling on SLS #2 and strict waveform parity against 1-thread reference runs."
+      }
+    ],
+    "mechanism_steps": [
+      "Append Section 10.1 documenting 49/49 golden-verified multi-core (`2t..20t`) timings across all 7 benchmark decks.",
+      "Document the SLS #2 `+79s` serial hash-saturation root cause and `-80.12s` $O(1)$ fix (`5154fb506`) in Section 10.2.",
+      "Record complete SLS #1 (6/6 PASS), SLS #2 (6/6 PASS), and SLS #3 (`5t`/`10t` published, `20t` UIC bifurcation transparently documented and excluded) verification tables in Section 10.3."
+    ],
+    "invariants": "Documentation-only final milestone of `opt/AHJ11488B` (+65 lines in `SIMD_6x128_N1X_FINDINGS.md`), establishing the verified ARM64/N1X baseline from which `opt/universal` branches immediately.",
+    "citations": [
+      {
+        "authors": "Gene M. Amdahl",
+        "title": "Validity of the Single Processor Approach to Achieving Large Scale Computing Capabilities",
+        "venue": "AFIPS Conference Proceedings, Vol. 30, pp. 483–485",
+        "year": 1967,
+        "url": "https://doi.org/10.1145/1465482.1465560",
+        "note": "Explains why removing the `+79s` serial setup stall in `5154fb506` unlocked `2.49x` end-to-end scaling on 1.35M-equation SLS #2."
+      }
+    ]
+  },
+  "986515fbb": {
+    "algorithm_overview": "Commit `986515fbb` initiates the `opt/universal` branch (Wave U1) by overhauling NGSPICE's Autoconf build system (`configure.ac`, +770 lines) and master optimization header (`src/include/ngspice/opt_config.h`, +677 lines), alongside PR 1 packaging hygiene across `Makefile.am` and `nglib_cache.h`. Rather than continuing to accumulate branch-specific macro dialects (`NGSPICE_OPT_ZEN4`, `NGSPICE_OPT_APPLE`, `NGSPICE_OPT_CUDA`), Wave U1 installs the complete **3-Layer Orthogonal Build Algebra** directly into `./configure` and `opt_config.h`.\n\n**Layer 1** exposes `--with-arch=<token>[,<token>...]` (supporting single-core and comma-separated heterogeneous multi-core-class builds across 14 core microarchitectures from `portable` to `zen4`/`zen5`, `cortex-x925`/`cortex-a725`, and `apple-icestorm`..`apple-super`) plus orthogonal accelerator toggles (`--enable-accel-sme2`, `--enable-accel-metal4`, `--enable-accel-cuda`, `--with-cuda`, `--with-cuda-arch`). **Layer 2** introduces `--with-platform=<preset>` (`auto`, `generic`, `epyc-9b45`, `epyc-9684x`, `ryzen-9955hx`, `ryzen-7940hx`, `xeon-broadwell`, `n1x`, `apple-m1`, `apple-m6`, `grace`) and `--with-hwloc=auto|yes|no` without polluting global `LIBS`. **Layer 3** wires all **24 independent `--enable-opt-*` switches** (`NGSPICE_OPT_GENERAL`, `NGSPICE_OPT_SIMD`, `NGSPICE_OPT_EXP_FAST`, `NGSPICE_OPT_BSIM4_LUT`, `NGSPICE_OPT_BSIM4_FP32`, `NGSPICE_OPT_KLU_PAR`, `NGSPICE_OPT_KLU_JIT`, `NGSPICE_OPT_KLU_DD`, `NGSPICE_OPT_KLU_DENSE_TAIL`, `NGSPICE_OPT_KLU_GPU_OFFLOAD`, `NGSPICE_OPT_PVT_VM`, `NGSPICE_OPT_PAR_FOREACH`, `NGSPICE_OPT_PARAREAL`, `NGSPICE_OPT_MNA_COMPILER`, `NGSPICE_OPT_MSD_LIBERTY`, `NGSPICE_OPT_TOPOLOGY_AFFINITY`, `NGSPICE_OPT_SPECTRE`, `NGSPICE_OPT_NGLIB_CACHE`, etc.) while preserving full backward-compatible legacy configure aliases (`--enable-opt-zen4`, `--enable-opt-apple`, `--enable-opt-cuda`).\n\nInside `opt_config.h`, every macro is wrapped in `#ifndef` for clean `CFLAGS` overrides and derives ISO C99-safe capability predicates (`ARCH_HAS_AVX512`, `ARCH_HAS_NATIVE_512B`, `ARCH_HAS_NEON`, `ARCH_HAS_6X128_PIPES`, `ARCH_HAS_4X128_PIPES`, `ARCH_HAS_2X128_PIPES`, `ARCH_HAS_SVE_FEXPA`, `ARCH_IS_MULTI_CORE_CLASS`, `ACCEL_HAS_{SME2,METAL4,CUDA}`) clamped strictly against actual compiler predefined ISA macros.",
+    "equations": [
+      {
+        "label": "ISO C99-Safe Capability Clamping & Strict Scalar Invariant",
+        "latex": "\\texttt{ARCH\\_HAS\\_}\\!c \\;=\\; \\texttt{ARCH\\_}\\!c \\;\\land\\; \\mathbf{1}_{\\text{compiler ISA}(c)}, \\qquad \\texttt{NGSPICE\\_OPT\\_SIMD} = 0 \\;\\Longrightarrow\\; \\forall c:\\; \\mathrm{Emit}_{\\mathrm{SIMD}}(c) = 0",
+        "explanation": "Clamping Layer 1 target selections against compiler ISA macros avoids `-Wexpansion-to-defined` warnings and cross-compile failures, while keeping `NGSPICE_OPT_SIMD` orthogonal guarantees 100% scalar codegen on every architecture when disabled."
+      }
+    ],
+    "mechanism_steps": [
+      "Extend `configure.ac` (+770 lines) with `--with-arch`, `--with-platform` (including `/proc/cpuinfo` MIDR/CPUID and macOS `sysctl` auto-probing), `--with-hwloc`, `--enable-accel-{sme2,metal4,cuda}`, all 24 `--enable-opt-*` switches, and backward-compatible legacy aliases.",
+      "Rewrite `src/include/ngspice/opt_config.h` (+677 lines) with `#ifndef`-wrapped Layer 1/2/3 macros, ISO C99-safe `ARCH_HAS_*` / `ACCEL_HAS_*` / `ARCH_IS_MULTI_CORE_CLASS` predicates, and legacy macro shims.",
+      "Fix PR 1 packaging hygiene by registering missing optimization headers in `src/frontend/Makefile.am`, `src/maths/KLU/Makefile.am`, and `src/spicelib/analysis/Makefile.am`, and adding `nglib_cache.h` portability guards."
+    ],
+    "invariants": "Every `NGSPICE_OPT_*` prerequisite (e.g., `MSD_LIBERTY` requiring `XSPICE`, `KLU_PAR`/`KLU_DD` requiring `KLU && USE_OMP`, `CUDA` requiring `KLU && USE_OMP` without leaking into global `LIBS`) is automatically enforced at configure time so disabled subsystems cleanly compile out without unresolved symbols.",
+    "citations": [
+      {
+        "authors": "GNU Project",
+        "title": "GNU Autoconf & Automake Reference Manuals",
+        "venue": "Free Software Foundation",
+        "year": 2024,
+        "url": "https://www.gnu.org/software/autoconf/manual/",
+        "note": "Defines the M4 macro, `AC_ARG_ENABLE`/`AC_ARG_WITH`, and Automake conditional mechanisms powering the 3-layer orthogonal build system."
+      }
+    ]
+  },
+  "4bc5d562d": {
+    "algorithm_overview": "Commit `4bc5d562d` completes the grand unification of **`opt/zen4-transient`, `opt/apple-silicon-transient`, `opt/experiment-1T`, `opt/experiment-MT`, `opt/domain-decomposite`, and `opt/AHJ11488B`** onto **`opt/universal`** across 107 files (+5,688/-1,295 lines), delivering a single portable codebase that builds cleanly from pure scalar ISO C99 up to AVX-512 Zen 5, heterogeneous ARMv9.2-A N1X, and Apple Silicon M6 SME2.\n\nFirst, every hardware-specialized kernel across BSIM4 (FP64/FP32/LUT/`mrLatent`/OMP-gather), batched AC (`acan.c`), KLU (Parallel/JIT/DD/DenseTail), flat Sparse 1.3, NI, devices, analysis, and frontend is wired to exact **Layer 1 $\\times$ Layer 3 boolean dispatch** (`NGSPICE_OPT_<F> && ARCH_HAS_<C>`). A new decoupling header (`bsim4_ckt_compat.h`, 236 lines) eliminates the hidden couplings between `NGSPICE_OPT_GENERAL` and `NGSPICE_OPT_SIMD`—making `NGSPICE_OPT_GENERAL=0 && NGSPICE_OPT_SIMD=1` and `--disable-{xspice,openmp,klu}` compile and pass cleanly.\n\nSecond, **Layer 2 Live Topology & Unified OpenMP** (`opt_topology.h`, `opt_omp.h`, and `misc_time.c` +865 lines) replaces all hardcoded Zen/N1X/Apple thread clamps (`5t`/`8t`/`10t`) with a hierarchical 4-tier discovery chain: (1) `libhwloc` (`PPTT`/`SRAT`/`SLIT`/`HMAT` + `hwloc_cpukinds`), (2) Linux sysfs (`/sys/devices/system/node`, L3 `shared_cpu_list`, `cpu_capacity`/`cpuinfo_max_freq`, `midr_el1`, intersected with OpenMP places), (3) macOS `sysctl` (`hw.nperflevels` supporting both 2-tier M1–M5 and 3-tier M6), and (4) static compositional `PLAT_*` fallbacks. Live queries such as `ngspice_topo_primary_llc_big_cores()` and `ngspice_topo_is_hybrid()` automatically size SpTRSV teams, select `schedule(guided)` vs `schedule(static)`, rank big/large-LLC cores first, and unify Linux affinity healing, CCD rebind, and Apple tiered QoS.\n\nThird, on heterogeneous multi-core-class builds (`ARCH_IS_MULTI_CORE_CLASS=1`, e.g., `--with-platform=n1x`), `bsim4_apple_glue.h` performs **per-thread vDSO hybrid runtime dispatch** (`ngspice_current_cpu_arch()`, $\\sim 2\\text{ ns}$): threads executing on 6-pipe Cortex-X925 run the 9-stage fissioned `BSIM4Soa24` / 12-wide LUT / 24-wide FP32 path, while threads on 2-pipe Cortex-A725 automatically route to the low-footprint `B4A_W=2` (+ SVE `FEXPA`) / 1-wide LUT / 4-wide FP32 path—eliminating the A725 staging overhead measured in `35ce4b14f`. Fourth, `klu_dense_tail_host.h` introduces the shared **`KLUDenseTailOps` vtable** and folds Apple Silicon SME2 FMOPA (`klu_apple_sme2.h`, 1,426 lines) + macOS `MAP_JIT` directly into `opt/universal`. Fifth, `opt_runtime.{c,h}` and `main.c`/`cktsopt.c` add a centralized runtime configuration registry reconciling 7 legacy env-var conflicts, **8 user-facing task profiles** (`strict`, `std-1t`, `fast-1t`, `pvt-batch`, `mt-hybrid`, `sls-mc`, `sls-manycore`, `sls-gpu`) via `--opt-profile`, `.option opt_profile`, `--list-opt-profiles`, enhanced `ngspice -v` build/topology telemetry, and a 565-line `OPTIMIZATION_GUIDE.md`.",
+    "equations": [
+      {
+        "label": "Per-Thread Hybrid Multi-Core-Class Runtime Dispatch (`bsim4_apple_glue.h`)",
+        "latex": "\\mathcal{K}_{\\mathrm{BSIM4}}(t) = \\begin{cases} \\mathrm{BSIM4Soa24}\\;(6\\times 128\\text{b},\\; 12\\text{-LUT},\\; 24\\text{-FP32}), & \\mathrm{arch}\\bigl(\\texttt{sched\\_getcpu}()\\bigr) = \\texttt{CORTEX\\_X925} \\\\ \\mathrm{B4A\\_W2}\\;(2\\times 128\\text{b} + \\texttt{FEXPA},\\; 1\\text{-LUT},\\; 4\\text{-FP32}), & \\mathrm{arch}\\bigl(\\texttt{sched\\_getcpu}()\\bigr) = \\texttt{CORTEX\\_A725} \\end{cases}",
+        "explanation": "A $\\sim 2\\text{ ns}$ vDSO `sched_getcpu()` lookup into `topo->cpu_arch[]` dynamically dispatches each OpenMP thread to the exact SIMD micro-kernel optimal for the physical core it currently occupies."
+      },
+      {
+        "label": "Deterministic Runtime Profile Precedence & Graceful Degradation",
+        "latex": "\\mathrm{CLI}\\;(\\texttt{--opt-profile}) \\;/\\; \\texttt{.option} \\;\\succ\\; \\mathrm{User\\;Env} \\;\\succ\\; \\mathrm{Profile\\;Default}\\;(\\texttt{setenv}(\\cdot,0)) \\;\\succ\\; \\mathrm{Built\\text{-}in\\;Default}",
+        "explanation": "`ngspice_opt_apply_profile()` applies profile defaults non-destructively (`overwrite=0`) so users can override individual knobs on top of any profile, while compiled-out features degrade cleanly to the nearest available profile with one `stderr` notice."
+      },
+      {
+        "label": "Unified `KLUDenseTailOps` Accelerator Vtable Abstraction",
+        "latex": "D^{(m)} = A_{\\Gamma\\Gamma}^{(m)} - L_{21}^{(m)} U_{12}^{(m)}, \\qquad \\mathrm{Backend} \\in \\bigl\\{\\texttt{g\\_klu\\_sme2\\_ops},\\; \\texttt{g\\_klu\\_metal\\_ops},\\; \\texttt{g\\_klu\\_cuda\\_ops}\\bigr\\}",
+        "explanation": "Decoupling `klu_refactor.c` from hardware-specific dense-tail Schur factorizers via `KLUDenseTailOps` lets Apple SME2, Metal 4, and NVIDIA CUDA share one host orchestrator with zero cross-platform `#ifdef` tangles."
+      }
+    ],
+    "mechanism_steps": [
+      "Audit and convert all 107 files across BSIM4, AC, KLU, Sparse, NI, devices, analysis, and frontend to strict `NGSPICE_OPT_<F> && ARCH_HAS_<C>` boolean dispatch, adding `bsim4_ckt_compat.h` to decouple `NGSPICE_OPT_SIMD` from `NGSPICE_OPT_GENERAL`.",
+      "Implement Layer 2 live topology discovery (`opt_topology.h`, `opt_omp.h`, `misc_time.c`) with 4-tier `libhwloc` / Linux sysfs+OpenMP-place / macOS `sysctl` / static `PLAT_*` fallback and non-weak affinity, QoS, and spin-wait APIs.",
+      "Wire `ARCH_IS_MULTI_CORE_CLASS` per-thread vDSO hybrid dispatch in `bsim4_apple_glue.h` routing X925 threads to `BSIM4Soa24` and A725 threads to `B4A_W=2`.",
+      "Introduce `KLUDenseTailOps` (`klu_dense_tail_host.h`), fold Apple Silicon SME2 FMOPA (`klu_apple_sme2.h`) + macOS `MAP_JIT` + Apple QoS, and wire `klu_refactor.c`/`klusmp.c` through the unified vtable.",
+      "Implement `opt_runtime.{c,h}`, CLI `--opt-profile`/`--list-opt-profiles`/enhanced `-v` in `main.c`, `.option opt_profile` in `cktsopt.c`, 7 legacy env-var alias reconcilers, and the 565-line `OPTIMIZATION_GUIDE.md`."
+    ],
+    "invariants": "Verified across an exhaustive **17/17 orthogonal build matrix (M1–M17)** covering `--disable-opt-simd` (100% scalar), `--with-arch=portable`, `--disable-opt-general`, `nogeneral+simd`, `--disable-xspice`, `--disable-openmp`, `--disable-klu`, `--with-ngshared`, isolated Layer 3 feature groups, and legacy configure aliases; **8/8 runtime profiles PASS** with verified graceful degradation; and **26/26 golden parity & hybrid X925/A725/MT benchmarks PASS**.",
+    "citations": [
+      {
+        "authors": "François Broquedis, Jérôme Clet-Ortega, Stéphanie Moreaud, Nathalie Furmento, Brice Goglin, Guillaume Mercier, Samuel Thibault, and Raymond Namyst",
+        "title": "hwloc: A Generic Framework for Managing Hardware Affinities in HPC Applications",
+        "venue": "18th Euromicro Conference on Parallel, Distributed and Network-Based Processing (PDP 2010), pp. 180–186",
+        "year": 2010,
+        "url": "https://doi.org/10.1109/PDP.2010.67",
+        "note": "Primary Layer 2 runtime topology backend integrated via `--with-hwloc=auto` in `opt_topology.h` and `misc_time.c`."
+      },
+      {
+        "authors": "Arm Limited",
+        "title": "Arm Scalable Matrix Extension (SME) and SME2 Architecture Specification",
+        "venue": "Arm Architecture Reference Manual Supplement, DDI 0616",
+        "year": 2024,
+        "url": "https://developer.arm.com/documentation/ddi0616/latest/",
+        "note": "Defines the `FMOPA` FP64 outer-product matrix tiles folded into `opt/universal` via `klu_apple_sme2.h` and `KLUDenseTailOps`."
+      }
+    ]
+  },
+  "1c4b07a16": {
+    "algorithm_overview": "Commit `1c4b07a16` completes the CUDA consolidation into `opt/universal` by folding `klu_cuda_dense_tail.{cu,h}` (+2,927 lines) cleanly behind the `KLUDenseTailOps` vtable (`g_klu_cuda_ops`, `allow_1t_entry = 1`, gated by `NGSPICE_OPT_KLU_GPU_OFFLOAD && ACCEL_HAS_CUDA`)—linking `libklucuda.a` and `CUDA_LIBS` strictly into the 4 `KLU_WANTED` Automake targets with zero global `LIBS` leak and adding `CUBLAS_VERSION >= 130000` (Ozaki-II) and `>= 120200` (`cublasSetSmCountTarget`) guards—while substantially re-engineering the GPU solver for integrated **NVIDIA Blackwell Unified Memory (UMA)** architectures (such as NVIDIA N1X + RTX Spark `sm_121`).\n\nEarlier discrete-GPU CUDA dense-tail code required strictly contiguous trailing columns `[nk - S .. nk - 1]` and explicit PCIe host-to-device/device-to-host copies, which limited `S` on fragmented post-PEX elimination trees and stalled integrated UMA GPUs with redundant memory copies. Commit `1c4b07a16` introduces four major algorithmic advances: (1) an **Elimination-Tree Gap-Tolerant Generalized Separator Suffix** (`col_to_tail[]`, `u_ext_pos[]`, `u_in_pos[]`, scaling `S` up to `6144`) that gathers non-contiguous dense separator columns across elimination-tree gaps into a single dense $S \\times S$ Schur block; (2) a **Zero-Copy Unified Memory (UMA) Fast Path** (`cudaMallocManaged` on `integrated=1 && concurrentManagedAccess=1`, exploiting Blackwell's full 24 MiB L2 cache) with direct CPU FP32 panel packing (`6x128b` NEON 2B1 scatter), direct CPU FP32 LU unpacking (`2B-4`), and double-buffered asynchronous `kc = 512` ping-pong panels overlapped via `cudaEvent_t`; (3) **Blackwell TF32 Tensor Core Default** (`sm >= 8.0`, delivering 22–36+ TFLOP/s on `sm_121` alongside `fp32`, cuBLAS 13+ `ozaki`, and native `fp64` modes) paired with a shared-memory nonzero-compacted single-block `__syncthreads()` panel LU (`nb_outer = 256`, `nb_inner = 32`, zero cooperative `grid.sync()` overhead for $S \\le 4096$); and (4) **Incremental Trailing LU** starting from the first dirty column `c_dirty0` plus zero-dirty LU skip, backed by automatic FP64/Ozaki fallback from the untouched FP64 `d_D_prev` matrix on any NaN/Inf/zero-pivot.\n\nOn NVIDIA N1X + RTX Spark Blackwell UMA, `1c4b07a16` achieves **`4.6x–6.95x` KLU refactor speedup** on SLS #2 (`1.35M eqns`, `S = 6144`), dropping total wall time to **`58.15s @ 10c+GPU`** (beating 64-core Zen 5 KLU-std `58.47s`, all `1t/5t/10t/20t` PASS $\\le 1.88\\times 10^{-3}$) and cutting 50 ns SLS #3 (`1.35M eqns`) from `1314.9s` (CPU) to **`564.89s @ 20c+GPU`** (2.33x faster, beating Apple M6 24-GPU `597.49s`).",
+    "equations": [
+      {
+        "label": "Gap-Tolerant Generalized Separator Schur Complement ($S \\le 6144$)",
+        "latex": "D^{(m)}_{p,q} = A_{\\pi(p),\\pi(q)}^{(m)} - \\sum_{j \\notin \\Pi} L_{\\pi(p),j}^{(m)}\\, U_{j,\\pi(q)}^{(m)}, \\qquad \\Pi = \\bigl\\{\\pi(0),\\dots,\\pi(S-1)\\bigr\\} \\subseteq \\mathcal{S}_{\\mathrm{sep}}",
+        "explanation": "Mapping non-contiguous dense separator columns via `col_to_tail[k]` allows the GPU to absorb massive post-PEX trailing Schur blocks (e.g., $S = 6144$ on the 1.35M-eqn SoC) even when elimination-tree gaps interleave sparse columns."
+      },
+      {
+        "label": "Incremental GPU-Resident `D_prev` Delta-Schur & Partial-Suffix LU",
+        "latex": "D^{(m)} = D^{(m-1)} + \\Delta A_{\\Pi\\Pi} - \\Delta L_{21}\\, U_{12}^{(m)} - L_{21}^{(m-1)}\\, \\Delta U_{12}, \\qquad \\mathrm{LU}\\bigl(D^{(m)}_{c_0:S-1,\\, c_0:S-1}\\bigr) \\;\\text{from } c_0 = c_{\\mathrm{dirty0}}",
+        "explanation": "Maintaining exact FP64 `d_D_prev` in Unified Memory and applying only dirty heavy-column rank-$k$ updates via double-buffered `kc=512` ping-pong GEMMs lets trailing blocked LU start directly at the first modified column $c_{\\mathrm{dirty0}}$ (or skip completely when zero columns changed)."
+      },
+      {
+        "label": "TF32/FP32 Tensor-Core Factorization + FP64 Residual Iterative Refinement",
+        "latex": "\\tilde{L}_{22}\\tilde{U}_{22} = \\mathrm{fl}_{\\mathrm{TF32/FP32}}\\bigl(D^{(m)}\\bigr), \\qquad r^{(k)} = b - A x^{(k)} \\in \\mathbb{F}_{64}^n, \\qquad x^{(k+1)} = x^{(k)} + \\tilde{A}^{-1} r^{(k)}",
+        "explanation": "Evaluating the $O(S^3)$ trailing Schur GEMM/LU on Blackwell TF32 Tensor Cores (`22–36+ TFLOP/s`) while accumulating `d_D_prev` in exact FP64 and polishing via KLU's 1-step FP64 iterative refinement achieves $4.6\\text{–}6.95\\times$ refactor speedups with verified $\\le 1.88\\times 10^{-3}$ waveform parity."
+      }
+    ],
+    "mechanism_steps": [
+      "Implement `g_klu_cuda_ops` conforming to `KLUDenseTailOps` (`allow_1t_entry = 1`, gated by `NGSPICE_OPT_KLU_GPU_OFFLOAD && ACCEL_HAS_CUDA`) and wire `libklucuda.a` + `CUDA_LIBS` into all 4 `KLU_WANTED` targets under `if OPT_CUDA` in `src/Makefile.am` and `src/maths/KLU/Makefile.am`.",
+      "Add elimination-tree gap-tolerant separator suffix scanning (`col_to_tail[]`, `u_ext_pos[]`, `u_in_pos[]`, `S <= 6144`) and `6x128b` NEON 2B1 host scatter in `klu_cuda_dense_tail.h`.",
+      "Implement zero-copy Unified Memory (`cudaMallocManaged`) detection (`integrated && concurrentManagedAccess`), direct CPU FP32 panel packing/unpacking, and double-buffered `kc = 512` async ping-pong panels synchronized by `ev_panel[2]`.",
+      "Add Blackwell TF32 Tensor Core mode (`KLU_CUDA_MODE_TF32`, default for `sm >= 8.0`), shared-memory nonzero-compacted single-block panel LU (`nb_outer = 256`, `nb_inner = 32`), cuBLAS 13+ Ozaki-II (`CUBLAS_VERSION >= 130000`) and `cublasSetSmCountTarget` (`>= 120200`) version guards.",
+      "Implement incremental trailing LU from `c_dirty0`, zero-dirty LU skip, and automatic FP64/Ozaki recovery from untouched FP64 `d_D_prev` on any NaN/Inf or singular pivot."
+    ],
+    "invariants": "FP64 `d_D_prev` is never overwritten in place by approximate arithmetic, so any FP32/TF32 NaN, Inf, or zero-pivot automatically triggers an exact FP64/Ozaki fallback on the same Newton iteration; `NGSPICE_NO_CUDA_KLU=1` or `--disable-accel-cuda` builds cleanly with zero CUDA library dependencies. Verified `4.6x–6.95x` KLU refactor speedup on N1X SLS #2 (`1t/5t/10t/20t`, all PASS $\\le 1.88\\times 10^{-3}$, `58.15s @ 10c+GPU`) and `564.89s @ 20c+GPU` on 50 ns SLS #3.",
+    "citations": [
+      {
+        "authors": "Erin Carson and Nicholas J. Higham",
+        "title": "Accelerating the Solution of Linear Systems by Iterative Refinement in Three Precisions",
+        "venue": "SIAM Journal on Scientific Computing, Vol. 40, No. 2, pp. A817–A847",
+        "year": 2018,
+        "url": "https://doi.org/10.1137/17M1140819",
+        "note": "Provides the mixed-precision LU factorization (TF32/FP32) + FP64 residual iterative refinement error bounds guaranteeing Newton accuracy on well-conditioned circuit Jacobians."
+      },
+      {
+        "authors": "Katsuhisa Ozaki, Takeshi Ogita, Shin'ichi Oishi, and Siegfried M. Rump",
+        "title": "Error-Free Transformations of Matrix Multiplication by Using Fast Routines of Matrix Multiplication and its Applications",
+        "venue": "Numerical Algorithms, Vol. 59, No. 1, pp. 95–118",
+        "year": 2012,
+        "url": "https://doi.org/10.1007/s11075-011-9478-1",
+        "note": "Foundation for the cuBLAS 13+ Ozaki-II fixed-point FP64 emulation mode guarded by `CUBLAS_VERSION >= 130000`."
+      },
+      {
+        "authors": "NVIDIA Corporation",
+        "title": "CUDA C++ Programming Guide — Unified Memory & cuBLAS Tensor Core GEMM",
+        "venue": "NVIDIA Technical Documentation",
+        "year": 2025,
+        "url": "https://docs.nvidia.com/cuda/cuda-c-programming-guide/",
+        "note": "Documents `cudaMallocManaged` concurrent UMA coherency and TF32/Ozaki-II cuBLAS math modes used on Blackwell `sm_121`."
+      }
+    ]
+  },
+  "c03131e61": {
+    "algorithm_overview": "Cross-benchmarking `opt/universal@1c4b07a16` across all three Super-Large-Scale workloads revealed a sharp workload-dependent crossover in GPU dense-tail offloading: while SLS #2 and SLS #3 (`1.35M eqns`, trailing separator $S = 6144$, $\\sim 7.7\\times 10^{10}$ LU FMAs) achieved massive `4.6x–6.95x` KLU refactor speedups on RTX Spark Blackwell GPU, SLS #1 (`soc_tinycoral_io_sram_ecg`, `1.10M eqns`) contains only tiny trailing separators ($S = 169$ and $S = 197$, $< 2.5\\times 10^6$ LU FMAs). On those tiny tails, CPU KLU refactor takes $< 1\\text{ ms/iter}$, so offloading to CUDA incurred GPU launch/synchronization latency and TF32 rounding perturbations that triggered extra Newton iterations (`710 -> 892`) and degraded SLS #1 wall time from `46.33s` to `58.40s`.\n\nCommit `c03131e61` (current HEAD of `opt/universal`) fixes this cleanly by raising `KLU_CUDA_MIN_TAIL` from `128` to **`512`** in `src/maths/KLU/klu_cuda_dense_tail.h` and exposing a runtime override `NGSPICE_CUDA_MIN_TAIL` (clamped to `[64, 4096]`), while also updating `OPTIMIZATION_GUIDE.md` to document the `NGSPICE_CUDA_MODE=tf32` default on `sm >= 8.0` and the full `NGSPICE_CUDA_{MIN_TAIL,MAX_TAIL,TAIL_DENS,NO_UM}` control surface. Because dense LU work scales cubically as $\\frac{2}{3} S^3$, raising the cutoff from $S = 128$ ($1.4\\times 10^6$ FLOPs) to $S = 512$ ($8.95\\times 10^7$ FLOPs — $64\\times$ higher arithmetic work) ensures that tiny separators automatically remain on CPU KLU (zero GPU overhead, exact FP64 Newton convergence, `46.33s @ 20c` on N1X SLS #1) while genuinely dense SoC separators ($S = 6144$ on 1.35M-eqn SLS #2/#3) remain 100% GPU-accelerated.",
+    "equations": [
+      {
+        "label": "Cubic Dense-Tail LU Work Threshold for Profitable GPU Offload",
+        "latex": "W_{\\mathrm{LU}}(S) = \\frac{2}{3} S^3:\\quad W_{\\mathrm{LU}}(197) \\approx 5.1\\times 10^6\\text{ FLOPs} \\;(\\text{CPU } < 1\\text{ ms}) \\;\\ll\\; W_{\\mathrm{LU}}(512) \\approx 8.95\\times 10^7\\text{ FLOPs} \\;\\ll\\; W_{\\mathrm{LU}}(6144) \\approx 1.55\\times 10^{11}\\text{ FLOPs}",
+        "explanation": "Raising `KLU_CUDA_MIN_TAIL` from `128` to `512` raises the minimum offloaded dense LU workload by $64\\times$, cleanly separating latency-bound small separators ($S < 512$, faster & exact on CPU) from compute-bound giant separators ($S \\ge 512$, $4.6\\text{–}6.95\\times$ faster on GPU)."
+      }
+    ],
+    "mechanism_steps": [
+      "Raise `#define KLU_CUDA_MIN_TAIL` from `128` to `512` in `src/maths/KLU/klu_cuda_dense_tail.h`.",
+      "Add runtime override parsing for `NGSPICE_CUDA_MIN_TAIL` (valid range `[64, 4096]`) inside `klu_cuda_dense_tail_build()` and print `min_tail` in `[KLU_CUDA_DIAG]` telemetry.",
+      "Document `NGSPICE_CUDA_MODE=tf32` (default on `sm >= 8.0`) and `NGSPICE_CUDA_{MIN_TAIL,MAX_TAIL,TAIL_DENS,NO_UM}` in Section 6.6 of `OPTIMIZATION_GUIDE.md`."
+    ],
+    "invariants": "Blocks with `n_sep < min_tail` (`512` default) return `NULL` from `klu_cuda_dense_tail_build()`, bypassing CUDA context creation completely and executing exact CPU KLU refactor (restoring N1X SLS #1 to `46.33s @ 20c`, `710` Newton iters, and SLS #2 no-GPU to `79.26s @ 20c`). Giant separators (`S = 6144` on SLS #2/#3) remain 100% GPU-accelerated with zero behavioral change, and power users can tune the cutoff dynamically via `NGSPICE_CUDA_MIN_TAIL`.",
+    "citations": [
+      {
+        "authors": "Chris Gregg and Kim Hazelwood",
+        "title": "Where Is the Data? Why You Cannot Debate CPU vs. GPU Performance Without the Answer",
+        "venue": "IEEE International Symposium on Performance Analysis of Systems and Software (ISPASS 2011), pp. 134–144",
+        "year": 2011,
+        "url": "https://doi.org/10.1109/ISPASS.2011.5762730",
+        "note": "Analyzes CPU-to-GPU offload break-even thresholds where kernel launch and synchronization overhead outweigh GPU arithmetic throughput on small subproblems."
+      }
+    ]
+  }
+}
