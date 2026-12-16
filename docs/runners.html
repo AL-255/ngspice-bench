@@ -311,6 +311,28 @@
     @media (max-width: 960px) {
       .bw-two-col { grid-template-columns: 1fr; }
     }
+    .dram-badge-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      background: var(--green-bg);
+      color: var(--green);
+      border-bottom: 1px solid var(--border);
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .dram-note-callout {
+      margin: 6px 18px 14px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
     .svg-pt {
       cursor: pointer;
     }
@@ -595,54 +617,37 @@
     <section class="card chart-card" id="bw-mem-card">
       <div class="card-header">
         <div>
-          <h2>Core-to-Memory &amp; GPU-to-Memory Hierarchy Bandwidth (16 KiB &rarr; 1 GiB)</h2>
-          <span class="hint" id="bw-mem-subtitle">L1D &rarr; L2 &rarr; L3 / GPU L2 &rarr; LPDDR5X DRAM sweep across C1-X925, C1-A725, GPU Device (<code>cudaMalloc</code>), and GPU Managed (UM)</span>
+          <h2>Core-to-Memory &amp; GPU-to-Memory Bandwidth (Pure LPDDR5X DRAM)</h2>
+          <span class="hint">Strictly off-chip DRAM throughput &mdash; cache-flushed working sets far exceeding all CPU L2/L3 and GPU L2 caches (linear GB/s scale)</span>
         </div>
         <div class="runner-controls-row">
-          <div class="toggle-group" id="bw-hier-op-toggles" role="group" aria-label="STREAM operation">
-            <button type="button" class="toggle-btn active" data-bw-op="triad">Triad</button>
-            <button type="button" class="toggle-btn" data-bw-op="read">Read</button>
-            <button type="button" class="toggle-btn" data-bw-op="copy">Copy</button>
-            <button type="button" class="toggle-btn" data-bw-op="write">Write</button>
-          </div>
-          <div class="toggle-group" id="bw-hier-yscale-toggles" role="group" aria-label="Y-axis scale">
-            <button type="button" class="toggle-btn active" data-bw-yscale="log">Log Y</button>
-            <button type="button" class="toggle-btn" data-bw-yscale="linear">Linear Y</button>
-          </div>
-        </div>
-      </div>
-      <div class="gpu-legend-bar" id="bw-hier-legend"></div>
-      <div class="viz-wrap" id="bw-hier-chart-wrap"></div>
-
-      <div class="section-subtable">
-        <div class="card-header" style="padding:0 0 12px;border:0;">
-          <div>
-            <h3 style="margin:0;">Multi-Core CPU, GPU, and Concurrent 20c CPU + GPU UMA DRAM Scaling</h3>
-            <span class="hint">256 MiB&ndash;1 GiB DRAM working sets (beyond all caches) &middot; Shows Cluster-1 vs Cluster-0 fabric asymmetry and shared 256-bit LPDDR5X UMA arbitration</span>
-          </div>
-          <div class="toggle-group" id="bw-scale-op-toggles" role="group" aria-label="DRAM scaling operation">
+          <div class="toggle-group" id="bw-scale-op-toggles" role="group" aria-label="Pure DRAM STREAM operation">
             <button type="button" class="toggle-btn active" data-bw-scale-op="read">Read</button>
             <button type="button" class="toggle-btn" data-bw-scale-op="triad">Triad</button>
             <button type="button" class="toggle-btn" data-bw-scale-op="copy">Copy</button>
             <button type="button" class="toggle-btn" data-bw-scale-op="write">Write</button>
           </div>
         </div>
-        <div class="viz-wrap" style="padding:4px 0 10px;" id="bw-scale-chart-wrap"></div>
       </div>
+      <div class="dram-badge-bar" id="bw-dram-badge">
+        Pure LPDDR5X DRAM &mdash; 256&ndash;768 MiB CPU (10.7&times;&ndash;32&times; L3) &amp; 512 MiB&ndash;1.5 GiB GPU (21&times;&ndash;64&times; GPU L2); 64 MiB cache-flushed
+      </div>
+      <div class="viz-wrap" id="bw-scale-chart-wrap"></div>
+      <div class="dram-note-callout" id="bw-write-stream-note" hidden></div>
 
       <div class="section-subtable">
         <div class="bw-two-col">
           <div>
-            <h3>Multi-Core CPU DRAM Scaling (256 MiB, SI GB/s)</h3>
+            <h3>Multi-Core CPU Pure-DRAM Scaling (256&ndash;768 MiB, 64 MiB flushed)</h3>
             <div class="table-wrap">
               <table id="bw-cpu-scale-table">
                 <thead>
                   <tr>
                     <th>Configuration</th>
-                    <th class="num">Read</th>
-                    <th class="num">Write</th>
-                    <th class="num">Copy</th>
-                    <th class="num">Triad</th>
+                    <th class="num">Read (256M)</th>
+                    <th class="num">Write (256M)</th>
+                    <th class="num">Copy (512M)</th>
+                    <th class="num">Triad (768M)</th>
                   </tr>
                 </thead>
                 <tbody id="bw-cpu-scale-body"></tbody>
@@ -650,17 +655,17 @@
             </div>
           </div>
           <div>
-            <h3>GPU-to-Memory &amp; Concurrent UMA Summary (SI GB/s)</h3>
+            <h3>GPU Pure-DRAM (512 MiB&ndash;1.5 GiB) &amp; Concurrent UMA (SI GB/s)</h3>
             <div class="table-wrap">
               <table id="bw-gpu-mem-table">
                 <thead>
                   <tr>
-                    <th>Path / Size</th>
-                    <th class="num">Read</th>
-                    <th class="num">Write</th>
-                    <th class="num">Copy</th>
-                    <th class="num">Triad</th>
-                    <th class="num">D2D</th>
+                    <th>GPU Pure-DRAM Path</th>
+                    <th class="num">Read (512M)</th>
+                    <th class="num">Write (512M)</th>
+                    <th class="num">Copy (1G)</th>
+                    <th class="num">Triad (1.5G)</th>
+                    <th class="num">D2D (1G)</th>
                   </tr>
                 </thead>
                 <tbody id="bw-gpu-mem-body"></tbody>
@@ -684,6 +689,29 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <section class="card chart-card" id="bw-hier-card">
+      <div class="card-header">
+        <div>
+          <h2>Cache Hierarchy vs. DRAM Transition Sweep (16 KiB &rarr; 1.5 GiB)</h2>
+          <span class="hint">Illustrates the transition from on-chip caches (&le; 24 MiB, amber zone) down to pure off-chip LPDDR5X DRAM (&ge; 256 MiB, green zone)</span>
+        </div>
+        <div class="runner-controls-row">
+          <div class="toggle-group" id="bw-hier-op-toggles" role="group" aria-label="Cache sweep STREAM operation">
+            <button type="button" class="toggle-btn active" data-bw-op="triad">Triad</button>
+            <button type="button" class="toggle-btn" data-bw-op="read">Read</button>
+            <button type="button" class="toggle-btn" data-bw-op="copy">Copy</button>
+            <button type="button" class="toggle-btn" data-bw-op="write">Write</button>
+          </div>
+          <div class="toggle-group" id="bw-hier-yscale-toggles" role="group" aria-label="Y-axis scale">
+            <button type="button" class="toggle-btn active" data-bw-yscale="log">Log Y</button>
+            <button type="button" class="toggle-btn" data-bw-yscale="linear">Linear Y</button>
+          </div>
+        </div>
+      </div>
+      <div class="gpu-legend-bar" id="bw-hier-legend"></div>
+      <div class="viz-wrap" id="bw-hier-chart-wrap"></div>
     </section>
 
     <section class="card methodology-card">
@@ -730,6 +758,6 @@
 
   <div id="runner-tooltip" class="runner-tooltip" hidden></div>
 
-  <script src="runners.js?v=2"></script>
+  <script src="runners.js?v=3"></script>
 </body>
 </html>

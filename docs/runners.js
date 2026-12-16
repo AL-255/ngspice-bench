@@ -5,7 +5,7 @@
 (function () {
   "use strict";
 
-  const DATA_URL = "data/runner_details.json?v=2";
+  const DATA_URL = "data/runner_details.json?v=3";
   let DATA = null;
   let ACTIVE_RUNNER = null;
   let C2C_MODE = "half";       /* "half" (RTT/2 ns) | "rtt" (full RTT ns) */
@@ -230,12 +230,12 @@
         : "Empty CUDA kernel launch + sync";
     }
 
-    /* Bandwidth KPIs (Peak CPU-to-Memory & GPU-to-Memory DRAM) */
+    /* Bandwidth KPIs (strictly Pure LPDDR5X DRAM from pure_dram_summary) */
     const bw = runner.bandwidth || {};
-    const dramScale = (bw.core_to_memory && bw.core_to_memory.dram_scaling) || [];
-    const gpuDev = (bw.gpu_to_memory && bw.gpu_to_memory.device) || [];
-    const gpuMan = (bw.gpu_to_memory && bw.gpu_to_memory.managed) || [];
-    const c2gSweep = (bw.core_to_gpu && bw.core_to_gpu.size_sweep) || [];
+    const pds = bw.pure_dram_summary || null;
+    const dramScale = (pds && pds.cpu) || (bw.core_to_memory && bw.core_to_memory.dram_scaling) || [];
+    const devDram = (pds && pds.gpu && pds.gpu.device) || ((bw.gpu_to_memory && bw.gpu_to_memory.device) || []).slice(-1)[0];
+    const manDram = (pds && pds.gpu && pds.gpu.managed) || ((bw.gpu_to_memory && bw.gpu_to_memory.managed) || []).slice(-1)[0];
     if ($("kpi-cpu-bw-val")) {
       let peakCpu = null;
       dramScale.forEach((d) => {
@@ -244,21 +244,15 @@
       });
       $("kpi-cpu-bw-val").textContent = peakCpu ? `${fmtNum(peakCpu.val, 1)} GB/s` : "—";
       $("kpi-cpu-bw-sub").textContent = peakCpu
-        ? `${peakCpu.row.label}: Copy ${fmtNum(peakCpu.row.copy_gbs, 1)} · Triad ${fmtNum(peakCpu.row.triad_gbs, 1)} · Read ${fmtNum(peakCpu.row.read_gbs, 1)} GB/s`
+        ? `${peakCpu.row.label} pure DRAM (256-768M): Copy ${fmtNum(peakCpu.row.copy_gbs, 1)} · Read ${fmtNum(peakCpu.row.read_gbs, 1)} · Triad ${fmtNum(peakCpu.row.triad_gbs, 1)} GB/s`
         : "No CPU DRAM data";
     }
     if ($("kpi-gpu-bw-val")) {
-      const devDram = gpuDev.find((x) => x.size_bytes >= 256 * 1024 * 1024) || gpuDev[gpuDev.length - 1];
-      const manDram = gpuMan.find((x) => x.size_bytes >= 256 * 1024 * 1024) || gpuMan[gpuMan.length - 1];
-      const bigC2g = c2gSweep[c2gSweep.length - 1];
-      const peakVal = Math.max(
-        devDram ? Number(devDram.read_gbs) || 0 : 0,
-        bigC2g ? Number(bigC2g.mapped_gpu_read_gbs) || 0 : 0
-      );
+      const peakVal = devDram ? Math.max(Number(devDram.read_gbs) || 0, Number(devDram.triad_gbs) || 0) : 0;
       $("kpi-gpu-bw-val").textContent = peakVal > 0 ? `${fmtNum(peakVal, 1)} GB/s` : "—";
       const subParts = [];
-      if (devDram) subParts.push(`Device Read ${fmtNum(devDram.read_gbs, 1)} / Triad ${fmtNum(devDram.triad_gbs, 1)}`);
-      if (manDram) subParts.push(`Managed UM ${fmtNum(manDram.read_gbs, 1)} GB/s`);
+      if (devDram) subParts.push(`Device (512M-1.5G): Read ${fmtNum(devDram.read_gbs, 1)} / Triad ${fmtNum(devDram.triad_gbs, 1)}`);
+      if (manDram) subParts.push(`Managed UM: ${fmtNum(manDram.read_gbs, 1)} GB/s`);
       $("kpi-gpu-bw-sub").textContent = subParts.join(" · ") || "No GPU DRAM data";
     }
     if ($("bw-unit-note") && bw.unit_note) {
@@ -1189,7 +1183,18 @@
       return padTop + plotH - (v / yLinMax) * plotH;
     };
 
-    let svg = `<svg viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}" role="img" aria-label="Memory Hierarchy Bandwidth Sweep">`;
+    let svg = `<svg viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}" role="img" aria-label="Cache Hierarchy vs DRAM Transition Sweep">`;
+
+    /* Shaded On-Chip Cache Zone (<= 24 MiB) vs Pure LPDDR5X DRAM Zone (>= 256 MiB) */
+    const x24M = xPos(Math.min(maxBytes, 24 * 1024 * 1024));
+    const x256M = xPos(Math.max(minBytes, 256 * 1024 * 1024));
+    svg += `<rect x="${padLeft}" y="${padTop}" width="${Math.max(0, x24M - padLeft).toFixed(1)}" height="${plotH}" fill="#f59e0b" fill-opacity="0.09"/>`;
+    svg += `<text x="${((padLeft + x24M) / 2).toFixed(1)}" y="${padTop + 14}" text-anchor="middle" font-size="10.5" font-weight="700" font-family="var(--sans)" fill="#b45309">On-Chip Cache Zone (L1 / L2 / L3 / GPU L2 &le; 24 MiB)</text>`;
+    if (maxBytes >= 256 * 1024 * 1024) {
+      svg += `<rect x="${x256M.toFixed(1)}" y="${padTop}" width="${Math.max(0, padLeft + plotW - x256M).toFixed(1)}" height="${plotH}" fill="#16a34a" fill-opacity="0.11"/>`;
+      svg += `<line x1="${x256M.toFixed(1)}" y1="${padTop}" x2="${x256M.toFixed(1)}" y2="${padTop + plotH}" stroke="#16a34a" stroke-width="1.6" stroke-dasharray="5,3"/>`;
+      svg += `<text x="${((x256M + padLeft + plotW) / 2).toFixed(1)}" y="${padTop + 14}" text-anchor="middle" font-size="10.2" font-weight="700" font-family="var(--sans)" fill="#15803d">Pure DRAM (&ge; 256M)</text>`;
+    }
 
     /* Y gridlines */
     if (useLogY) {
@@ -1214,16 +1219,15 @@
     /* Vertical cache boundary reference markers */
     const cacheRefs = [
       { bytes: 64 * 1024,        label: "64K L1d" },
-      { bytes: 2 * 1024 * 1024,  label: "2M X925 L2" },
-      { bytes: 16 * 1024 * 1024, label: "16M C1 L3" },
+      { bytes: 2 * 1024 * 1024,  label: "2M L2" },
+      { bytes: 16 * 1024 * 1024, label: "16M L3" },
       { bytes: 24 * 1024 * 1024, label: "24M GPU L2" },
     ];
-    cacheRefs.forEach((cr, idx) => {
+    cacheRefs.forEach((cr) => {
       if (cr.bytes >= minBytes && cr.bytes <= maxBytes) {
         const x = xPos(cr.bytes);
         svg += `<line x1="${x.toFixed(1)}" y1="${padTop}" x2="${x.toFixed(1)}" y2="${padTop + plotH}" stroke="var(--muted)" stroke-opacity="0.45" stroke-width="1" stroke-dasharray="4,4"/>`;
-        const ly = idx % 2 === 0 ? padTop - 8 : padTop + 12;
-        svg += `<text x="${x.toFixed(1)}" y="${ly}" text-anchor="middle" font-size="9.5" font-family="var(--mono)" font-weight="600" fill="var(--muted)">${cr.label}</text>`;
+        svg += `<text x="${x.toFixed(1)}" y="${padTop - 8}" text-anchor="middle" font-size="9.5" font-family="var(--mono)" font-weight="600" fill="var(--muted)">${cr.label}</text>`;
       }
     });
 
@@ -1238,14 +1242,15 @@
       [64 * 1024 * 1024, "64M"],
       [256 * 1024 * 1024, "256M"],
       [1024 * 1024 * 1024, "1G"],
+      [1610612736, "1.5G"],
     ];
     xTicks.forEach(([bytes, lbl]) => {
       if (bytes >= minBytes && bytes <= maxBytes) {
         const x = xPos(bytes);
-        svg += `<text x="${x.toFixed(1)}" y="${padTop + plotH + 18}" text-anchor="middle" font-size="10.5" font-family="var(--mono)" font-weight="600" fill="var(--muted)">${lbl}</text>`;
+        svg += `<text x="${x.toFixed(1)}" y="${padTop + plotH + 18}" text-anchor="middle" font-size="10.2" font-family="var(--mono)" font-weight="600" fill="var(--muted)">${lbl}</text>`;
       }
     });
-    svg += `<text x="${padLeft + plotW / 2}" y="${padTop + plotH + 42}" text-anchor="middle" font-size="11" font-family="var(--sans)" fill="var(--muted)">Working Set Size (log2 scale, 16 KiB &rarr; 1 GiB)</text>`;
+    svg += `<text x="${padLeft + plotW / 2}" y="${padTop + plotH + 42}" text-anchor="middle" font-size="11" font-family="var(--sans)" fill="var(--muted)">Working Set Size (log2 scale, 16 KiB &rarr; 1.5 GiB)</text>`;
 
     /* Draw curves */
     curves.forEach((c, ci) => {
@@ -1263,17 +1268,20 @@
     return svg;
   }
 
-  function buildBwDramScalingSVG(runner, op) {
+  function buildDramBarItems(runner, op) {
     const bw = runner.bandwidth || {};
-    const dram = (bw.core_to_memory && bw.core_to_memory.dram_scaling) || [];
-    const gDev = (bw.gpu_to_memory && bw.gpu_to_memory.device) || [];
-    const gMan = (bw.gpu_to_memory && bw.gpu_to_memory.managed) || [];
-    const uma = bw.concurrent_uma || {};
+    const pds = bw.pure_dram_summary || null;
+    const dram = (pds && pds.cpu) || (bw.core_to_memory && bw.core_to_memory.dram_scaling) || [];
+    const devDram = (pds && pds.gpu && pds.gpu.device) || ((bw.gpu_to_memory && bw.gpu_to_memory.device) || []).slice(-1)[0];
+    const manDram = (pds && pds.gpu && pds.gpu.managed) || ((bw.gpu_to_memory && bw.gpu_to_memory.managed) || []).slice(-1)[0];
+    const uma = (pds && pds.concurrent_uma) || bw.concurrent_uma || {};
     const field = opField(op);
 
     const bars = dram.map((d) => ({
       label: d.label.replace(/ \(.*\)/, ""),
       fullLabel: d.label,
+      wsMib: d.working_set_mib && d.working_set_mib[op] ? d.working_set_mib[op] : (op === "triad" ? 768 : op === "copy" ? 512 : 256),
+      llcNote: (pds && pds.cpu_llc_multiple && pds.cpu_llc_multiple.vs_l3_24m) || "10.7x-32.0x L3",
       val: Number(d[field]) || 0,
       color: /C1-X925|All X925|All N1X/.test(d.label)
         ? "#16a34a"
@@ -1284,12 +1292,12 @@
       row: d,
     }));
 
-    const devDram = gDev.find((x) => x.size_bytes >= 256 * 1024 * 1024) || gDev[gDev.length - 1];
-    const manDram = gMan.find((x) => x.size_bytes >= 256 * 1024 * 1024) || gMan[gMan.length - 1];
     if (manDram) {
       bars.push({
         label: "GPU Managed (UM)",
-        fullLabel: `GPU Managed UM (${manDram.size_label})`,
+        fullLabel: manDram.label || "GPU Managed (cudaMallocManaged)",
+        wsMib: manDram.working_set_mib && manDram.working_set_mib[op] ? manDram.working_set_mib[op] : 512,
+        llcNote: (pds && pds.gpu_llc_multiple && pds.gpu_llc_multiple.vs_gpu_l2_24m) || "21.3x-64.0x GPU L2",
         val: Number(manDram[field]) || 0,
         color: "#f59e0b",
         kind: "gpu",
@@ -1299,7 +1307,9 @@
     if (devDram) {
       bars.push({
         label: "GPU Device",
-        fullLabel: `GPU Device cudaMalloc (${devDram.size_label})`,
+        fullLabel: devDram.label || "GPU Device (cudaMalloc)",
+        wsMib: devDram.working_set_mib && devDram.working_set_mib[op] ? devDram.working_set_mib[op] : 512,
+        llcNote: (pds && pds.gpu_llc_multiple && pds.gpu_llc_multiple.vs_gpu_l2_24m) || "21.3x-64.0x GPU L2",
         val: Number(devDram[field]) || 0,
         color: "#dc2626",
         kind: "gpu",
@@ -1311,6 +1321,8 @@
       bars.push({
         label: "Conc. 20c+GPU",
         fullLabel: `Concurrent 20c CPU + 48-SM GPU (${op.toUpperCase()})`,
+        wsMib: (umaObj.cpu_working_set_mib || 640) + (umaObj.gpu_working_set_mib || 512),
+        llcNote: "26.7x-80x L3 + 21x-64x GPU L2",
         val: Number(umaObj.concurrent_combined_gbs) || 0,
         cpuPart: Number(umaObj.concurrent_cpu_gbs) || 0,
         gpuPart: Number(umaObj.concurrent_gpu_gbs) || 0,
@@ -1319,12 +1331,16 @@
         row: umaObj,
       });
     }
+    return bars;
+  }
 
-    if (!bars.length) return `<p class="hint">No DRAM scaling data.</p>`;
+  function buildBwDramScalingSVG(runner, op) {
+    const bars = buildDramBarItems(runner, op);
+    if (!bars.length) return `<p class="hint">No pure-DRAM scaling data.</p>`;
 
     let maxVal = 0;
     bars.forEach((b) => { if (b.val > maxVal) maxVal = b.val; });
-    const yMax = Math.max(50, Math.ceil((maxVal * 1.15) / 50) * 50);
+    const yMax = Math.max(300, Math.ceil((maxVal * 1.12) / 50) * 50);
 
     const svgW = 960;
     const svgH = 340;
@@ -1411,14 +1427,45 @@
       });
     }
 
+    const pds = bw.pure_dram_summary || null;
+    if ($("bw-dram-badge") && pds && pds.badge) {
+      $("bw-dram-badge").textContent = pds.badge;
+    }
+    const wsNote = $("bw-write-stream-note");
+    if (wsNote && pds && pds.write_streaming_note) {
+      wsNote.innerHTML = `<strong>Pure-DRAM Verification Note:</strong> ${esc(pds.write_streaming_note)}`;
+      wsNote.hidden = false;
+    }
+
     const sWrap = $("bw-scale-chart-wrap");
     if (sWrap) {
       sWrap.innerHTML = buildBwDramScalingSVG(runner, BW_SCALE_OP);
+      const barItems = buildDramBarItems(runner, BW_SCALE_OP);
+      sWrap.querySelectorAll(".bw-scale-bar").forEach((el) => {
+        el.addEventListener("mouseenter", (evt) => {
+          const b = barItems[Number(el.getAttribute("data-idx"))];
+          if (!b) return;
+          let extra = "";
+          if (b.kind === "uma") {
+            extra = `<div class="tt-row"><span class="tt-muted">CPU Share / GPU Share</span><span>${fmtNum(b.cpuPart, 1)} + ${fmtNum(b.gpuPart, 1)} GB/s</span></div>`;
+          } else if (b.row) {
+            extra = `<div class="tt-row"><span class="tt-muted">R / W / C / T</span><span>${fmtNum(b.row.read_gbs, 1)} / ${fmtNum(b.row.write_gbs, 1)} / ${fmtNum(b.row.copy_gbs, 1)} / ${fmtNum(b.row.triad_gbs, 1)}</span></div>`;
+          }
+          const html = `
+            <div class="tt-title">${esc(b.fullLabel)}</div>
+            <div class="tt-row"><span class="tt-muted">Pure DRAM (${BW_SCALE_OP.toUpperCase()})</span><strong>${fmtNum(b.val, 2)} GB/s</strong></div>
+            <div class="tt-row"><span class="tt-muted">Working Set</span><span>${esc(b.wsMib)} MiB (${esc(b.llcNote)})</span></div>
+            ${extra}`;
+          showTooltip(evt, html);
+        });
+        el.addEventListener("mousemove", positionTooltip);
+        el.addEventListener("mouseleave", hideTooltip);
+      });
     }
 
     const cpuBody = $("bw-cpu-scale-body");
     if (cpuBody) {
-      const dram = (bw.core_to_memory && bw.core_to_memory.dram_scaling) || [];
+      const dram = (pds && pds.cpu) || (bw.core_to_memory && bw.core_to_memory.dram_scaling) || [];
       cpuBody.innerHTML = dram
         .map(
           (d) => `<tr>
@@ -1435,17 +1482,21 @@
     const gpuBody = $("bw-gpu-mem-body");
     if (gpuBody) {
       const rows = [];
-      (gMem.device || []).forEach((r) => rows.push({ tag: `Device ${r.size_label}`, r }));
-      (gMem.managed || []).forEach((r) => rows.push({ tag: `Managed ${r.size_label}`, r }));
+      if (pds && pds.gpu && pds.gpu.device) rows.push({ tag: "Device (cudaMalloc)", r: pds.gpu.device });
+      if (pds && pds.gpu && pds.gpu.managed) rows.push({ tag: "Managed (UM)", r: pds.gpu.managed });
+      if (!rows.length) {
+        (gMem.device || []).slice(-1).forEach((r) => rows.push({ tag: `Device ${r.size_label}`, r }));
+        (gMem.managed || []).slice(-1).forEach((r) => rows.push({ tag: `Managed ${r.size_label}`, r }));
+      }
       gpuBody.innerHTML = rows
         .map(
           ({ tag, r }) => `<tr>
           <td style="font-family:var(--mono);font-weight:600;">${esc(tag)}</td>
-          <td class="num"><strong>${fmtNum(r.read_gbs, 1)}</strong></td>
-          <td class="num">${fmtNum(r.write_gbs, 1)}</td>
-          <td class="num">${fmtNum(r.copy_gbs, 1)}</td>
-          <td class="num"><strong>${fmtNum(r.triad_gbs, 1)}</strong></td>
-          <td class="num">${fmtNum(r.d2d_memcpy_gbs, 1)}</td>
+          <td class="num"><strong>${fmtNum(r.read_gbs, 2)}</strong></td>
+          <td class="num">${fmtNum(r.write_gbs, 2)}</td>
+          <td class="num">${fmtNum(r.copy_gbs, 2)}</td>
+          <td class="num"><strong>${fmtNum(r.triad_gbs, 2)}</strong></td>
+          <td class="num">${fmtNum(r.d2d_memcpy_gbs, 2)}</td>
         </tr>`
         )
         .join("");
@@ -1453,19 +1504,19 @@
 
     const umaBody = $("bw-uma-body");
     if (umaBody) {
-      const uma = bw.concurrent_uma || {};
+      const uma = (pds && pds.concurrent_uma) || bw.concurrent_uma || {};
       const items = [];
-      if (uma.read) items.push({ label: "DRAM Read (20c + 48-SM)", u: uma.read });
-      if (uma.triad) items.push({ label: "DRAM Triad (20c + 48-SM)", u: uma.triad });
+      if (uma.read) items.push({ label: `DRAM Read (${uma.read.cpu_working_set_mib || 640}M + ${uma.read.gpu_working_set_mib || 512}M)`, u: uma.read });
+      if (uma.triad) items.push({ label: `DRAM Triad (${uma.triad.cpu_working_set_mib || 1920}M + ${uma.triad.gpu_working_set_mib || 1536}M)`, u: uma.triad });
       umaBody.innerHTML = items
         .map(
           ({ label, u }) => `<tr>
           <td><strong>${esc(label)}</strong></td>
-          <td class="num">${fmtNum(u.cpu_solo_gbs, 1)}</td>
-          <td class="num">${fmtNum(u.gpu_solo_gbs, 1)}</td>
-          <td class="num">${fmtNum(u.concurrent_cpu_gbs, 1)}</td>
-          <td class="num">${fmtNum(u.concurrent_gpu_gbs, 1)}</td>
-          <td class="num"><strong>${fmtNum(u.concurrent_combined_gbs, 1)}</strong></td>
+          <td class="num">${fmtNum(u.cpu_solo_gbs, 2)}</td>
+          <td class="num">${fmtNum(u.gpu_solo_gbs, 2)}</td>
+          <td class="num">${fmtNum(u.concurrent_cpu_gbs, 2)}</td>
+          <td class="num">${fmtNum(u.concurrent_gpu_gbs, 2)}</td>
+          <td class="num"><strong>${fmtNum(u.concurrent_combined_gbs, 2)}</strong></td>
         </tr>`
         )
         .join("");
