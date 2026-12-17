@@ -560,7 +560,7 @@ def run_one(
     pin_cpu: Optional[int],
     macos_qos: Optional[str],
     nglib_path: Optional[Path],
-     higher_tier_cores: int = 0,
+    higher_tier_cores: int = 0,
     num_threads: int = 1,
     pin_cpus: Optional[str] = None,
     exp_fast: Optional[int] = None,
@@ -726,8 +726,7 @@ def main() -> None:
     ap.add_argument("--opt-experiment", type=int, choices=[0, 1], default=None, help="NGSPICE_OPT_EXPERIMENT flag value (0 or 1)")
     ap.add_argument("--exp-fast", type=int, choices=[0, 1], default=None, help="NGSPICE_EXP_FAST flag value (0 or 1; also exports NGSPICE_EXP_FAST to ngspice)")
     ap.add_argument("--opt-latency", type=int, choices=[0, 1], default=None, help="NGSPICE_OPT_LATENCY flag value (0 or 1)")
-    ap.add_argument("--opt-latency-periodic", type=int, choices=[0, 1], default=None, help="NGSPICE_OPT_LATENCY_PERIODIC flag value (0 or 1)")
-    ap.add_argument("--opt-profile", default="", help="Runtime optimization profile exported via NGSPICE_OPT_PROFILE (e.g. 'latency-periodic')")
+    ap.add_argument("--opt-profile", default="", help="Runtime optimization profile exported via NGSPICE_OPT_PROFILE (e.g. 'latency')")
     ap.add_argument("--notes", default="", help="Free-form notes about build or hardware")
     ap.add_argument("--tol-rms", type=float, default=1e-3)
     ap.add_argument("--results-dir", default="", help="Override output directory for submission JSON (default: repo results/)")
@@ -897,7 +896,6 @@ def main() -> None:
                     **({"NGSPICE_OPT_EXPERIMENT": args.opt_experiment} if args.opt_experiment is not None else {}),
                     **({"NGSPICE_EXP_FAST": args.exp_fast} if args.exp_fast is not None else {}),
                     **({"NGSPICE_OPT_LATENCY": args.opt_latency} if args.opt_latency is not None else {}),
-                    **({"NGSPICE_OPT_LATENCY_PERIODIC": args.opt_latency_periodic} if args.opt_latency_periodic is not None else {}),
                     **({"NGSPICE_OPT_PROFILE": args.opt_profile.strip()} if args.opt_profile.strip() else {}),
                 },
                 "pdk_mode": "precompiled_uselib" if args.uselib else "standard",

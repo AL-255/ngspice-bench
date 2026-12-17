@@ -1,0 +1,36 @@
+{
+  "be7437154": {
+    "algorithm_overview": "Implements the `opt/latency` FastSPICE structural and temporal latency engine: partitions post-PEX circuits into Channel-Connected Components (CCCs) across passive RC couplings, shares isomorphic subcircuit Jacobian/evaluation templates, parallelizes active-submatrix `MT-COMPFAST` loading and solving under OpenMP, and skips latent subdomains inside `KLU-DD` Schur-complement domain decomposition.",
+    "equations": [
+      {
+        "label": "Active-Submatrix Boundary-Coupled Newton System (MT-COMPFAST)",
+        "latex": "J_{AA}(x_A^{(k)})\\, \\Delta x_A^{(k)} = -f_A\\!\\left(x_A^{(k)},\\, x_L^{\\text{held}}(t_n)\\right), \\qquad \\text{wake}(c) \\iff \\max_{i \\in \\partial c} \\left|v_i(t_n) - v_i^{\\text{anchor}}\\right| > \\varepsilon_{\\text{wake}}",
+        "explanation": "Restricts device evaluation, matrix assembly, and sparse LU factorization during quiet micro-steps to the active node set $A$ ($|A| \\ll N$), holding latent CCCs $L$ at anchored voltages/charges until a boundary fan-in excursion exceeds $\\varepsilon_{\\text{wake}}$."
+      }
+    ],
+    "mechanism_steps": [
+      "Construct a topological Channel-Connected Component (CCC) graph (`lat_ccc`) and detect isomorphic subcircuit templates at setup.",
+      "Track per-CCC activity and boundary fan-in voltage excursions to dynamically partition $N$ equations into active ($A$) and latent ($L$) sets.",
+      "Assemble and factor only the reduced $n_F \\times n_F$ active submatrix in `MT-COMPFAST` with OpenMP parallel BSIM4/CAP loading, and skip stationary local subdomains in `KLU-DD`."
+    ],
+    "invariants": "Immediate full-circuit wake fallback on boundary threshold violation, Newton non-convergence, or sharp LTE step reduction (`newdelta <= 0.35 * delta`), preserving strict waveform accuracy under `--opt-profile=latency` (and zero overhead under `--opt-profile=strict`).",
+    "citations": [
+      {
+        "authors": "N. B. G. Rabbat, A. L. Sangiovanni-Vincentelli, and H. Y. Hsieh",
+        "title": "A Multilevel Newton Algorithm with Macromodeling and Latency for the Analysis of Large-Scale Nonlinear Circuits in the Time Domain",
+        "venue": "IEEE Transactions on Circuits and Systems, 26(9):733–741",
+        "year": 1979,
+        "url": "https://doi.org/10.1109/TCS.1979.1084693",
+        "note": "Foundational latency and event-driven subnetwork decoupling theory for large-scale time-domain SPICE simulation."
+      },
+      {
+        "authors": "K. A. Sakallah and S. W. Director",
+        "title": "SAMSON2: An Event Driven VLSI Circuit Simulator",
+        "venue": "IEEE Transactions on Computer-Aided Design of Integrated Circuits and Systems, 4(4):668–684",
+        "year": 1985,
+        "url": "https://doi.org/10.1109/TCAD.1985.1270167",
+        "note": "Establishes active/dormant subnetwork scheduling and fan-in wake propagation for multirate VLSI transient analysis."
+      }
+    ]
+  }
+}
