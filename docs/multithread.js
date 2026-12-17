@@ -2463,7 +2463,7 @@
 
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json?v=136", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=137", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
 
@@ -2562,7 +2562,7 @@
       return;
     }
     try {
-      const resp = await fetch("data/leaderboard_mt.json?v=10", { cache: "no-cache" });
+      const resp = await fetch("data/leaderboard_mt.json?v=11", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       DATA = await resp.json();
       populateThreadFilter();

@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-17T02:52:22Z",
+  "generated_utc": "2026-12-17T03:37:38Z",
   "repo_url": "https://github.com/AL-255/ngspice-sf-mirror",
   "repo_name": "AL-255/ngspice-sf-mirror",
   "root_sha": "a80f6e3e9",
@@ -344,10 +344,28 @@
       ],
       "benchmarks": [
         {
+          "kind": "1c",
+          "label": "1c Probe 29.0× (N1X)",
+          "href": "index.html",
+          "title": "Single-Core Probe Geomean 29.02× vs Stock Sparse 1c on NVIDIA N1X"
+        },
+        {
+          "kind": "1c",
+          "label": "1c Hero 19.1×",
+          "href": "index.html",
+          "title": "Single-Core 16-Cycle SAR ADC Hero 19.10× vs Stock Sparse 1c"
+        },
+        {
+          "kind": "mt",
+          "label": "MT Hero 25.3s @ 10t",
+          "href": "multithread.html",
+          "title": "Multi-Thread 16-Cycle SAR ADC Hero: 25.25s at 10 threads"
+        },
+        {
           "kind": "sls",
-          "label": "SLS 50ns SoC 1334.5s @ 10c",
+          "label": "SLS 1.1M-eqn 46.6s @ 10c",
           "href": "superlarge.html",
-          "title": "soc_tinycoral_ecg_1p18m_probe_50ns Multi-Core Scaling: best wall time 1334.50s at 10c"
+          "title": "soc_tinycoral_io_sram_ecg Multi-Core Scaling: best wall time 46.56s at 10c"
         }
       ],
       "stats": {
