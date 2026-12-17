@@ -655,7 +655,7 @@
   async function init() {
     initThemeToggle();
     try {
-      const resp = await fetch("data/leaderboard.json?v=2", { cache: "no-cache" });
+      const resp = await fetch("data/leaderboard.json?v=3", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       DATA = await resp.json();
       populateCoreClasses();
