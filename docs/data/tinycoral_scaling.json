@@ -5695,6 +5695,35 @@
           ]
         },
         {
+          "id": "n1x_latency_periodic",
+          "name": "NVIDIA N1X \u00b7 opt/latency-periodic (c57e48012)",
+          "git_ref": "opt/latency-periodic@c57e48012",
+          "commit": "c57e480120defddd3b9afc6736d7ef3df8d78f2c",
+          "commit_url": "https://github.com/AL-255/ngspice-sf-mirror/commit/c57e480120defddd3b9afc6736d7ef3df8d78f2c",
+          "compiler": "GCC 15.2.0 -O3 -mcpu=native -flto=auto -fno-math-errno -fno-trapping-math -ffp-contract=off (--with-platform=n1x --enable-opt-latency --enable-opt-latency-periodic, NGSPICE_OPT_PROFILE=latency-periodic)",
+          "solver": "klu",
+          "host": "NVIDIA N1X (10x Cortex-X925 + 10x Cortex-A725 \u00b7 32 GB LPDDR5X)",
+          "runs": [
+            {
+              "cores": 10,
+              "core_mix": "10x X925 (5 Cluster-1 + 5 Cluster-0)",
+              "wall_s": 1334.5,
+              "setup_wall_s": 17.14,
+              "tran_wall_s": 1317.36,
+              "load_s": 141.06,
+              "fact_s": 1028.73,
+              "solv_s": 116.1,
+              "tot_iter": 2514,
+              "accepted_pts": 283,
+              "rejected_pts": 15,
+              "norm_ref_1c_wall": 2.0105,
+              "norm_ref_1c_tran": 2.0209,
+              "norm_own_1c_wall": 1.0,
+              "norm_own_1c_tran": 1.0
+            }
+          ]
+        },
+        {
           "id": "n1x_universal_cuda",
           "name": "NVIDIA N1X + RTX Spark GPU (opt/universal CUDA)",
           "git_ref": "opt/universal@1c4b07a16",

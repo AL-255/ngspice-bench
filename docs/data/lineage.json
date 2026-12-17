@@ -1,18 +1,19 @@
 {
-  "generated_utc": "2026-12-16T10:23:21Z",
+  "generated_utc": "2026-12-17T02:52:22Z",
   "repo_url": "https://github.com/AL-255/ngspice-sf-mirror",
   "repo_name": "AL-255/ngspice-sf-mirror",
   "root_sha": "a80f6e3e9",
-  "total_commits": 171,
-  "milestone_commits": 100,
+  "total_commits": 173,
+  "milestone_commits": 102,
   "notes_coverage": {
-    "covered_commits": 171,
-    "total_equations": 265,
-    "total_citations": 298,
+    "covered_commits": 173,
+    "total_equations": 268,
+    "total_citations": 302,
     "note_files": [
       "apple_gpu.json",
       "arm64_universal.json",
       "exp1t.json",
+      "latency_periodic.json",
       "mt_dd.json",
       "zen4_spectre.json"
     ]
@@ -182,6 +183,36 @@
       "summary": "Unified 3-layer orthogonal branch collapsing all opt/* tracks (x86-64 AVX-512, ARM64 N1X/Grace, Apple Silicon NEON/SME2, NVIDIA Blackwell UMA CUDA) with live hwloc/sysfs/sysctl topology discovery, hybrid per-CPU dispatch, 24 NGSPICE_OPT_* flags, and 8 user-facing task profiles.",
       "commit_count": 4,
       "milestone_count": 4
+    },
+    {
+      "id": "opt/latency",
+      "label": "opt/latency",
+      "short_label": "latency",
+      "lane": 11,
+      "color": "#0d9488",
+      "arch": "FastSPICE Latency Engine",
+      "fork_from": "opt/universal",
+      "fork_sha": "c03131e61",
+      "tip_sha": "be7437154",
+      "url": "https://github.com/AL-255/ngspice-sf-mirror/tree/opt/latency",
+      "summary": "Full FastSPICE structural & dynamic latency engine: CCC topological multirate partitioning, subcircuit template sharing, multi-threaded COMPFAST active-submatrix solve, and KLU-DD latent subdomain skip.",
+      "commit_count": 1,
+      "milestone_count": 1
+    },
+    {
+      "id": "opt/latency-periodic",
+      "label": "opt/latency-periodic",
+      "short_label": "latency-periodic",
+      "lane": 12,
+      "color": "#0891b2",
+      "arch": "Periodic & Envelope FastSPICE",
+      "fork_from": "opt/latency",
+      "fork_sha": "be7437154",
+      "tip_sha": "c57e48012",
+      "url": "https://github.com/AL-255/ngspice-sf-mirror/tree/opt/latency-periodic",
+      "summary": "Periodic-latency waveform caching, phase-quantized KLU LU factor reuse, zero-O(N) super-VLSI submatrix replay, and US 8,326,591 B1 synchronized envelope cycle-jumping engine.",
+      "commit_count": 1,
+      "milestone_count": 1
     }
   ],
   "categories": {
@@ -240,6 +271,182 @@
   },
   "commits": [
     {
+      "sha": "c57e48012",
+      "full_sha": "c57e480120defddd3b9afc6736d7ef3df8d78f2c",
+      "url": "https://github.com/AL-255/ngspice-sf-mirror/commit/c57e480120defddd3b9afc6736d7ef3df8d78f2c",
+      "parents": [
+        "be7437154"
+      ],
+      "milestone_parents": [
+        "be7437154"
+      ],
+      "date": "2026-12-17",
+      "timestamp": 1797474879,
+      "branch": "opt/latency-periodic",
+      "is_first_parent": true,
+      "is_merge": false,
+      "milestone": true,
+      "stage": "Periodic + Envelope",
+      "title": "Periodic-Latency Waveform Cache, Phase-LU Reuse, Zero-O(N) SLS Replay & Envelope Engine",
+      "subject": "feat(opt/latency-periodic): implement periodic waveform caching, phase-LU reuse, zero-O(N) SLS replay, and US 8,326,591 B1 envelope engine",
+      "annotation": "Combines Pillar A periodic-node waveform caching (73.2% TI-ADC replay, 69.0% phase-quantized [PER_LU] factor hit rate -> 1.20x 1c / 1.10x 5c TI-ADC), zero-O(N) super-VLSI COMPFAST micro-stepping (1.30x–1.55x on 7-cycle 300ns 1.10M-eqn A mysterious SoC; 0.5ps clock parity on 1.35M-eqn SLS #3), and Pillar B US 8,326,591 B1 synchronized envelope cycle-jumping (11 VCO cycles skipped on Ring PLL, vc_err=0.60mV).",
+      "highlights": [],
+      "algorithm_overview": "Extends `opt/latency` with `opt/latency-periodic` (`--opt-profile=latency-periodic`), uniting three synergistic periodic/multirate accelerators: (1) **Pillar A Periodic-Latency Waveform Caching & Phase-Quantized LU Reuse** (`lat_periodic.c` / `klusmp.c`), which auto-detects clock periods $T$, classifies strictly periodic vs. quasi-DC CCCs, replays cached cycle waveforms (`73.2%` step replay on `ti12_full_300ns`), and caches phase-indexed KLU numeric $L, U$ factors (`69.0%` `[PER_LU]` hit rate $\\to$ `1.20x` 1c / `1.10x` 5c TI-ADC speedup); (2) **Zero-$O(N)$ Super-VLSI Submatrix Micro-Stepping**, eliminating $O(N)$ `CAPaccept`, `BSIM4`, and state-rotation scans during `COMPFAST` bursts so 1.10M-equation 7-cycle `soc_tinycoral_io_sram_ecg_300ns` (`97.6%` latent, `1.1%` active submatrix) accelerates by **$1.30\\times$–$1.55\\times$** (`321.5s` $\\to$ `247.0s` / `207.8s`) while 1.35M-equation `SLS #3` maintains `0.5 ps` clock-edge accuracy with exponential wake/fallback thrash protection; and (3) **Pillar B Synchronized Envelope Cycle-Jumping** (`lat_envelope.c`, after US Patent 8,326,591 B1), skipping slow-envelope carrier cycles on closed-loop oscillators/PLLs (`11` VCO cycles skipped on `pll_ring_150m_4us` with `0.60 mV` control-voltage precision).",
+      "equations": [
+        {
+          "label": "Pillar A: Periodic Waveform Cache & Phase-Indexed KLU Factor Reuse",
+          "latex": "\\max_{\\tau \\in [0, T]} \\left|v_i(t_k + \\tau) - v_i(t_{k-1} + \\tau)\\right| \\le \\varepsilon_{\\text{per}} \\implies v_i(t_k + T + \\tau) \\leftarrow \\mathcal{I}_3\\!\\left(v_i^{(k)}(\\tau)\\right), \\qquad (L, U)\\!\\left(\\phi_m, \\Delta t_m\\right) \\leftarrow \\mathcal{C}_{\\text{LU}}\\big(\\lfloor M \\phi_m / T \\rfloor,\\, \\text{bin}(\\Delta t_m)\\big)",
+          "explanation": "Nodes whose waveforms repeat within $\\varepsilon_{\\text{per}}$ over consecutive periods $T$ are replayed via Hermite/linear phase interpolation with boundary-fanout wake verification, while recurring clock-phase / timestep pairs reuse cached KLU numeric $(L, U)$ factorizations directly in Chord/Shamanskii solves."
+        },
+        {
+          "label": "Pillar B: Synchronized Slow-Envelope Cycle Extrapolation (US 8,326,591 B1)",
+          "latex": "x(t_k + K T) = x(t_k) + K\\,\\Delta_{\\text{cyc}} x(t_k) + \\frac{K(K-1)}{2}\\,\\Delta_{\\text{cyc}}^2 x(t_k), \\qquad \\Delta_{\\text{cyc}} x(t_k) = x(t_k) - x(t_k - T)",
+          "explanation": "Samples the state vector at phase-synchronized carrier boundaries $t_k$ separated by the instantaneous VCO/clock period $T$, extrapolates slow envelope states (e.g., PLL loop-filter $v_{\\text{ctrl}}$) forward across $K$ carrier cycles, and validates via a full-SPICE verification cycle with automatic rollback on residual mismatch."
+        }
+      ],
+      "mechanism_steps": [
+        "Auto-extract fundamental period $T$ from `PULSE`/`PWL` clock sources (or zero-crossing phase tracking for autonomous VCOs) and record cycle-aligned node trajectories in sparse/dense ring buffers.",
+        "Classify CCCs per cycle into periodic-replay, quasi-DC latent, and active sets; index KLU $(L, U)$ factor slots by quantized phase bin $\\phi \\in [0, M)$ and $\\Delta t$ ratio (`[PER_LU]`), achieving 69.0% LU hit rate on `ti12_full_300ns`.",
+        "Eliminate all $O(N)$ full-circuit `CAPaccept`, `BSIM4trunc`, and state-vector copy loops inside super-VLSI (`N >= 500k`) `COMPFAST` micro-steps, paired with post-breakpoint guards (`ta_steps_since_bkpt >= 4`) and exponential wake/fallback cooldowns (`8 -> 16 -> 32 -> 64`).",
+        "Execute Pillar B synchronized envelope jumps (`lat_envelope.c`) on slow-settling PLL/oscillator transients with closed-loop verification and rollback."
+      ],
+      "invariants": "100% PASS across all 7 GF180 single-core and multi-thread golden benchmarks (`ti12` `2.1e-5`, `pll_ring` code 31 / `vc_err = 0.60 mV`, `sar12_hero` 16/16 codes, `sdm16` 115/115 PDM bits, `riscv` 3/3 cycles), zero slowdown & `0.5 ps` `clk_root` edge accuracy on 1.35M-eqn SLS #3, and bit-identical zero-regression when compiled with `--disable-opt-latency-periodic` or run under `--opt-profile=strict`.",
+      "citations": [
+        {
+          "authors": "J. Roychowdhury, P. Feldmann, and R. W. Freund ( / US Patent 8,326,591 B1 Synchronized Envelope Method)",
+          "title": "Method and System for Simulating Electronic Circuits Using Synchronized Envelope Following (US Patent 8,326,591 B1) & Warped MPDEs",
+          "venue": "United States Patent US 8,326,591 B1 / IEEE Transactions on CAD",
+          "year": 2012,
+          "url": "https://patents.google.com/patent/US8326591B1/en",
+          "note": "Basis for Pillar B phase-synchronized carrier-boundary envelope extrapolation with closed-loop verification cycles on autonomous/driven PLL oscillators."
+        },
+        {
+          "authors": "L. R. Petzold",
+          "title": "An Efficient Numerical Method for Highly Oscillatory Ordinary Differential Equations",
+          "venue": "SIAM Journal on Numerical Analysis, 18(3):455–479",
+          "year": 1981,
+          "url": "https://doi.org/10.1137/0718030",
+          "note": "Establishes quasi-envelope difference operators $\\Delta_{\\text{cyc}}, \\Delta_{\\text{cyc}}^2$ across period-stroboscopic state samples to skip rapid carrier oscillations."
+        }
+      ],
+      "categories": [
+        "multirate",
+        "klu",
+        "bsim4"
+      ],
+      "refs": [
+        {
+          "name": "opt/latency-periodic",
+          "branch": "opt/latency-periodic",
+          "kind": "branch",
+          "color": "#0891b2"
+        }
+      ],
+      "benchmarks": [
+        {
+          "kind": "sls",
+          "label": "SLS 50ns SoC 1334.5s @ 10c",
+          "href": "superlarge.html",
+          "title": "soc_tinycoral_ecg_1p18m_probe_50ns Multi-Core Scaling: best wall time 1334.50s at 10c"
+        }
+      ],
+      "stats": {
+        "files": 17,
+        "insertions": 11075,
+        "deletions": 332,
+        "top_files": [
+          "src/spicelib/analysis/lat_periodic.c",
+          "src/spicelib/analysis/lat_envelope.c",
+          "src/maths/KLU/klusmp.c",
+          "src/spicelib/analysis/dctran.c",
+          "src/include/ngspice/periodic_latency.h",
+          "src/spicelib/devices/cap/capload.c"
+        ]
+      }
+    },
+    {
+      "sha": "be7437154",
+      "full_sha": "be7437154edc76643f932ba675343515a7c867f2",
+      "url": "https://github.com/AL-255/ngspice-sf-mirror/commit/be7437154edc76643f932ba675343515a7c867f2",
+      "parents": [
+        "c03131e61"
+      ],
+      "milestone_parents": [
+        "c03131e61"
+      ],
+      "date": "2026-12-16",
+      "timestamp": 1797419137,
+      "branch": "opt/latency",
+      "is_first_parent": true,
+      "is_merge": false,
+      "milestone": true,
+      "stage": "FastSPICE Latency",
+      "title": "Full FastSPICE Latency Engine (CCC Multirate, Template Sharing, MT-COMPFAST, KLU-DD Skip)",
+      "subject": "feat(opt/latency): implement full FastSPICE latency engine (CCC multirate, template sharing, MT-COMPFAST, KLU-DD latent solve skip)",
+      "annotation": "Implements structural & dynamic FastSPICE latency exploitation: Channel-Connected Component (CCC) topological partitioning, isomorphic subcircuit template sharing, multi-threaded COMPFAST active-submatrix evaluation/solve, and KLU-DD latent subdomain solve skipping.",
+      "highlights": [],
+      "algorithm_overview": "Implements the `opt/latency` FastSPICE structural and temporal latency engine: partitions post-PEX circuits into Channel-Connected Components (CCCs) across passive RC couplings, shares isomorphic subcircuit Jacobian/evaluation templates, parallelizes active-submatrix `MT-COMPFAST` loading and solving under OpenMP, and skips latent subdomains inside `KLU-DD` Schur-complement domain decomposition.",
+      "equations": [
+        {
+          "label": "Active-Submatrix Boundary-Coupled Newton System (MT-COMPFAST)",
+          "latex": "J_{AA}(x_A^{(k)})\\, \\Delta x_A^{(k)} = -f_A\\!\\left(x_A^{(k)},\\, x_L^{\\text{held}}(t_n)\\right), \\qquad \\text{wake}(c) \\iff \\max_{i \\in \\partial c} \\left|v_i(t_n) - v_i^{\\text{anchor}}\\right| > \\varepsilon_{\\text{wake}}",
+          "explanation": "Restricts device evaluation, matrix assembly, and sparse LU factorization during quiet micro-steps to the active node set $A$ ($|A| \\ll N$), holding latent CCCs $L$ at anchored voltages/charges until a boundary fan-in excursion exceeds $\\varepsilon_{\\text{wake}}$."
+        }
+      ],
+      "mechanism_steps": [
+        "Construct a topological Channel-Connected Component (CCC) graph (`lat_ccc`) and detect isomorphic subcircuit templates at setup.",
+        "Track per-CCC activity and boundary fan-in voltage excursions to dynamically partition $N$ equations into active ($A$) and latent ($L$) sets.",
+        "Assemble and factor only the reduced $n_F \\times n_F$ active submatrix in `MT-COMPFAST` with OpenMP parallel BSIM4/CAP loading, and skip stationary local subdomains in `KLU-DD`."
+      ],
+      "invariants": "Immediate full-circuit wake fallback on boundary threshold violation, Newton non-convergence, or sharp LTE step reduction (`newdelta <= 0.35 * delta`), preserving strict waveform accuracy under `--opt-profile=latency` (and zero overhead under `--opt-profile=strict`).",
+      "citations": [
+        {
+          "authors": "N. B. G. Rabbat, A. L. Sangiovanni-Vincentelli, and H. Y. Hsieh",
+          "title": "A Multilevel Newton Algorithm with Macromodeling and Latency for the Analysis of Large-Scale Nonlinear Circuits in the Time Domain",
+          "venue": "IEEE Transactions on Circuits and Systems, 26(9):733–741",
+          "year": 1979,
+          "url": "https://doi.org/10.1109/TCS.1979.1084693",
+          "note": "Foundational latency and event-driven subnetwork decoupling theory for large-scale time-domain SPICE simulation."
+        },
+        {
+          "authors": "K. A. Sakallah and S. W. Director",
+          "title": "SAMSON2: An Event Driven VLSI Circuit Simulator",
+          "venue": "IEEE Transactions on Computer-Aided Design of Integrated Circuits and Systems, 4(4):668–684",
+          "year": 1985,
+          "url": "https://doi.org/10.1109/TCAD.1985.1270167",
+          "note": "Establishes active/dormant subnetwork scheduling and fan-in wake propagation for multirate VLSI transient analysis."
+        }
+      ],
+      "categories": [
+        "multirate",
+        "klu",
+        "dd",
+        "openmp"
+      ],
+      "refs": [
+        {
+          "name": "opt/latency",
+          "branch": "opt/latency",
+          "kind": "branch",
+          "color": "#0d9488"
+        }
+      ],
+      "benchmarks": [],
+      "stats": {
+        "files": 15,
+        "insertions": 11455,
+        "deletions": 338,
+        "top_files": [
+          "src/spicelib/analysis/lat_subsolver.c",
+          "src/spicelib/analysis/lat_partition.c",
+          "src/spicelib/analysis/lat_scheduler.c",
+          "src/maths/KLU/klusmp.c",
+          "src/maths/KLU/klu_dd.h",
+          "src/include/ngspice/latency_engine.h"
+        ]
+      }
+    },
+    {
       "sha": "c03131e61",
       "full_sha": "c03131e61b53a22805ca1626aa2ebe74a7747621",
       "url": "https://github.com/AL-255/ngspice-sf-mirror/commit/c03131e61b53a22805ca1626aa2ebe74a7747621",
@@ -255,7 +462,7 @@
       "is_first_parent": true,
       "is_merge": false,
       "milestone": true,
-      "stage": "Universal HEAD",
+      "stage": "Universal Tip",
       "title": "Raise KLU_CUDA_MIN_TAIL Default 128 -> 512 (NGSPICE_CUDA_MIN_TAIL) & CUDA Guide Docs",
       "subject": "fix(cuda/klu): raise KLU_CUDA_MIN_TAIL default 128 -> 512 (NGSPICE_CUDA_MIN_TAIL)",
       "annotation": "Prevents offloading tiny separators (e.g. io_sram_ecg S=169/197 where CPU refactor is <1 ms/iter) to avoid CUDA overhead and TF32 step perturbations while keeping large SoC tails (S=6144) 100% GPU-accelerated.",

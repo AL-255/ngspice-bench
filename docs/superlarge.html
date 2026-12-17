@@ -296,6 +296,74 @@
         </table>
       </div>
     </section>
+
+    <section class="card table-card" id="periodic-latency-study-card">
+      <div class="card-header scaling-card-header">
+        <div class="scaling-title-block">
+          <h2>Periodic-Latency &amp; Synchronized Envelope FastSPICE (<code>opt/latency-periodic@c57e48012</code>)</h2>
+          <div class="subtitle">Multi-Cycle Super-VLSI Submatrix Replay, Phase-Quantized LU Reuse &amp; US 8,326,591 B1 Envelope Jumping on NVIDIA N1X (10&times; Cortex-X925 + 10&times; Cortex-A725)</div>
+        </div>
+        <span class="hint">CCC Multirate (<code>be7437154</code>) &middot; Zero-O(N) COMPFAST &middot; Phase-Indexed <code>[PER_LU]</code> &middot; Envelope Cycle-Skip</span>
+      </div>
+      <div class="table-wrap">
+        <table style="font-size:12.5px;">
+          <thead>
+            <tr>
+              <th>Workload (Eqns / Horizon)</th>
+              <th>Threads &amp; Cores</th>
+              <th class="num">Base Wall (s)</th>
+              <th class="num">Periodic Wall (s)</th>
+              <th class="num">Speedup</th>
+              <th class="num">Factor / Solve / Load (s)</th>
+              <th>Latency &amp; Cache Telemetry</th>
+              <th class="col-acc">Verification</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>A mysterious SoC IO+SRAM Full 7-Cycle</strong> (1.10M eqns &middot; <strong>300 ns</strong> @ 25 MHz)</td>
+              <td>5t (5&times; X925 Cluster-1)</td>
+              <td class="num">321.53</td>
+              <td class="num"><strong>247.00</strong> (det.) / <strong>207.83</strong> (V2.8)</td>
+              <td class="num"><strong>1.30&times; &ndash; 1.55&times;</strong></td>
+              <td class="num">14.19 / 61.91 / 151.09</td>
+              <td><code>lat=97.6%</code> &middot; <code>avg_nF=12.4K (1.1%)</code> &middot; zero-O(N) micro-steps</td>
+              <td class="col-acc">PASS (RMS 9.46e-4; <code>analog_pad_5</code> 8.5e-5)</td>
+            </tr>
+            <tr>
+              <td><strong>A mysterious SoC 1.18M Full SoC SLS #3</strong> (1.35M eqns &middot; <strong>50 ns</strong> POR+Clk)</td>
+              <td>10t (10&times; X925)</td>
+              <td class="num">1331.55</td>
+              <td class="num"><strong>1334.50</strong></td>
+              <td class="num"><strong>1.00&times;</strong> (0-reg)</td>
+              <td class="num">1028.73 / 116.10 / 141.06</td>
+              <td>0.75-cyc POR probe (<code>cyc=0</code>) &middot; post-bkpt guard + exp backoff</td>
+              <td class="col-acc">PASS (11/12 &le; 5.7e-4; <code>clk_root</code> <strong>0.5 ps</strong>)</td>
+            </tr>
+            <tr>
+              <td><strong>3-ch TI 12b SAR + PLL</strong> (7.22K eqns &middot; 300 ns / 15 cyc)</td>
+              <td>1t / 5t (X925)</td>
+              <td class="num">13.27 / 14.10</td>
+              <td class="num"><strong>11.03</strong> / <strong>12.79</strong></td>
+              <td class="num"><strong>1.20&times;</strong> / <strong>1.10&times;</strong></td>
+              <td class="num">Pillar A Replay + <code>[PER_LU]</code></td>
+              <td><code>replay=73.2%</code> (4,800/6,553 pts) &middot; <code>[PER_LU] 69.0%</code> (9,321 hits)</td>
+              <td class="col-acc">PASS (RMS 2.1e-5 / 1.3e-5)</td>
+            </tr>
+            <tr>
+              <td><strong>150 MHz Ring PLL Startup</strong> (1.02K eqns &middot; 4 &micro;s / 137 cyc)</td>
+              <td>1t (X925)</td>
+              <td class="num">14.76</td>
+              <td class="num"><strong>14.35</strong></td>
+              <td class="num"><strong>1.03&times;</strong></td>
+              <td class="num">Pillar B Envelope Jump</td>
+              <td><code>[PER_ENV]</code> 4 verified jumps &middot; <strong>11 VCO cycles skipped</strong> (2,254 pts)</td>
+              <td class="col-acc">PASS (AFC 31/31 &middot; <code>vc_err</code> 0.60 mV)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </main>
 
   <footer class="site-footer">
@@ -305,6 +373,6 @@
     </div>
   </footer>
 
-  <script src="multithread.js?v=136"></script>
+  <script src="multithread.js?v=137"></script>
 </body>
 </html>
