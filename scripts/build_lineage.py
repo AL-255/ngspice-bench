@@ -155,17 +155,6 @@ BRANCHES = [
         "fork_from": "opt/universal",
         "summary": "Full FastSPICE structural & dynamic latency engine: CCC topological multirate partitioning, subcircuit template sharing, multi-threaded COMPFAST active-submatrix solve, and KLU-DD latent subdomain skip.",
     },
-    {
-        "id": "opt/latency-periodic",
-        "ref": "origin/opt/latency-periodic",
-        "label": "opt/latency-periodic",
-        "short_label": "latency-periodic",
-        "lane": 12,
-        "color": "#0891b2",
-        "arch": "Periodic & Envelope FastSPICE",
-        "fork_from": "opt/latency",
-        "summary": "Periodic-latency waveform caching, phase-quantized KLU LU factor reuse, zero-O(N) super-VLSI submatrix replay, and US 8,326,591 B1 synchronized envelope cycle-jumping engine.",
-    },
 ]
 
 def sanitize_text(s: str) -> str:
@@ -921,14 +910,6 @@ CURATED: dict[str, dict] = {
         "title": "Full FastSPICE Latency Engine (CCC Multirate, Template Sharing, MT-COMPFAST, KLU-DD Skip)",
         "annotation": "Implements structural & dynamic FastSPICE latency exploitation: Channel-Connected Component (CCC) topological partitioning, isomorphic subcircuit template sharing, multi-threaded COMPFAST active-submatrix evaluation/solve, and KLU-DD latent subdomain solve skipping.",
         "categories": ["multirate", "klu", "dd", "openmp"],
-    },
-    # opt/latency-periodic
-    "c57e48012": {
-        "milestone": True,
-        "stage": "Periodic + Envelope",
-        "title": "Periodic-Latency Waveform Cache, Phase-LU Reuse, Zero-O(N) SLS Replay & Envelope Engine",
-        "annotation": "Combines Pillar A periodic-node waveform caching (73.2% TI-ADC replay, 69.0% phase-quantized [PER_LU] factor hit rate -> 1.20x 1c / 1.10x 5c TI-ADC), zero-O(N) super-VLSI COMPFAST micro-stepping (1.30x–1.55x on 7-cycle 300ns 1.10M-eqn A mysterious SoC; 0.5ps clock parity on 1.35M-eqn SLS #3), and Pillar B US 8,326,591 B1 synchronized envelope cycle-jumping (11 VCO cycles skipped on Ring PLL, vc_err=0.60mV).",
-        "categories": ["multirate", "klu", "bsim4"],
     },
 }
 

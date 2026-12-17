@@ -210,8 +210,7 @@
     if (ff.NGSPICE_OPT_ZEN4 === 1) flags.push("OPT_ZEN4");
     if (ff.NGSPICE_OPT_APPLE === 1) flags.push("OPT_APPLE");
     if (ff.NGSPICE_OPT_EXPERIMENT === 1) flags.push("OPT_EXPERIMENT");
-    if (ff.NGSPICE_OPT_LATENCY_PERIODIC === 1) flags.push("LATENCY_PERIODIC");
-    else if (ff.NGSPICE_OPT_LATENCY === 1) flags.push("OPT_LATENCY");
+    if (ff.NGSPICE_OPT_LATENCY === 1) flags.push("OPT_LATENCY");
     if (ff.NGSPICE_EXP_FAST === 1) flags.push("EXP_FAST");
     return flags.length ? flags.join(" + ") : "Stock";
   }
@@ -396,7 +395,6 @@
     const optExp = ff.NGSPICE_OPT_EXPERIMENT == null ? null : String(ff.NGSPICE_OPT_EXPERIMENT);
     const expFast = ff.NGSPICE_EXP_FAST == null ? null : String(ff.NGSPICE_EXP_FAST);
     const optLat = ff.NGSPICE_OPT_LATENCY == null ? null : String(ff.NGSPICE_OPT_LATENCY);
-    const optLatPer = ff.NGSPICE_OPT_LATENCY_PERIODIC == null ? null : String(ff.NGSPICE_OPT_LATENCY_PERIODIC);
     const optProf = ff.NGSPICE_OPT_PROFILE == null ? null : String(ff.NGSPICE_OPT_PROFILE);
     const ffStr = isSpectre || isXyce
       ? Object.entries(ff).map(([k, v]) => `${k}=${v}`).join(", ") || (isXyce ? "Sandia Xyce" : "Commercial binary")
@@ -405,7 +403,6 @@
         (optExp != null ? `, NGSPICE_OPT_EXPERIMENT=${optExp}` : "") +
         (expFast != null ? `, NGSPICE_EXP_FAST=${expFast}` : "") +
         (optLat != null ? `, NGSPICE_OPT_LATENCY=${optLat}` : "") +
-        (optLatPer != null ? `, NGSPICE_OPT_LATENCY_PERIODIC=${optLatPer}` : "") +
         (optProf != null ? `, NGSPICE_OPT_PROFILE=${optProf}` : "");
     const isa = (e.host.isa_features || []).join(", ") || "—";
     const deckOrder = [DATA.hero_deck, ...DATA.probe_decks, ...(DATA.scaling_decks || [])];
@@ -587,8 +584,7 @@
         if (ff.NGSPICE_OPT_ZEN4 === 1) pills.push(`<span class="pill pill-opt">OPT_ZEN4</span>`);
         if (ff.NGSPICE_OPT_APPLE === 1) pills.push(`<span class="pill pill-opt">OPT_APPLE</span>`);
         if (ff.NGSPICE_OPT_EXPERIMENT === 1) pills.push(`<span class="pill pill-exp">opt/experiment</span>`);
-        if (ff.NGSPICE_OPT_LATENCY_PERIODIC === 1 || String(e.build.name || "").includes("latency-periodic")) pills.push(`<span class="pill pill-exp">latency-periodic</span>`);
-        else if (ff.NGSPICE_OPT_LATENCY === 1 || String(e.build.name || "").includes("opt/latency")) pills.push(`<span class="pill pill-exp">opt/latency</span>`);
+        if (ff.NGSPICE_OPT_LATENCY === 1 || String(e.build.name || "").includes("opt/latency")) pills.push(`<span class="pill pill-exp">opt/latency</span>`);
         if (ff.NGSPICE_EXP_FAST === 1) pills.push(`<span class="pill pill-exp-fast">exp_fast</span>`);
         if (e.build.pdk_mode === "precompiled_uselib") pills.push(`<span class="pill pill-uselib">.uselib</span>`);
 
@@ -655,7 +651,7 @@
   async function init() {
     initThemeToggle();
     try {
-      const resp = await fetch("data/leaderboard.json?v=3", { cache: "no-cache" });
+      const resp = await fetch("data/leaderboard.json?v=4", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       DATA = await resp.json();
       populateCoreClasses();

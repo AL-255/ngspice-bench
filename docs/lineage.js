@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const DATA_URL = 'data/lineage.json?v=7';
+  const DATA_URL = 'data/lineage.json?v=8';
 
   const state = {
     data: null,
@@ -306,28 +306,27 @@
     svg.innerHTML = '';
 
     const W = 1180;
-    const H = 490;
+    const H = 454;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
 
     // Curated horizontal layout matching the real git topology (with non-overlapping note placements)
     const nodes = [
-      // y coordinates for 12 horizontal tracks (master + zen4 share center spine y=334)
-      { id: 'opt/latency-periodic',        y: 34,  x0: 965, x1: 1148, forkY: 70,  note: 'Periodic Cache + Envelope (1.30–1.55× 300ns SLS)', noteSide: 'left' },
-      { id: 'opt/latency',                 y: 70,  x0: 910, x1: 1060, forkY: 106, note: 'CCC Multirate + MT-COMPFAST + DD Skip', noteSide: 'left' },
-      { id: 'opt/universal',               y: 106, x0: 845, x1: 1015, forkY: 144, note: '3-Layer Unified: x86 / ARM64 / SME2 / CUDA', noteSide: 'left' },
-      { id: 'opt/AHJ11488B',               y: 144, x0: 755, x1: 895,  forkY: 182, note: 'N1X 6×128b + SVE (103.9× 1c)', noteSide: 'right' },
-      { id: 'opt/domain-decomposite',      y: 182, x0: 655, x1: 795,  forkY: 220, note: 'DD v9 Hub-CCC + Fused GMRES (31.9s @ 32c)', noteSide: 'right' },
-      { id: 'opt/experiment-MT',           y: 220, x0: 565, x1: 700,  forkY: 258, note: 'Zero-TLS + Fork-PVT + Parareal (17.2s Hero)', noteSide: 'right' },
-      { id: 'opt/experiment-1T',           y: 258, x0: 465, x1: 610,  forkY: 334, note: 'JIT LU, PVT-VM, XSPICE (104.3× 1c Zen 5)', noteSide: 'right' },
-      { id: 'feat/spectre-compat',         y: 296, x0: 155, x1: 355,  forkY: 334, mergeX: 395, mergeY: 334, note: 'Spectre .scs + OSDI', noteSide: 'right' },
-      { id: 'opt/zen4-transient',          y: 334, x0: 155, x1: 535,  forkY: 334, note: 'Stages 2–12 + MC Waves 1–3B + 96c+', noteSide: 'below' },
-      { id: 'opt/cuda',                    y: 378, x0: 490, x1: 685,  forkY: 334, note: 'CUDA Schur KLU (2c) → folded in universal', noteSide: 'right' },
-      { id: 'opt/apple-silicon-transient', y: 420, x0: 285, x1: 815,  forkY: 334, note: 'Stages A–I.2 NEON + SME2 FMOPA (13.5× M6)', noteSide: 'right' },
-      { id: 'opt/apple-silicon-gpu',       y: 462, x0: 715, x1: 945,  forkY: 420, note: 'Metal 4 Ozaki-II FP64 GPU (50.1s 24-GPU)', noteSide: 'right' },
+      // y coordinates for 11 horizontal tracks (master + zen4 share center spine y=298)
+      { id: 'opt/latency',                 y: 34,  x0: 910, x1: 1148, forkY: 70,  note: 'CCC Multirate + MT-COMPFAST + DD Skip', noteSide: 'left' },
+      { id: 'opt/universal',               y: 70,  x0: 845, x1: 1015, forkY: 108, note: '3-Layer Unified: x86 / ARM64 / SME2 / CUDA', noteSide: 'left' },
+      { id: 'opt/AHJ11488B',               y: 108, x0: 755, x1: 895,  forkY: 146, note: 'N1X 6×128b + SVE (103.9× 1c)', noteSide: 'right' },
+      { id: 'opt/domain-decomposite',      y: 146, x0: 655, x1: 795,  forkY: 184, note: 'DD v9 Hub-CCC + Fused GMRES (31.9s @ 32c)', noteSide: 'right' },
+      { id: 'opt/experiment-MT',           y: 184, x0: 565, x1: 700,  forkY: 222, note: 'Zero-TLS + Fork-PVT + Parareal (17.2s Hero)', noteSide: 'right' },
+      { id: 'opt/experiment-1T',           y: 222, x0: 465, x1: 610,  forkY: 298, note: 'JIT LU, PVT-VM, XSPICE (104.3× 1c Zen 5)', noteSide: 'right' },
+      { id: 'feat/spectre-compat',         y: 260, x0: 155, x1: 355,  forkY: 298, mergeX: 395, mergeY: 298, note: 'Spectre .scs + OSDI', noteSide: 'right' },
+      { id: 'opt/zen4-transient',          y: 298, x0: 155, x1: 535,  forkY: 298, note: 'Stages 2–12 + MC Waves 1–3B + 96c+', noteSide: 'below' },
+      { id: 'opt/cuda',                    y: 342, x0: 490, x1: 685,  forkY: 298, note: 'CUDA Schur KLU (2c) → folded in universal', noteSide: 'right' },
+      { id: 'opt/apple-silicon-transient', y: 384, x0: 285, x1: 815,  forkY: 298, note: 'Stages A–I.2 NEON + SME2 FMOPA (13.5× M6)', noteSide: 'right' },
+      { id: 'opt/apple-silicon-gpu',       y: 426, x0: 715, x1: 945,  forkY: 384, note: 'Metal 4 Ozaki-II FP64 GPU (50.1s 24-GPU)', noteSide: 'right' },
     ];
 
     const rootX = 110;
-    const rootY = 334;
+    const rootY = 298;
 
     // Subtle horizontal guide lines
     const guidesG = svgEl('g', { class: 'ov-guides' });
@@ -352,7 +351,7 @@
         state.branchFilter === 'opt/apple-silicon-transient' ||
         state.branchFilter === 'opt/zen4-transient';
       const path = svgEl('path', {
-        d: `M ${m.x} 334 C ${m.x} 376, ${m.x + 16} 378, ${m.x + 20} 420`,
+        d: `M ${m.x} 298 C ${m.x} 340, ${m.x + 16} 342, ${m.x + 20} 384`,
         fill: 'none',
         stroke: '#0f766e',
         'stroke-width': 1.6,
@@ -361,7 +360,7 @@
       });
       mergesG.appendChild(path);
       mergesG.appendChild(svgEl('circle', {
-        cx: m.x + 20, cy: 420, r: 3.3,
+        cx: m.x + 20, cy: 384, r: 3.3,
         fill: 'var(--surface)', stroke: '#0f766e', 'stroke-width': 1.8,
         opacity: active ? 0.9 : 0.2,
       }));
@@ -369,8 +368,8 @@
 
     // Feature-fold convergence arcs from opt/apple-silicon-transient (SME2/NEON) and opt/cuda -> opt/universal
     const universalFolds = [
-      { fromBranch: 'opt/apple-silicon-transient', x0: 815, y0: 420, x1: 970,  y1: 106, bendX: 970,  color: '#0f766e' },
-      { fromBranch: 'opt/cuda',                    x0: 685, y0: 378, x1: 1002, y1: 106, bendX: 1002, color: '#16a34a' },
+      { fromBranch: 'opt/apple-silicon-transient', x0: 815, y0: 384, x1: 970,  y1: 70, bendX: 970,  color: '#0f766e' },
+      { fromBranch: 'opt/cuda',                    x0: 685, y0: 342, x1: 1002, y1: 70, bendX: 1002, color: '#16a34a' },
     ];
     for (const f of universalFolds) {
       const active = state.branchFilter === 'all' ||

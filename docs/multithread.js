@@ -326,15 +326,6 @@
       };
     }
     if (cpu.includes("nvidia") || /\bn1x\b/.test(cpu)) {
-      if (bname.includes("latency-periodic")) {
-        return {
-          color: isSparse ? "#38bdf8" : "#0891b2",
-          markerType: "circle",
-          markerRadius: 5.5,
-          strokeWidth: isSparse ? 2.3 : 3.5,
-          dashed: isSparse,
-        };
-      }
       if (bname.includes("opt/latency")) {
         return {
           color: isSparse ? "#2dd4bf" : "#0d9488",
@@ -453,14 +444,12 @@
         const isXyce = isXyceEntry(e);
         const code = isSpectre ? (e.short_commit || "25.1") : (e.short_commit || "N/A");
         const xyceSuffix = isXyce && String(e.build.name || "").toLowerCase().includes("adaptive") ? " (Adaptive)" : "";
-        const perSuffix = String(e.build.name || "").toLowerCase().includes("latency-periodic")
-          ? " · latency-periodic"
-          : String(e.build.name || "").toLowerCase().includes("opt/latency")
+        const latSuffix = String(e.build.name || "").toLowerCase().includes("opt/latency")
           ? " · opt/latency"
           : "";
         const label = isSpectre
           ? `${cpuShort} · Spectre X`
-          : `${cpuShort} · ${solverLbl}${xyceSuffix}${perSuffix}`;
+          : `${cpuShort} · ${solverLbl}${xyceSuffix}${latSuffix}`;
         const commitTag = isSpectre ? "Spectre X" : isXyce ? `Xyce 7.10 · ${solverLbl}${xyceSuffix}` : `${code} ${solverLbl}`;
         groupMap.set(key, {
           id: `mt_${groupMap.size}`,
@@ -862,14 +851,12 @@
     const optZen4 = ff.NGSPICE_OPT_ZEN4 == null ? "n/a" : String(ff.NGSPICE_OPT_ZEN4);
     const optApple = ff.NGSPICE_OPT_APPLE == null ? null : String(ff.NGSPICE_OPT_APPLE);
     const optLat = ff.NGSPICE_OPT_LATENCY == null ? null : String(ff.NGSPICE_OPT_LATENCY);
-    const optLatPer = ff.NGSPICE_OPT_LATENCY_PERIODIC == null ? null : String(ff.NGSPICE_OPT_LATENCY_PERIODIC);
     const optProf = ff.NGSPICE_OPT_PROFILE == null ? null : String(ff.NGSPICE_OPT_PROFILE);
     const ffStr = isSpectre || isXyce
       ? Object.entries(ff).map(([k, v]) => `${k}=${v}`).join(", ") || (isXyce ? "Sandia Xyce 7.10" : "SPECTRE_X_PRESET=mx")
       : `NGSPICE_OPT_GENERAL=${optGen}, NGSPICE_OPT_ZEN4=${optZen4}` +
         (optApple != null ? `, NGSPICE_OPT_APPLE=${optApple}` : "") +
         (optLat != null ? `, NGSPICE_OPT_LATENCY=${optLat}` : "") +
-        (optLatPer != null ? `, NGSPICE_OPT_LATENCY_PERIODIC=${optLatPer}` : "") +
         (optProf != null ? `, NGSPICE_OPT_PROFILE=${optProf}` : "");
     const isa = (e.host.isa_features || []).join(", ") || "—";
     const deckOrder = [DATA.hero_deck, ...DATA.probe_decks, ...(DATA.scaling_decks || [])];
@@ -1042,8 +1029,7 @@
         if (ff.NGSPICE_OPT_GENERAL === 1) pills.push(`<span class="pill pill-opt">OPT_GENERAL</span>`);
         if (ff.NGSPICE_OPT_ZEN4 === 1) pills.push(`<span class="pill pill-opt">OPT_ZEN4</span>`);
         if (ff.NGSPICE_OPT_APPLE === 1) pills.push(`<span class="pill pill-opt">OPT_APPLE</span>`);
-        if (ff.NGSPICE_OPT_LATENCY_PERIODIC === 1 || String(e.build.name || "").includes("latency-periodic")) pills.push(`<span class="pill pill-exp">latency-periodic</span>`);
-        else if (ff.NGSPICE_OPT_LATENCY === 1 || String(e.build.name || "").includes("opt/latency")) pills.push(`<span class="pill pill-exp">opt/latency</span>`);
+        if (ff.NGSPICE_OPT_LATENCY === 1 || String(e.build.name || "").includes("opt/latency")) pills.push(`<span class="pill pill-exp">opt/latency</span>`);
 
         const subMeta = [
           e.host.platform ? esc(e.host.platform) : "",
@@ -1298,19 +1284,6 @@
       strokeWidth: 3.5,
       markerType: "diamond",
       markerRadius: 5.8,
-    },
-    {
-      id: "n1x_latency_periodic",
-      shortLabel: "NVIDIA N1X · opt/latency-periodic",
-      legendCode: "c57e48012",
-      badgeSub: " · Periodic Cache + Zero-O(N) COMPFAST",
-      name: "NVIDIA N1X · opt/latency-periodic (c57e48012)",
-      commit: "N1X-Per c57e48012",
-      commitUrl: "https://github.com/AL-255/ngspice-sf-mirror/commit/c57e480120defddd3b9afc6736d7ef3df8d78f2c",
-      color: "#0891b2",
-      strokeWidth: 3.7,
-      markerType: "circle",
-      markerRadius: 5.9,
     },
     {
       id: "n1x_universal_cuda",
@@ -2463,7 +2436,7 @@
 
   async function initScalingChart() {
     try {
-      const resp = await fetch("data/tinycoral_scaling.json?v=137", { cache: "no-cache" });
+      const resp = await fetch("data/tinycoral_scaling.json?v=138", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       SCALING_DATA = await resp.json();
 
@@ -2562,7 +2535,7 @@
       return;
     }
     try {
-      const resp = await fetch("data/leaderboard_mt.json?v=11", { cache: "no-cache" });
+      const resp = await fetch("data/leaderboard_mt.json?v=12", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       DATA = await resp.json();
       populateThreadFilter();
